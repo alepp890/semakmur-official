@@ -1,0 +1,12 @@
+/* Manual V7.2 narrow-screen/PWA styles. Existing DESKTOP-ONLY access restriction is preserved. */
+@media (max-width:540px) {
+      .v53-calendar-table thead th { font-size:9px; }
+      .v53-calendar-table tbody td { font-size:10px; }
+      .v53-calendar-table tbody td.v53-event-cell .text-sm { font-size:11px; }
+      .v53-calendar-table tbody td.v53-event-cell .text-base { font-size:13px; }
+      .v53-calendar-table tbody td.v53-event-cell .md\:text-lg { font-size:13px; }
+    }
+
+@media(max-width:767px){body>*:not(#global-loader){display:none!important}}
+
+@media(max-width:640px){.mk7-formgrid,.mk7-unitselect{grid-template-columns:1fr}.mk7-header{flex-direction:column}.mk7-toolbar .mk7-spacer{display:none}}

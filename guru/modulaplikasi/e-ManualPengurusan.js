@@ -1,3 +1,22 @@
+/* V7.2 consolidated Manual Pengurusan — Tailwind settings + core + Guard + Impact + Perpindahan. */
+if(typeof tailwind!=='undefined'){
+  tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            rose: {
+              50: '#fff1f2', 100: '#ffe4e6', 500: '#f43f5e',
+              600: '#e11d48', 700: '#be123c', 800: '#9f1239', 900: '#881337'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Outfit', 'sans-serif']
+          }
+        }
+      }
+    };
+}
 /* e-ManualPengurusan — FI integrated, Firebase authenticated + Fi-Sync backend.
  * Desktop access only. Backend enforces GB/GPK/ADMIN_SISTEM for EVERY action.
  * This script preserves the existing ManualPengurusan business logic.
@@ -97,6 +116,8 @@ async function fiManualRequest(request) {
     let DG_SETUP = false;
     let DG_EDIT_ID = '';
     let DG_EXPECTED_TS = '';
+    let DG_CATALOG={schema:0,core:false,subjects:[],classes:[]};
+    let DG_TT={subjects:new Set(),years:new Set(),classes:new Set(),allSubjects:false,legacyWarning:''};
     let MANUAL_V4_EFFECTIVE_DATE = '';
     let MANUAL_V4_REASON = '';
 
@@ -1290,6 +1311,75 @@ async function fiManualRequest(request) {
 
 
     function dgEsc(v){return String(v===null||v===undefined?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    // V7.2 structured subject/year/class filters. Empty years/classes = all.
+    function dgScheduleInit(raw=''){
+      DG_TT={subjects:new Set(),years:new Set(),classes:new Set(),allSubjects:false,legacyWarning:''};
+      raw=String(raw||'').trim();if(!raw)return;
+      if(raw.startsWith('{')){
+        try{
+          const f=JSON.parse(raw);
+          if(f.v!==2||!Array.isArray(f.subjects)||!Array.isArray(f.years)||!Array.isArray(f.classes))throw Error('Penapis lama tidak sah');
+          DG_TT.allSubjects=f.subjects.includes('*');
+          DG_TT.subjects=new Set(f.subjects.filter(x=>x!=='*').map(String));
+          DG_TT.years=new Set(f.years.filter(n=>Number.isInteger(n)&&n>=0&&n<=6));
+          DG_TT.classes=new Set(f.classes.map(String));
+        }catch(e){DG_TT.legacyWarning='Penapis lama tidak dapat dibaca. Pilih semula mata pelajaran sebelum menyimpan.';}
+        return;
+      }
+      const codes=[...new Set(raw.split(/[|,;\n]/).map(x=>x.trim().toUpperCase()).filter(Boolean))];
+      if(codes.includes('*')){DG_TT.allSubjects=true;return;}
+      const mapped=[];
+      for(const code of codes){
+        const match=(DG_CATALOG.subjects||[]).filter(x=>String(x.code).trim().toUpperCase()===code);
+        if(match.length!==1){DG_TT.legacyWarning='Ada kod subjek lama tidak ditemui atau tidak unik. Pilih mata pelajaran semula sebelum menyimpan.';return;}
+        mapped.push(match[0].id);
+      }
+      DG_TT.subjects=new Set(mapped);
+    }
+    function dgScheduleCheckbox(kind,value,title,checked,sub=''){
+      return '<label class="dg-check"><input type="checkbox" data-dg-filter="'+dgEsc(kind)+'" value="'+dgEsc(value)+'" '+(checked?'checked':'')+'><span>'+dgEsc(title)+(sub?'<small>'+dgEsc(sub)+'</small>':'')+'</span></label>';
+    }
+    function dgScheduleRender(){
+      const el=id=>document.getElementById(id),f=DG_TT,subjects=DG_CATALOG.subjects||[],classes=DG_CATALOG.classes||[];
+      if(!el('dgScheduleFilter'))return;
+      el('dgAllSubjects').checked=f.allSubjects;
+      el('dgAllYears').checked=!f.years.size;
+      el('dgAllClasses').checked=!f.classes.size;
+      const unknownSubjects=[...f.subjects].filter(id=>!subjects.some(x=>x.id===id));
+      el('dgSubjectChoices').innerHTML=subjects.map(x=>dgScheduleCheckbox('subject',x.id,x.name+' ('+x.code+')',!f.allSubjects&&f.subjects.has(x.id),x.parent&&x.parent!==x.name?x.parent:'')).concat(unknownSubjects.map(id=>dgScheduleCheckbox('subject',id,id+' (tidak dalam Master)',true))).join('')||'<p class="dg-help">Tiada subjek aktif dalam Master_Subjek.</p>';
+      const chosenSubject=subjects.find(x=>f.subjects.has(x.id));
+      el('dgSubjectSummary').textContent=f.allSubjects?'Semua mata pelajaran':f.subjects.size===1?(chosenSubject?chosenSubject.name+' ('+chosenSubject.code+')':[...f.subjects][0]):f.subjects.size?f.subjects.size+' mata pelajaran dipilih':'Pilih mata pelajaran';
+      el('dgYearChoices').innerHTML=[0,1,2,3,4,5,6].map(y=>dgScheduleCheckbox('year',y,y===0?'Prasekolah':'Tahun '+y,f.years.has(y))).join('');
+      const visible=classes.filter(x=>!f.years.size||f.years.has(x.year)||f.classes.has(x.id));
+      const unknownClasses=[...f.classes].filter(id=>!classes.some(x=>x.id===id));
+      el('dgClassChoices').innerHTML=visible.map(x=>dgScheduleCheckbox('class',x.id,x.name,f.classes.has(x.id),(f.years.size&&!f.years.has(x.year)?'Di luar tahun dipilih · ':'')+(x.year===0?'Prasekolah':'Tahun '+x.year))).concat(unknownClasses.map(id=>dgScheduleCheckbox('class',id,id+' (tidak dalam Master)',true))).join('')||'<p class="dg-help">Tiada kelas khusus tersedia. Semua kelas mengikut tahun masih boleh digunakan.</p>';
+      const chosenClass=classes.find(x=>f.classes.has(x.id));
+      el('dgClassSummary').textContent=f.classes.size===1?(chosenClass?.name||[...f.classes][0]):f.classes.size?f.classes.size+' kelas dipilih':'Semua kelas dalam tahun dipilih';
+      const note=el('dgScheduleNote');
+      note.textContent=!DG_CATALOG.core?'Timetable Core belum disahkan oleh backend. Muat semula selepas backend V7.2 dipasang.':f.legacyWarning||((unknownSubjects.length||unknownClasses.length)?'Ada rujukan lama yang tiada dalam Master semasa. Kekalkan untuk rujukan sejarah atau ubah pilihan.':'');
+      note.classList.toggle('dg-schedule-note',!!note.textContent);
+    }
+    window.dgScheduleChange=function(event){
+      const t=event.target,kind=t?.dataset?.dgFilter;
+      if(!kind)return;
+      const f=DG_TT;
+      const toggle=(set,key)=>{if(t.checked)set.add(key);else set.delete(key);};
+      if(kind==='allSubjects'){f.allSubjects=t.checked;f.subjects.clear();f.legacyWarning='';}
+      else if(kind==='subject'){f.allSubjects=false;toggle(f.subjects,t.value);f.legacyWarning='';}
+      else if(kind==='allYears'){f.years.clear();}
+      else if(kind==='year'){
+        toggle(f.years,Number(t.value));
+        for(const id of [...f.classes]){const c=(DG_CATALOG.classes||[]).find(x=>x.id===id);if(c&&f.years.size&&!f.years.has(c.year))f.classes.delete(id);}
+      }else if(kind==='allClasses')f.classes.clear();
+      else if(kind==='class')toggle(f.classes,t.value);
+      dgScheduleRender();
+    };
+    function dgScheduleValue(){
+      if(DG_CATALOG.schema!==2||!DG_CATALOG.core)throw Error('Timetable Core belum tersedia. Semak pemasangan backend V7.2.');
+      if(DG_TT.legacyWarning||(!DG_TT.allSubjects&&!DG_TT.subjects.size))throw Error('Pilih sekurang-kurangnya satu mata pelajaran, atau Semua mata pelajaran.');
+      if(DG_TT.years.size&&(DG_CATALOG.classes||[]).some(x=>DG_TT.classes.has(x.id)&&!DG_TT.years.has(x.year)))throw Error('Kelas khusus mesti berada dalam tahun yang dipilih.');
+      return JSON.stringify({v:2,subjects:DG_TT.allSubjects?['*']:[...DG_TT.subjects].sort(),years:[...DG_TT.years].sort((a,b)=>a-b),classes:[...DG_TT.classes].sort()});
+    }
     function dgSyncDropdownGroups(){
       SPECIAL_GROUPS.splice(0,SPECIAL_GROUPS.length,...ALL_DYNAMIC_GROUPS
         .filter(g=>String(g.Status||'').toLowerCase()==='aktif' && (g.Sesi==='SEMUA'||String(g.Sesi)===manualV3Year()))
@@ -1329,7 +1419,7 @@ async function fiManualRequest(request) {
       }
     }
     window.dgNew=function(){
-      DG_EDIT_ID='';DG_EXPECTED_TS='';
+      DG_EDIT_ID='';DG_EXPECTED_TS='';dgScheduleInit();
       for(const k of ['Name','Condition','Start','End','ExcludeCategory'])document.getElementById('dg'+k).value='';
       document.getElementById('dgSesi').value=manualV3Year();
       document.getElementById('dgStatus').value='Aktif';document.getElementById('dgSource').value='SEMUA_GURU';
@@ -1340,7 +1430,7 @@ async function fiManualRequest(request) {
     };
     window.dgEdit=function(id){
       const g=ALL_DYNAMIC_GROUPS.find(x=>x.ID_Kumpulan===id);if(!g)return;
-      DG_EDIT_ID=id;DG_EXPECTED_TS=String(g.Timestamp_Kemaskini||'');
+      DG_EDIT_ID=id;DG_EXPECTED_TS=String(g.Timestamp_Kemaskini||'');dgScheduleInit(g.Jenis_Sumber==='JADUAL_SUBJEK'?g.Nilai_Syarat:'');
       const m={Name:g.Nama_Kumpulan,Condition:g.Nilai_Syarat,Start:g.Tarikh_Mula,End:g.Tarikh_Tamat,ExcludeCategory:g.Kecuali_Kategori,
         Sesi:g.Sesi,Status:g.Status,Source:g.Jenis_Sumber};
       Object.entries(m).forEach(([k,v])=>{const el=document.getElementById('dg'+k);if(el)el.value=String(v||'');});
@@ -1353,13 +1443,14 @@ async function fiManualRequest(request) {
       const kind=document.getElementById('dgSource')?.value||'';
       const condition=document.getElementById('dgCondition');const wrap=document.getElementById('dgConditionWrap');
       if(!condition||!wrap)return;
-      wrap.classList.toggle('hidden',['SEMUA_GURU','GABUNGAN','MANUAL'].includes(kind));
+      wrap.classList.toggle('hidden',['SEMUA_GURU','GABUNGAN','MANUAL','JADUAL_SUBJEK'].includes(kind));
+      document.getElementById('dgScheduleFilter')?.classList.toggle('hidden',kind!=='JADUAL_SUBJEK');
+      if(kind==='JADUAL_SUBJEK')dgScheduleRender();
       const hints=document.getElementById('dgConditionHints');
       let values=[];
       if(kind==='KATEGORI_STAF')values=[...new Set(ALL_STAF.map(x=>x.Kategori_Staf).filter(Boolean))];
       if(kind==='PERANAN')values=[...new Set(ALL_PERANAN.map(x=>x.Peranan).filter(Boolean)),'Guru Kelas','Ketua Panitia'];
       if(kind==='JAWATANKUASA')values=[...new Set(ALL_JAWATANKUASA.map(x=>x.Nama_Jawatankuasa).filter(Boolean)),'Pengurusan Kelas'];
-      if(kind==='JADUAL_SUBJEK')values=ALL_SUBJEK.map(x=>x.Kod_Subjek).filter(Boolean);
       hints.innerHTML=values.map(v=>`<option value="${dgEsc(v)}"></option>`).join('');
       condition.placeholder=kind==='JADUAL_SUBJEK'?'Contoh: PMZ':kind==='PERANAN'?'Contoh: Guru Kelas':kind==='KATEGORI_STAF'?'Contoh: Guru Akademik | Guru BNK':'Contoh: Panitia Muzik';
     };
@@ -1378,6 +1469,7 @@ async function fiManualRequest(request) {
         Kumpulan_Dikecualikan:dgSelected(document.getElementById('dgExcludeRefs')).join('|'),
         Tambah_ID_Staf:dgSelected(document.getElementById('dgManualAdd')).join('|'),
         Kecuali_ID_Staf:dgSelected(document.getElementById('dgManualExclude')).join('|'),Kecuali_Kategori:get('ExcludeCategory')};
+      if(data.Jenis_Sumber==='JADUAL_SUBJEK'){try{data.Nilai_Syarat=dgScheduleValue();}catch(e){Swal.fire('Penapis diperlukan',String(e.message||e),'warning');return;}}
       if(!data.Nama_Kumpulan){Swal.fire('Nama diperlukan','Sila isi nama kumpulan.','warning');return;}
       const confirm=await Swal.fire({title:'Simpan kumpulan dinamik?',text:'Perubahan definisi akan mempengaruhi senarai ahli semasa apabila modul lain menggunakan kumpulan ini.',showCancelButton:true,icon:'warning',confirmButtonText:'Simpan',cancelButtonText:'Batal'});
       if(!confirm.isConfirmed)return;
@@ -1396,8 +1488,9 @@ async function fiManualRequest(request) {
       try{
         const r=await postToBackend({action:'fiDynamicPreview',data:{id:DG_EDIT_ID,sesi:yr,tarikh:date}});
         if(!r.success)throw Error(r.error||'Gagal');
+        const source=r.jadual?'<div class="dg-preview-source"><strong>Jadual waktu rasmi</strong> · '+dgEsc(r.jadual.version)+' · Berkuat kuasa '+dgEsc(r.jadual.effective)+'</div>':'';
         const note=(r.catatan||[]).map(x=>`<p class="dg-warning">${dgEsc(x)}</p>`).join('');
-        box.innerHTML=`<p class="font-extrabold mb-3">${r.jumlah} ahli bagi ${dgEsc(date)} ${r.rasmi===false?'· PRATONTON BELUM RASMI':''}</p>${note}`+
+        box.innerHTML=`<p class="font-extrabold mb-3">${r.jumlah} ahli bagi ${dgEsc(date)} ${r.rasmi===false?'· PRATONTON BELUM RASMI':''}</p>${source}${note}`+
           (r.members?.length?`<div class="dg-member-grid">${r.members.map(m=>`<div class="dg-member"><b>${dgEsc(m.Nama_Penuh)}</b><small>${dgEsc(m.ID_Staf)} · ${dgEsc(m.Kategori_Staf)}</small></div>`).join('')}</div>`:'<p>Tiada ahli yang memenuhi syarat pada tarikh ini.</p>');
       }catch(e){box.textContent=String(e.message||e);}
     };
@@ -1421,6 +1514,7 @@ async function fiManualRequest(request) {
           ALL_BUKU = res.kandunganBuku || [];
           ALL_DYNAMIC_GROUPS = res.kumpulanDinamik || [];
           DG_SETUP = res.kumpulanDinamikSiap === true;
+          DG_CATALOG=res.kumpulanDinamikKatalog?.schema===2?res.kumpulanDinamikKatalog:{schema:0,core:false,subjects:[],classes:[]};
           V65_LABELS = Array.isArray(res.labelPaparanJk) ? res.labelPaparanJk : [];
           V66_LINKS = Array.isArray(res.rujukanSilangJk) ? res.rujukanSilangJk : [];
           dgSyncDropdownGroups();
@@ -1473,7 +1567,7 @@ async function fiManualRequest(request) {
       if (viewId === 'viewDashboard') bTxt.innerText = 'Dashboard Utama';
       else if (viewId === 'viewAuditPeranan') {bTxt.innerText = 'Pusat Semakan & Analitik'; renderAuditPerananV3();}
       else if (viewId === 'viewProfilStaf') bTxt.innerText = 'Profil Guru & AKP';
-      else if (viewId === 'viewDynamicGroups') {bTxt.innerText='Tetapan Kumpulan Dinamik'; dgRender();}
+      else if (viewId === 'viewDynamicGroups') {bTxt.innerText='Tetapan Kumpulan Dinamik'; dgRender();dgSourceChange();}
       else if (viewId === 'viewMeritPelantikan') bTxt.innerText='Mata Merit Pelantikan';
       else if (viewId === 'viewV65Blank') bTxt.innerText='Borang Agihan JK (Kosong)';
       else if (viewId === 'viewV6DataGuard') bTxt.innerText='Kesihatan Data & Mod Ujian V6';
@@ -4356,3 +4450,190 @@ function setup(){
 }
 setup();
 })();
+
+;
+/* Consolidated from e-ManualPengurusan-V6-Guard.js */
+/* SeMAKMUR Manual V6 — audit baca sahaja & simulasi dummy. Desktop only.
+ * Menggunakan fiManualRequest melalui postToBackend sedia ada. Tiada request simpan.
+ */
+(function(){
+  'use strict';
+  const TESTS={
+    RENAME_STAF:'Tukar nama guru yang masih mempunyai jadual',
+    EMAIL_DUP:'Cuba daftar e-mel guru yang sudah digunakan',
+    STAFF_LEAVE:'Nyahaktif guru yang masih mempunyai jadual',
+    EDIT_UNUSED_LOCATION:'Tukar nama bilik yang belum digunakan',
+    RENAME_ACTIVE_LOCATION:'Tukar nama kelas yang mempunyai jadual',
+    RECODE_SUB:'Ubah kod subjek yang digunakan oleh Generator',
+    DISABLE_JK:'Nyahaktif JK yang mempunyai pelantikan',
+    STALE_REVISION:'Dua pentadbir menyimpan rekod versi lama',
+    GRID_SAME_VERSION:'Tukar jenis slot tanpa versi grid baharu',
+    GRID_NEW_VERSION:'Tukar jenis slot dengan versi grid baharu',
+    MISSING_MASTER:'Cubaan simpan apabila master gagal dibaca'
+  };
+  function el(id){return document.getElementById(id)}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+  function alertBox(text,type){return '<div class="mv6-alert mv6-'+type+'">'+esc(text)+'</div>'}
+  function badge(status){const t=String(status||'BELUM DISEMAK');return '<span class="mv6-badge mv6-badge-'+(/LULUS|LAYAK/.test(t)?'ok':/AMARAN|PERLU/.test(t)?'warn':/GAGAL|DITOLAK/.test(t)?'bad':'muted')+'">'+esc(t)+'</span>'}
+  function setBusy(flag){['mv6BtnHealth','mv6BtnUat'].forEach(id=>{const b=el(id);if(b)b.disabled=flag;});}
+  window.v6GuardOpen=function(){
+    if(typeof showView!=='function')return;
+    showView('viewV6DataGuard');
+    const title=el('txtBreadcrumb');if(title)title.textContent='Kesihatan Data & Mod Ujian V6';
+    const select=el('mv6Case');
+    if(select&&!select.options.length){select.innerHTML=Object.entries(TESTS).map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('');}
+  };
+  window.v6GuardAudit=async function(){
+    const output=el('mv6HealthResult');if(!output)return;
+    output.innerHTML='<div class="mv6-loading">Memeriksa data pusat sebenar… (baca sahaja)</div>';setBusy(true);
+    try{
+      const r=await postToBackend({action:'manualV6HealthAudit',data:{}});
+      if(r.success!==true)throw Error(r.error||'Audit gagal.');
+      const counts=Object.entries(r.counts||{}).map(([name,n])=>'<tr><td>'+esc(name)+'</td><td class="mv6-numeric">'+esc(n===null?'Gagal baca':n)+'</td></tr>').join('');
+      const issues=(r.issues||[]).map(item=>'<tr><td>'+badge(item.level)+'</td><td>'+esc(item.sheet)+'</td><td><strong>'+esc(item.code)+'</strong><div>'+esc(item.message)+'</div></td><td>'+esc(item.row||'—')+'</td></tr>').join('');
+      output.innerHTML='<div class="mv6-result-head"><div><strong>Audit Data Pusat</strong><small> '+esc(r.generatedAt||'')+' · '+esc(r.version||'')+'</small></div>'+badge(r.status)+'</div>'+
+        '<div class="mv6-metrics"><div><strong>'+esc(r.summary?.gagal??0)+'</strong><span>Ralat kritikal</span></div><div><strong>'+esc(r.summary?.amaran??0)+'</strong><span>Amaran</span></div><div><strong>'+esc(r.summary?.semakan??0)+'</strong><span>Helaian disemak</span></div></div>'+
+        '<h3>Inventori helaian</h3><div class="mv6-scroll"><table class="mv6-table"><thead><tr><th>Helaian</th><th>Rekod</th></tr></thead><tbody>'+counts+'</tbody></table></div>'+
+        '<h3>Penemuan</h3>'+(issues?'<div class="mv6-scroll"><table class="mv6-table"><thead><tr><th>Tahap</th><th>Sumber</th><th>Perkara</th><th>Baris</th></tr></thead><tbody>'+issues+'</tbody></table></div>':alertBox('Tiada masalah dalam skop audit semasa.','ok'))+
+        (r.truncated?alertBox('Senarai penemuan dihadkan kepada 200 item.','warn'):'')+
+        '<p class="mv6-note">'+esc(r.note||'')+' Audit ini tidak mengubah sebarang data.</p>';
+    }catch(e){output.innerHTML=alertBox(e.message||String(e),'bad');}
+    finally{setBusy(false);}
+  };
+  window.v6GuardSimulate=async function(){
+    const output=el('mv6UatResult');if(!output)return;
+    const caseId=el('mv6Case')?.value||'RENAME_STAF';
+    const value=el('mv6Value')?.value||'';
+    output.innerHTML='<div class="mv6-loading">Mengesahkan senario menggunakan data dummy…</div>';setBusy(true);
+    try{
+      const r=await postToBackend({action:'manualV6UatPreview',data:{caseId,newValue:value}});
+      if(r.success!==true)throw Error(r.error||'Simulasi gagal.');
+      const z=r.result||{},changed=r.change||{};
+      const items=(z.affected||[]).map(x=>'<li><b>'+esc(x.module)+'</b> — '+esc(x.reason)+'</li>').join('');
+      const issues=(z.issues||[]).map(x=>'<li>'+esc(x)+'</li>').join('');
+      const oldValue=z.before&&z.before[changed.field]!==undefined?z.before[changed.field]:'—';
+      output.innerHTML='<div class="mv6-result-head"><div><strong>Keputusan Mod Ujian</strong><small> '+esc(TESTS[caseId]||caseId)+'</small></div>'+badge(z.status)+'</div>'+
+        '<div class="mv6-demo-grid"><div><small>ID dummy</small><strong>'+esc(changed.id||'—')+'</strong></div><div><small>Medan</small><strong>'+esc(changed.field||'—')+'</strong></div><div><small>Nilai sebelum</small><strong>'+esc(oldValue)+'</strong></div><div><small>Cadangan selepas</small><strong>'+esc(changed.value||'—')+'</strong></div></div>'+
+        '<h3>Semakan validasi</h3>'+(issues?'<ul class="mv6-findings">'+issues+'</ul>':alertBox('Semakan lulus dalam data dummy. Ini bukan kelulusan penerbitan rasmi.','ok'))+
+        '<h3>Modul yang terlibat</h3>'+(items?'<ul class="mv6-findings">'+items+'</ul>':'<p class="mv6-note">Tiada rujukan aktif dalam data dummy senario ini.</p>')+
+        '<p class="mv6-note">'+esc(z.note||'')+' Enjin ini belum disambung kepada proses simpan rasmi.</p>';
+    }catch(e){output.innerHTML=alertBox(e.message||String(e),'bad');}
+    finally{setBusy(false);}
+  };
+  window.v6GuardChangeCase=function(){if(el('mv6Value'))el('mv6Value').value='';if(el('mv6UatResult'))el('mv6UatResult').innerHTML='<p class="mv6-note">Klik Uji Perubahan untuk melihat keputusan.</p>';};
+})();
+
+
+;
+/* Consolidated from e-ManualPengurusan-V6-Impact.js */
+/* V6.1 Fasa 2 — read-only preview against real master + downstream Sheets.
+ * All requests use the existing fiManual authorization path. NO SAVE calls.
+ */
+(function(){
+  'use strict';
+  const types=[
+    ['staf','Master Staf'],['lokasi','Master Kelas / Bilik'],['subjek','Master Subjek'],
+    ['jawatankuasa','Master Jawatankuasa'],['minggu','Takwim Minggu'],['acara','Takwim Portal / Cuti']
+  ];
+  const $=id=>document.getElementById(id);
+  const esc=v=>String(v===null||v===undefined?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const s=v=>String(v===null||v===undefined?'':v).trim();
+  const box=(txt,kind)=>'<div class="mv6-alert mv6-'+(kind||'warn')+'">'+esc(txt)+'</div>';
+  const loading=t=>'<div class="mv6-loading">'+esc(t)+'</div>';
+  const statuses={DISEKAT:'bad',TIDAK_DAPAT_SAHKAN:'warn',PERLU_PENYELARASAN:'warn',SELAMAT_DALAM_SKOP:'ok'};
+  let opened=false,options=[];
+  function busy(flag){['mv6iLoad','mv6iCheck','mv6iEntity','mv6iRecord','mv6iField'].forEach(k=>{const x=$(k);if(x)x.disabled=flag;});}
+  function resetResult(){if($('mv6iResult'))$('mv6iResult').innerHTML='<p class="mv6-note">Belum ada pratonton. Tiada data yang akan disimpan.</p>';}
+  window.mv6iInit=function(){
+    if(opened)return;opened=true;
+    const x=$('mv6iEntity');if(!x)return;
+    x.innerHTML=types.map(([id,name])=>'<option value="'+esc(id)+'">'+esc(name)+'</option>').join('');
+    window.mv6iEntityChange();
+  };
+  window.mv6iEntityChange=function(){
+    options=[];
+    if($('mv6iRecord'))$('mv6iRecord').innerHTML='<option value="">Klik Muat Rekod dahulu</option>';
+    if($('mv6iField'))$('mv6iField').innerHTML='<option value="">Pilih rekod dahulu</option>';
+    if($('mv6iValue'))$('mv6iValue').value='';
+    if($('mv6iSource'))$('mv6iSource').textContent='Rekod sebenar belum dimuatkan';
+    resetResult();
+  };
+  window.mv6iLoad=async function(){
+    window.mv6iEntityChange();
+    const id=s($('mv6iEntity')?.value),out=$('mv6iResult');
+    if(!id)return;
+    busy(true);if(out)out.innerHTML=loading('Membaca ID dan nama rekod pusat secara selamat…');
+    try{
+      const r=await postToBackend({action:'manualV6ImpactOptions',data:{entity:id}});
+      if(r.success!==true)throw Error(r.error||'Gagal membaca rekod pusat.');
+      options=r.options||[];
+      if(!options.length)throw Error('Tiada rekod ditemui bagi kategori ini.');
+      if($('mv6iRecord'))$('mv6iRecord').innerHTML='<option value="">— Pilih rekod untuk diuji —</option>'+options.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+' ('+esc(o.id)+')</option>').join('');
+      if($('mv6iField'))$('mv6iField').innerHTML='<option value="">— Pilih medan —</option>'+(r.fields||[]).map(f=>'<option value="'+esc(f)+'">'+esc(f)+'</option>').join('');
+      if($('mv6iSource'))$('mv6iSource').textContent=options.length+' rekod telah dimuatkan · '+s(r.version);
+      if(out)out.innerHTML=box('Pilih satu rekod, pilih medan, masukkan nilai CADANGAN dan klik Semak Kesan. Ini tidak mengubah rekod.','ok');
+    }catch(err){if(out)out.innerHTML=box(err.message||String(err),'bad');}
+    finally{busy(false);}
+  };
+  window.mv6iCheck=async function(){
+    const id=s($('mv6iRecord')?.value),entity=s($('mv6iEntity')?.value),field=s($('mv6iField')?.value),newValue=s($('mv6iValue')?.value);
+    const out=$('mv6iResult');if(!out)return;
+    if(!id||!field){out.innerHTML=box('Pilih rekod dan medan yang hendak diuji.','warn');return;}
+    if(!newValue){out.innerHTML=box('Masukkan nilai baharu untuk pratonton. Tiada data akan disimpan.','warn');return;}
+    busy(true);out.innerHTML=loading('Meneliti rujukan Manual, Generator, Tugasan Mingguan dan e-Relief (jika tersedia)…');
+    try{
+      const r=await postToBackend({action:'manualV6ImpactPreview',data:{entity,id,field,newValue}});
+      if(r.success!==true)throw Error(r.error||'Gagal mengesahkan kesan perubahan.');
+      const checked=(r.coverage||[]).map(c=>'<tr><td>'+esc(c.module)+'</td><td>'+esc(c.sheet)+'</td><td><span class="mv6i-state '+(c.status==='DIBACA'?'pass':'unknown')+'">'+esc(c.status)+'</span></td><td>'+esc(c.count??c.note??'—')+'</td></tr>').join('');
+      const deps=(r.dependencies||[]).map(d=>'<tr><td>'+esc(d.module)+'</td><td>'+esc(d.sheet)+'</td><td>'+esc(d.field)+'</td><td>'+esc(d.count)+'</td><td>'+(d.samples||[]).map(q=>'<div>Baris '+esc(q.row)+' · '+esc(q.reference)+'</div>').join('')+'</td></tr>').join('');
+      const issues=(r.problems||[]).map(t=>'<li>'+esc(t)+'</li>').join('');
+      const notes=(r.recommendations||[]).map(t=>'<li>'+esc(t)+'</li>').join('');
+      const lbl=options.find(o=>o.id===id)?.label||id;
+      out.innerHTML='<div class="mv6-result-head"><div><strong>Semakan Kesan Perubahan — DATA SEBENAR</strong><small>'+esc(r.version)+' · BACA SAHAJA · '+esc(lbl)+'</small></div>'+ 
+        '<span class="mv6-badge mv6-badge-'+(statuses[r.status]||'muted')+'">'+esc(r.status)+'</span></div>'+
+        '<div class="mv6-demo-grid"><div><small>ID rujukan</small><strong>'+esc(id)+'</strong></div><div><small>Medan</small><strong>'+esc(field)+'</strong></div><div><small>Nilai semasa</small><strong>'+esc(r.before)+'</strong></div><div><small>Cadangan (tidak disimpan)</small><strong>'+esc(r.after)+'</strong></div></div>'+
+        '<div class="mv6i-summary"><div><strong>'+esc(r.summary?.sourcesChecked??0)+'</strong><small>Sumber dibaca</small></div><div><strong>'+esc(r.summary?.sourcesFailed??0)+'</strong><small>Gagal baca</small></div><div><strong>'+esc(r.summary?.matchedRecords??0)+'</strong><small>Jumlah padanan rujukan</small></div></div>'+
+        (issues?'<h3>Halangan / validasi</h3><ul class="mv6-findings">'+issues+'</ul>':'')+
+        '<h3>Rujukan ditemui mengikut modul</h3><div class="mv6-scroll"><table class="mv6-table"><thead><tr><th>Modul</th><th>Helaian</th><th>Jenis padanan</th><th>Bil.</th><th>Contoh</th></tr></thead><tbody>'+deps+'</tbody></table></div>'+
+        '<h3>Liputan pembacaan</h3><div class="mv6-scroll"><table class="mv6-table"><thead><tr><th>Modul</th><th>Helaian</th><th>Keputusan</th><th>Rekod / sebab</th></tr></thead><tbody>'+checked+'</tbody></table></div>'+
+        '<h3>Cadangan pengendalian</h3><ul class="mv6-findings">'+notes+'</ul>'+
+        box('PRATONTON SAHAJA. Semakan ini tidak menyimpan perubahan. Firestore dan integrasi yang tidak mempunyai pautan rujukan lengkap belum diperakui.','warn');
+    }catch(err){out.innerHTML=box(err.message||String(err),'bad');}
+    finally{busy(false);}
+  };
+  document.addEventListener('DOMContentLoaded',()=>window.mv6iInit());
+})();
+
+
+;
+/* Consolidated from e-ManualPengurusan-V6-Perpindahan.js */
+/* SeMAKMUR Manual V6.2 desktop — pratonton perpindahan (no writes) */
+(function(){
+'use strict';
+const byId=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+window.mv62LoadStaff=function(){
+  const e=byId('mv62StaffSelect');if(!e)return;
+  const list=typeof ALL_STAF!=='undefined'?ALL_STAF:[];
+  e.innerHTML='<option value="">-- Pilih staf --</option>'+list.filter(s=>String(s.Status||'Aktif').toLowerCase()==='aktif').map(s=>'<option value="'+esc(s.ID_Staf)+'">'+esc(s.Nama_Penuh)+' · '+esc(s.ID_Staf)+'</option>').join('');
+  const date=byId('mv62ExitDate');if(date&&!date.value)date.value=(typeof v5Today==='function'?v5Today():new Date().toISOString().slice(0,10));
+};
+window.mv62PreviewExit=async function(){
+  const out=byId('mv62ExitResult'),button=byId('mv62BtnPreview');
+  const id=byId('mv62StaffSelect')?.value,date=byId('mv62ExitDate')?.value;
+  if(!out)return;
+  if(!id||!date){out.innerHTML='<p class="mv6-alert mv6-warn">Pilih staf dan tarikh akhir bertugas dahulu.</p>';return;}
+  button.disabled=true;out.textContent='Membaca pelantikan untuk simulasi…';
+  try{
+    const r=await postToBackend({action:'manualV62StaffExitPreview',data:{ID_Staf:id,Tarikh_Keluar:date}});
+    if(!r?.success)throw new Error(r?.error||'Simulasi gagal.');
+    const rows=(r.pelantikan||[]).map(x=>'<tr><td>'+esc(x.Nama_Jawatankuasa)+'</td><td>'+esc(x.Peranan)+'</td><td>'+esc(x.Skop_Tugas_Kelas)+'</td><td>'+esc(x.Tarikh_Tamat_Cadangan||'—')+'</td></tr>').join('');
+    out.innerHTML='<div class="mv6-result-head"><div><strong>'+esc(r.Nama_Penuh)+'</strong><small> '+esc(r.ID_Staf)+'</small></div><span class="mv6-badge mv6-badge-'+(r.status==='DISEKAT'?'bad':'ok')+'">'+esc(r.status)+'</span></div>'+
+      (r.ralat?'<p class="mv6-alert mv6-bad">'+esc(r.ralat)+'</p>':'<p class="mv6-note">Tarikh akhir: <b>'+esc(r.Tarikh_Akhir)+'</b> · Jawatan kosong mulai <b>'+esc(r.Kosong_Mulai)+'</b> · '+esc(r.bilPelantikan)+' pelantikan</p>')+
+      (rows?'<div class="mv6-scroll"><table class="mv6-table"><thead><tr><th>Jawatankuasa</th><th>Peranan</th><th>Skop</th><th>Tamat (cadangan)</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="mv6-note">Tiada pelantikan Aktif ditemui bagi staf ini.</p>')+
+      '<p class="mv6-note">'+esc(r.nota)+'</p>';
+  }catch(e){out.innerHTML='<p class="mv6-alert mv6-bad">'+esc(e.message||e)+'</p>';}
+  finally{button.disabled=false;}
+};
+})();
+
