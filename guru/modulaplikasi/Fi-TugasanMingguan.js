@@ -1128,6 +1128,7 @@ const tm66Context=()=>String(tmState.user?.uid||'')+'|'+tmState.year+'|'+tm66.ep
 const tm66Current=c=>c===tm66Context()&&!window.SeMAKMUR_TM5_UI?.sandboxActive?.();
 function tm51bReset(){tm51b.detailCache.clear();tm51b.detailPending.clear();}
 function tm66Reset(){
+ tm67StopNext();
  tm66.epoch++;for(const e of tm66.docs.values()){e.stop?.();clearTimeout(e.timer);e.resolve?.({state:'cancelled'});}
  tm66.docs.clear();tm66.configWatch='';tm66.boot=null;tm66.bootPending=null;tm66.smartStops=[];tm66.smartKey='';tm66.smartHash='';tm66.smartPending.clear();tm66.overviewFallback=null;tm66.staffStop?.();tm66.staffStop=null;
 }
@@ -1247,14 +1248,83 @@ function tmPwaISO(value){
   return `${m.year}-${m.month}-${m.day}`;
 }
 function tmPwaDate(value){const v=tmPwaISO(value);return v?tmFmt(v):tmFmt(value);}
+/* V6.7 — Jadual minggu hadapan: baca hanya rekod rasmi, bukan DRAF/UAT.
+   Public schedule selector uses verified Firestore overview; report eligibility is unchanged. */
+const tm67Selection={account:'',manual:'',nextKey:'',nextStop:null};
+function tm67Account(){
+ const key=String(tmState.user?.uid||'')+'|'+tmState.year;
+ if(tm67Selection.account!==key){tm67Selection.account=key;tm67Selection.manual='';}
+ return key;
+}
+function tm67StopNext(){tm67Selection.nextStop?.();tm67Selection.nextStop=null;tm67Selection.nextKey='';}
+function tm67Weeks(){
+ if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())return tmState.data?.weeks||[];
+ return tm51.overview?.year===tmState.year?tm51.overview.weeks||[]:tmState.data?.weeks||[];
+}
+function tm67Sorted(weeks){
+ return (weeks||[]).filter(w=>tmPwaISO(w.Tempoh_Mula)&&w.ID_Minggu).slice()
+  .sort((a,b)=>tmPwaISO(a.Tempoh_Mula).localeCompare(tmPwaISO(b.Tempoh_Mula)));
+}
+function tm67Next(weeks,now=tmToday()){return tm67Sorted(weeks).find(w=>tmPwaISO(w.Tempoh_Mula)>now)||null;}
+function tm67ScheduleEvidence(w){
+ const id=String(w?.ID_Minggu||'');
+ const entry=tm66.docs.get('semakmur_fi_tm51_schedule/'+tmState.year+'_'+id);
+ const d=entry?.state==='ready'?entry.data:null;
+ return d?.published===true&&d.mode==='RASMI'&&d.year===tmState.year&&d.weekId===id?d:null;
+}
+function tm67Published(w){
+ if(!w)return false;
+ if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())return tmState.overviewMeta?.[w.ID_Minggu]?.planStatus==='DITERBITKAN';
+ if(tm67ScheduleEvidence(w))return true;
+ const status=tm51.overview?.year===tmState.year?tm51.overview.metadata?.[w.ID_Minggu]?.planStatus:tmState.overviewMeta?.[w.ID_Minggu]?.planStatus??w.pelan?.status;
+ return status==='DITERBITKAN';
+}
+function tm67OwnDuty(w){
+ const actor=String(tmState.data?.actor?.id||'');if(!actor||!w||!tm67Published(w))return false;
+ const sc=tm67ScheduleEvidence(w);
+ // Published week snapshot, not the teacher's current group, determines membership.
+ const members=sc?.week?.members||w.members||[];
+ return members.some(m=>String(m.id)===actor)||
+  (sc?.assignments||[]).some(a=>a.status==='DITERBITKAN'&&String(a.staff)===actor)||
+  String(sc?.week?.leader||w.pelan?.leader||w.ID_Ketua_Cadangan||'')===actor;
+}
 function tmPwaWeekChoices(weeks,now=tmToday()){
-  const list=(weeks||[]).filter(w=>tmPwaISO(w.Tempoh_Mula)).slice()
-    .sort((a,b)=>tmPwaISO(a.Tempoh_Mula).localeCompare(tmPwaISO(b.Tempoh_Mula)));
-  const past=list.filter(w=>tmPwaISO(w.Tempoh_Mula)<=now);
-  return (past.length?past.slice(-3):list.slice(0,1)).reverse();
+ const list=tm67Sorted(weeks),past=list.filter(w=>tmPwaISO(w.Tempoh_Mula)<=now).slice(-3);
+ if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())return list.slice().reverse();
+ const next=tm67Next(list,now);
+ return [...past,...(next&&tm67Published(next)?[next]:[])].reverse();
+}
+function tm67DefaultWeek(weeks,now=tmToday()){
+ const list=tm67Sorted(weeks),next=tm67Next(list,now);
+ if(next&&tm67OwnDuty(next))return next.ID_Minggu;
+ const current=list.find(w=>tmPwaISO(w.Tempoh_Mula)<=now&&now<=tmPwaISO(w.Tempoh_Tamat));
+ return (current||list.filter(w=>tmPwaISO(w.Tempoh_Mula)<=now).at(-1)||(next&&tm67Published(next)?next:null))?.ID_Minggu||'';
+}
+function tm67DesiredWeek(choices,old){
+ if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())return old;
+ tm67Account();
+ const allowed=id=>choices.some(w=>w.ID_Minggu===id);
+ // Never move a report/editor or replace an explicit user choice during a listener event.
+ if(!['overview','tasks','members'].includes(tmState.tab))return allowed(old)?old:'';
+ if(tm67Selection.manual&&allowed(tm67Selection.manual))return tm67Selection.manual;
+ const preferred=tm67DefaultWeek(tm67Weeks());
+ return allowed(preferred)?preferred:allowed(old)?old:choices.find(w=>tmPwaISO(w.Tempoh_Mula)<=tmToday())?.ID_Minggu||'';
+}
+function tm67WatchNext(){
+ if(window.SeMAKMUR_TM5_UI?.sandboxActive?.()||!tm51.db||!tmState.user||!tmState.data?.actor)return;
+ const next=tm67Next(tm67Weeks());const context=tm66Context();
+ const key=next?context+'|'+next.ID_Minggu:'';
+ if(key===tm67Selection.nextKey)return;
+ tm67StopNext();if(!next)return;
+ tm67Selection.nextKey=key;
+ const entry=tm66ScheduleDoc(tmState.year,String(next.ID_Minggu));
+ tm67Selection.nextStop=tm66Subscribe(entry,()=>{
+   if(tm66Current(context)&&tm67Selection.nextKey===key)tm51PopulateWeekSelector();
+ });
 }
 function tmPwaDefaultDutyDay(dates,now=tmToday()){
   if(dates.includes(now))return now;
+  if(dates.length&&now<dates[0])return dates[0];
   const weekday=new Date(now+'T12:00:00Z').getUTCDay();
   const idx=weekday===0?4:Math.min(4,weekday-1);
   return dates[Math.min(Math.max(idx,0),dates.length-1)]||'';
@@ -1285,10 +1355,10 @@ function tm536Picker(){
   const mode=tmState.tab||'overview',isWeek=mode==='tasks',isGroup=mode==='members';
   root.hidden=!(isWeek||isGroup);weekWrap.hidden=!isWeek;groupWrap.hidden=!isGroup;
   if(isWeek){
-    const choices=tmPwaWeekChoices(tm51.overview?.weeks||tmState.data?.weeks||[]);
+    const choices=tmPwaWeekChoices(tm67Weeks());
     const value=tmState.weekId;
     wk.innerHTML=choices.map(w=>`<option value="${tmEsc(w.ID_Minggu)}">Minggu ${tmEsc(String(w.Minggu||'').replace(/^Minggu\s*/i,''))}</option>`).join('');
-    let next=choices.some(w=>w.ID_Minggu===value)?value:(choices[0]?.ID_Minggu||'');
+    let next=choices.some(w=>w.ID_Minggu===value)?value:tm67DesiredWeek(choices,value);
     wk.value=next;
     if(next&&next!==tmState.weekId){
       tm$('tm51-week-select').value=next;tm51ChooseScheduleWeek(next);
@@ -1315,7 +1385,7 @@ function tmTab(name){
   tmState.tab=name;
   document.querySelectorAll('[data-tm-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tmTab===name));
   document.querySelectorAll('[data-tm-panel]').forEach(x=>x.hidden=x.dataset.tmPanel!==name);
-  tm536Picker();return true;
+  if(name==='tasks'&&!window.SeMAKMUR_TM5_UI?.sandboxActive?.())tm51PopulateWeekSelector();else tm536Picker();return true;
 }
 
 async function tm52BootstrapFast(){
@@ -1357,7 +1427,7 @@ async function tmBootstrap(forceBackend=false){
   tmState.data=result;tm$('tm-user').textContent=result.actor?.name||tmState.user?.email||'Guru';tm$('tm-tab-settings').hidden=!result.actor?.isAdmin;tm$('tm-preflight').hidden=!result.actor?.isAdmin;tm$('tm-sim-area').hidden=!result.actor?.isAdmin;tm$('tm4-tab').hidden=!result.actor?.isAdmin;
   const weeks=result.weeks||[];
   if(!weeks.some(x=>x.ID_Minggu===tmState.weekId)){
-    const today=tmToday();tmState.weekId=(weeks.find(x=>x.Tempoh_Mula<=today&&today<=x.Tempoh_Tamat)||weeks[0])?.ID_Minggu||'';
+    tmState.weekId=tm67DefaultWeek(weeks);
   }
   tmState.overviewMeta={};tmRenderOverview();tm525MembersRender();tm536Picker();tmRenderSettings();tmState.tm4WeeksLoaded=false;
   if(result.actor?.isAdmin&&tmState.tab==='smart'){await tm4LoadWeeks(false);tmState.tm4WeeksLoaded=true;}
@@ -1475,7 +1545,7 @@ async function tmOverviewMeta(){
   if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())return;
   if(tm51.overview?.year===tmState.year)return;
   const year=tmState.year,context=tm66Context();try{const r=await tmAPI('tm5OverviewMeta',{year});
-    if(!tm66Current(context)||tm51.overview?.year===year)return;tmState.overviewMeta=r.weeks||{};tmRenderOverview();
+    if(!tm66Current(context)||tm51.overview?.year===year)return;tmState.overviewMeta=r.weeks||{};tmRenderOverview();tm51PopulateWeekSelector();
   }catch(e){console.warn('[TM5 metadata]',e?.message||String(e));}
 }
 async function tmLoadDetail(showMessage=true){
@@ -1584,7 +1654,7 @@ function tmRenderAssignments(){
     ...raw.filter(a=>a.staff&&a.name).map(a=>({id:a.staff,name:a.name}))
   ].map(x=>[String(x.id),x.name]));
   const typeNames=Object.fromEntries(types.map(x=>[String(x.id),x.name]));
-  const week=published?.week||detail.week||{},fallback=tmState.data?.weeks?.find(w=>w.ID_Minggu===tmState.weekId)||{};
+  const week=published?.week||detail.week||{},fallback=tm67Weeks().find(w=>w.ID_Minggu===tmState.weekId)||{};
   const dates=tmDutyDateList(Object.keys(week).length?week:fallback,raw);
   const holder=tm$('tm-assignments');if(!holder)return;
   const calendarSource=published?.calendarDays||(tmState.calendar?.weekId===tmState.weekId?tmState.calendar.days:[]);
@@ -2041,7 +2111,7 @@ function tm47RenderAudit(a){
 async function tm47Audit(){
   const args=tm4Input();if(!args.weekId)return tm4Message('Pilih minggu dahulu.',true);
   const result=await tmRun(()=>tmAPI('tm47Audit',args));if(!result)return;
-  tmState.audit=result;if(!window.SeMAKMUR_TM5_UI?.sandboxActive?.()&&args.weekId!==tmState.weekId){tm51ChooseScheduleWeek(args.weekId);}tmTab('tasks');tm51SelectTab('audit');tm47RenderAudit(result);
+  tmState.audit=result;if(!window.SeMAKMUR_TM5_UI?.sandboxActive?.()&&args.weekId!==tmState.weekId){tm51ChooseScheduleWeek(args.weekId,true);}tmTab('tasks');tm51SelectTab('audit');tm47RenderAudit(result);
   tm4Message(`Audit siap: ${result.summary.checked} tugasan bermasa disemak · ${result.summary.pdpcConflicts} konflik PdPc · ${result.summary.restShortages} sesi rehat kurang petugas.`);
 }
 
@@ -2066,26 +2136,28 @@ async function tm51InitFirestore(){
     ]);
     const app=appmod.getApps().find(a=>a.name==='semakmur-fi-dashboard')||appmod.initializeApp(cfg,'semakmur-fi-dashboard');
     tm51.db=fire.getFirestore(app);tm51.fns=fire;
-    tm51ListenOverview();tm51ListenWeek();
+    tm51ListenOverview();tm51ListenWeek();tm67WatchNext();
   }catch(err){tm51SetStatus('Bacaan Fi-Sync');console.warn('[TM51 Firestore disabled]',err);
     tmOverviewMeta();if(tmState.weekId)tmLoadDetail(false).catch(e=>console.warn('[TM51 fallback detail]',e));}
 }
 function tm51PopulateWeekSelector(){
   const el=tm$('tm51-week-select');if(!el)return;
-  const weeks=tm51.overview?.year===tmState.year?tm51.overview.weeks:(tmState.data?.weeks||[]);
+  const weeks=tm67Weeks();
+  tm67WatchNext();
   const choices=tmPwaCompact()?tmPwaWeekChoices(weeks):(weeks||[]);
   const old=tmState.weekId;
   el.innerHTML='<option value="">Pilih minggu</option>'+choices.map(w=>
     `<option value="${tmEsc(w.ID_Minggu)}">Minggu ${tmEsc(w.Minggu)} · ${tmEsc(w.Nama_Kumpulan)}${tmPwaCompact()?'':' · '+tmPwaDate(w.Tempoh_Mula)}</option>`
   ).join('');
-  const selected=choices.some(w=>w.ID_Minggu===old)?old:(tmPwaCompact()?choices[0]?.ID_Minggu||'':'');
+  const selected=tm67DesiredWeek(choices,old);
   el.value=selected;
-  if(tmPwaCompact()&&selected&&selected!==old)tm51ChooseScheduleWeek(selected);
+  if(selected&&selected!==old)tm51ChooseScheduleWeek(selected);
   tm536Picker();
 }
-function tm51ChooseScheduleWeek(id){
+function tm51ChooseScheduleWeek(id,manual=false){
   if(window.SeMAKMUR_TM5_UI?.sandboxActive?.()){window.SeMAKMUR_TM5_UI.renderGlobal();return;}
   if(!id||!/^[A-Za-z0-9_-]{1,120}$/.test(id))return;
+  if(manual){tm67Account();tm67Selection.manual=id;}
   if(id!==tmState.weekId)tmState.dutyFilter='';
   if(tmState.weekId===id&&tm51.weekKey===tmState.year+'_'+id)return;
   tmState.weekId=id;tmState.detail=null;tmState.calendar=null;
@@ -2197,6 +2269,7 @@ function tm525MembersRender(){
     }).join('')}</div>`;
 }
 function tmListeners(){
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tmState.user&&tmState.data&&!window.SeMAKMUR_TM5_UI?.sandboxActive?.())tm51PopulateWeekSelector();});
   document.addEventListener('click',async e=>{
     const subtab=e.target.closest('[data-tm51-subtab]');if(subtab){tm51SelectTab(subtab.dataset.tm51Subtab);return;}
     const tab=e.target.closest('[data-tm-tab]');if(tab){if(tmTab(tab.dataset.tmTab)===false)return;
@@ -2211,10 +2284,10 @@ function tmListeners(){
     const edTime=e.target.closest('[data-edit-time]');if(edTime){tmEditTime(edTime.dataset.editTime);return;}
     const cancel=e.target.closest('[data-tm47-cancel]');if(cancel){await tm47CancelAbsence(cancel.dataset.tm47Cancel);return;}
   });
-  tm$('tm51-week-select').addEventListener('change',e=>tm51ChooseScheduleWeek(e.target.value));
+  tm$('tm51-week-select').addEventListener('change',e=>tm51ChooseScheduleWeek(e.target.value,true));
   tm$('tm536-week-select')?.addEventListener('change',e=>{
     if(tmState.tab==='tasks'){
-      if(e.target.value){tm$('tm51-week-select').value=e.target.value;tm51ChooseScheduleWeek(e.target.value);}
+      if(e.target.value){tm$('tm51-week-select').value=e.target.value;tm51ChooseScheduleWeek(e.target.value,true);}
     }
   });
   tm$('tm537-overview-week-select')?.addEventListener('change',e=>{
@@ -2273,7 +2346,7 @@ async function tmInit(){tmListeners();tmTab('overview');
       try{const key='semakmur-tm62-cache-owner',old=sessionStorage.getItem(key),current=String(user?.uid||'');if(old&&old!==current)sessionStorage.removeItem('semakmur-tm62-uat:'+old);if(current)sessionStorage.setItem(key,current);else sessionStorage.removeItem(key);}catch(e){}
       if(tm51b.authUid!==String(user?.uid||'')){
         tm51bReset();tm51StopListening();window.SeMAKMUR_TM5_UI?.resetAccount?.();
-        tmState.detail=null;tmState.data=null;tmState.tm4=null;tmState.tm48Members=null;tmState.calendar=null;tmState.audit=null;tmState.overviewMeta={};tmState.weekId='';tmTab('overview');
+        tm67Selection.account='';tm67Selection.manual='';tmState.detail=null;tmState.data=null;tmState.tm4=null;tmState.tm48Members=null;tmState.calendar=null;tmState.audit=null;tmState.overviewMeta={};tmState.weekId='';tmTab('overview');
         for(const id of ['tm-assignments','tm4-rows','tm4-fairness','tm4-warning','tm525-members-content','tm47-audit-result']){const el=tm$(id);if(el)el.innerHTML='';}
         for(const id of ['tm-tab-settings','tm-preflight','tm-sim-area','tm4-tab']){
           const el=tm$(id);if(el)el.hidden=true;
