@@ -150,3 +150,11 @@ main{max-width:1560px;width:100%;padding:12px 18px 24px}
  #app:not([data-view=scan]) #jejak-dummy-stage #scanner-panel{display:none}
 }
 @media(max-width:767px){html.jejak-parent-header #back{display:none!important}.jejak-tools:has(#jejak-mode-switch[hidden]) #back[hidden]{display:none!important}}
+
+/* V1.6A: one initial loading mask, no routine sync notices. */
+.jejak-full-loading{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#f2f6fb;color:#214e7b;font-size:13px;text-align:center}
+.jejak-full-loading>div{display:grid;justify-items:center;gap:14px}
+.jejak-full-loading i{width:35px;height:35px;border:3px solid #d3e2f5;border-top-color:#1675c8;border-radius:50%;animation:jejak-spin .8s linear infinite}
+@keyframes jejak-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.jejak-full-loading i{animation:none}}
+.jejak-monitor-notice{background:#f1f5fa;color:#315477;border-color:#d4e1ef}
