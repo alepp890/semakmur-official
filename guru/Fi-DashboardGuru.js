@@ -72,7 +72,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   window.fiManualSetAccess=fiManualSetAccess;
   // Smart e-Jejak V1.2: admin-only navigation on desktop and PWA, dummy iframe.
   // No data or write privileges are transferred into the iframe.
-  let fiJejakAdminAllowed=false,fiJejakView='monitor',fiJejakLivePending=null,fiJejakQuickCamera=null,fiJejakQuickPending=null,fiJejakScanHistory=[],fiJejakScanOwner='';
+  let fiJejakAdminAllowed=false,fiJejakView='monitor',fiJejakLivePending=null,fiJejakQuickCamera=null,fiJejakQuickPending=null,fiJejakScanHistory=[],fiJejakScanOwner='',fiJejakMode='live',fiJejakFrameTimer=null;
   const fiJejakCanOpen=()=>fiJejakAdminAllowed&&dashboardAuthenticated&&!!window.FiAuthenticatedUser;
   function fiJejakRefreshNav(){
     const allowed=fiJejakCanOpen(),button=$('fi-bottom-jejak');
@@ -391,7 +391,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       if(pane?.hidden||frame?.dataset.fiReady==='1')return;
       fiJadualWorkspaceStatus('Fi-JadualWaktu belum dapat dibuka',
         'Modul tidak menghantar pengesahan siap. Semak sambungan Fi-Sync atau cuba muat semula.',true);
-    },110000);
+    },390000); // JW startup: one CORE request can take up to 360 seconds.
   }
   function fiJadualWorkspaceStatus(title,msg,isError=false){
     const overlay=$('fi-jadual-loading');if(!overlay)return;
@@ -412,8 +412,8 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     rememberWorkspace('jadual');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#fi-jadual');
     if(frame.dataset.fiReady==='1')$('fi-jadual-loading').hidden=true;
-    else fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…','Mengesahkan pentadbir dan membuka salinan jadual UAT.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=original-1';
+    else fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…','Mengesahkan pentadbir dan membaca data CORE/LIVE.');
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=3.1D-MASTER-BATCH';
     if(frame.dataset.fiReady!=='1')fiJadualStartWatchdog();
     fiV6Header();
   }
@@ -429,7 +429,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('fi-jadual-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';fiJadualWorkspaceStatus('Muat semula Fi-JadualWaktu…','Menyemak sesi pentadbir Fi.');
     fiJadualStartWatchdog();
-    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=original-1&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=3.1D-MASTER-BATCH&retry='+Date.now();
   }
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
@@ -470,7 +470,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   }
   function fiJejakRememberScan(r){
     const uid=window.FiAuthenticatedUser?.uid;if(!uid)return;if(fiJejakScanOwner!==uid){fiJejakScanHistory=[];fiJejakScanOwner=uid;}
-    if(r?.qrValid===true)fiJejakScanHistory=[{date:r.date,time:r.time,location:r.location?.name,teacher:r.teacher,status:r.status,block:r.block},...fiJejakScanHistory].slice(0,30);
+    if(r?.qrValid===true)fiJejakScanHistory=[{date:r.date,time:r.time,location:r.location?.name,teacher:r.teacher,status:r.status,block:r.block,version:r.version},...fiJejakScanHistory].slice(0,30);
     fiJejakSendHistory();
   }
   function fiJejakCloseQuick(){
@@ -502,6 +502,36 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     try{fiJejakQuickCamera=window.SeMAKMURJejakCamera({video,canvas:$('jq-canvas'),mediaDevices:navigator.mediaDevices,decode:window.jsQR,secure:window.isSecureContext,onState:e=>{if(!dlg.open)return;status.textContent=e.message||'Membuka kamera…';video.hidden=e.phase!=='scanning';retry.disabled=['requesting','scanning'].includes(e.phase)||!!fiJejakQuickPending;},onResult:qrResult});fiJejakQuickCamera.start();}
     catch(e){status.textContent='Pengimbas kamera belum tersedia.';retry.disabled=false;}
   }
+  function fiJejakStopFrameTimer(){if(fiJejakFrameTimer){clearTimeout(fiJejakFrameTimer);fiJejakFrameTimer=null;}}
+  function fiJejakFrameStatus(message,error=false){
+    const overlay=$('fi-jejak-frame-loading');if(!overlay)return;
+    overlay.hidden=false;$('fi-jejak-frame-message').textContent=message;$('fi-jejak-frame-retry').hidden=!error;
+    overlay.classList.toggle('is-error',error);
+  }
+  function fiJejakSendAccess(){
+    const frame=$('jejak-workspace-frame'),pane=$('jejak-workspace');
+    if(!frame||!pane||pane.hidden)return;
+    frame.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:fiJejakCanOpen(),admin:fiJejakAdminAllowed,view:fiJejakView,liveAvailable:true,headerToggle:true},location.origin);
+  }
+  function fiJejakFrameReady(){
+    fiJejakStopFrameTimer();const loading=$('fi-jejak-frame-loading');if(loading)loading.hidden=true;
+  }
+  function fiJejakHeaderMode(){
+    const b=$('fi-jejak-header-toggle'),pane=$('jejak-workspace');if(!b)return;
+    b.hidden=!pane||pane.hidden||!fiJejakCanOpen()||!fiJejakAdminAllowed;
+    b.disabled=!!fiJejakFrameTimer;b.setAttribute('aria-checked',String(fiJejakMode==='dummy'));
+    b.setAttribute('aria-label',fiJejakMode==='dummy'?'Matikan Mod Ujian Pentadbir':'Hidupkan Mod Ujian Pentadbir');
+    b.title=fiJejakMode==='dummy'?'Simulasi aktif':'LIVE Ujian';
+  }
+  function fiJejakStartFrame(retry=false){
+    const frame=$('jejak-workspace-frame'),pane=$('jejak-workspace');if(!frame||!pane||pane.hidden||!fiJejakCanOpen())return;
+    if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
+    fiJejakStopFrameTimer();fiJejakMode='live';fiJejakFrameStatus('Menyediakan ruang kerja…');
+    fiJejakFrameTimer=setTimeout(()=>{fiJejakFrameTimer=null;if(!pane.hidden)fiJejakFrameStatus('Modul belum memberi respons. Cuba buka semula.',true);fiJejakHeaderMode();},25000);
+    frame.src=MODULES.jejak.url+'?embed=1&v=1.6'+(retry?'&retry='+Date.now():'');
+    fiJejakHeaderMode();
+  }
+  window.retryJejakWorkspace=()=>fiJejakStartFrame(true);
   function openJejakWorkspace(view='monitor'){
     if(!fiJejakCanOpen()){showInfo('Smart e-Jejak hanya untuk Admin Sistem semasa pengujian.');return;}
     fiJejakCloseQuick();
@@ -514,15 +544,16 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('jejak');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#jejak');
-    if(!frame.getAttribute('src'))frame.src=MODULES.jejak.url+'?embed=1&v=1.5b';
+    fiJejakStartFrame();
     fiV6Header();
   }
   function closeJejakWorkspace(keepHash){
     const pane=$('jejak-workspace'),frame=$('jejak-workspace-frame');if(!pane||pane.hidden)return;
     if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
-    // Dispose of transient simulation on exit. No stale session is retained.
+    // End the previous iframe and keep only the account's in-session UAT scan history.
+    fiJejakStopFrameTimer();fiJejakMode='live';pane.hidden=true;
     frame?.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:false},location.origin);
-    frame?.removeAttribute('src');pane.hidden=true;pane.classList.remove('is-open');$('page-scroll').classList.remove('hidden');
+    if(frame)frame.src='about:blank';pane.classList.remove('is-open');$('page-scroll').classList.remove('hidden');fiJejakHeaderMode();
     if(!keepHash)rememberWorkspace('laman_utama');
     if(location.hash==='#jejak'&&history.replaceState)history.replaceState(null,'',location.pathname+location.search);
     fiV6Header();
@@ -531,7 +562,9 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   window.addEventListener('message',e=>{
     const frame=$('jejak-workspace-frame'),pane=$('jejak-workspace');
     if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return;
-    if(e.data?.type==='SEMAKMUR_JEJAK_UAT_REQUEST')frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:!!pane&&!pane.hidden&&fiJejakCanOpen(),view:fiJejakView,liveAvailable:true},location.origin);
+    if(e.data?.type==='SEMAKMUR_JEJAK_UAT_REQUEST'){if(pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakSendAccess();}else frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:false},location.origin);}
+    else if(e.data?.type==='SEMAKMUR_JEJAK_UI_READY'&&pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakFrameReady();fiJejakHeaderMode();}
+    else if(e.data?.type==='SEMAKMUR_JEJAK_MODE_STATE'&&pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakMode=e.data.mode==='dummy'?'dummy':'live';fiJejakHeaderMode();}
     else if(e.data?.type==='SEMAKMUR_JEJAK_UAT_BACK')closeJejakWorkspace();
     else if(e.data?.type==='SEMAKMUR_JEJAK_HISTORY_REQUEST'&&fiJejakCanOpen()&&pane&&!pane.hidden){fiJejakSendHistory();}
     else if(e.data?.type==='SEMAKMUR_JEJAK_LIVE_CANCEL'){
@@ -712,7 +745,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function fiV6Mobile(){return window.matchMedia('(max-width:767px)').matches;}
   function fiV6Header(){
     fiJejakRefreshNav();
-    const jejak=!$('jejak-workspace').hidden;
+    const jejak=!$('jejak-workspace').hidden;fiJejakHeaderMode();
     const attendance=!$('kehadiran-workspace').hidden;
     const keberadaan=!$('keberadaan-workspace').hidden;
     const relief=!$('relief-workspace').hidden;
@@ -1105,6 +1138,11 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       if(e.data?.type==='semakmur-fi-jw-ready'){
         fiJadualStopWatchdog();
         $('fi-jadual-workspace-frame').dataset.fiReady='1';$('fi-jadual-loading').hidden=true;
+      }else if(e.data?.type==='semakmur-fi-jw-progress'){
+        const pane=$('fi-jadual-workspace'),frame=$('fi-jadual-workspace-frame');
+        if(!pane||pane.hidden||!frame||frame.dataset.fiReady==='1')return;
+        fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…',String(e.data.message||'Memuatkan data…'));
+        fiJadualStartWatchdog();
       }else if(e.data?.type==='semakmur-fi-jw-error'){
         fiJadualStopWatchdog();
         fiJadualWorkspaceStatus('Fi-JadualWaktu belum tersedia',String(e.data.message||'Sila semak akses Fi-Sync.'),true);
@@ -1131,6 +1169,9 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     });
     $('v4-back').addEventListener('click',fiV6Back);
     $('fi-bottom-jejak').addEventListener('click',fiJejakOpenQuick);
+    $('jejak-workspace-frame').addEventListener('load',fiJejakSendAccess);
+    $('fi-jejak-header-toggle').addEventListener('click',()=>{if(!fiJejakCanOpen()||$('jejak-workspace').hidden||fiJejakFrameTimer)return;$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UI_MODE',mode:fiJejakMode==='live'?'dummy':'live'},location.origin);});
+    $('fi-jejak-frame-retry').addEventListener('click',()=>fiJejakStartFrame(true));
     $('jq-close').addEventListener('click',fiJejakCloseQuick);$('jq-retry').addEventListener('click',fiJejakOpenQuick);$('fi-jejak-quick-dialog').addEventListener('cancel',e=>{e.preventDefault();fiJejakCloseQuick();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)fiJejakCloseQuick();});window.addEventListener('pagehide',fiJejakCloseQuick);
     $('v4-profile').addEventListener('click',openProfile);
@@ -1336,7 +1377,7 @@ async function fiJejak15Transport_(query,signal,uid){
   function abort(){settle(Error('Semakan dibatalkan.'));}
   function onMessage(e){if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe))return;const d=e.data;if(d?.channel!=='semakmur-fi-doc-v1'||d.nonce!==nonce)return;
    if(d.ok!==true){const code=String(d.error||'');settle(Error(/^JEJAK_[A-Z_]+$/.test(code)?code:'Backend menolak semakan. Semak akses atau deployment terbaru.'));return;}
-   if(d.jejak?.build!=='JEJAK-V1.5B-LIVE-UI'||d.jejak.officialEnabled!==false||d.jejak.attendanceRecorded!==false||d.jejak.firestoreWrites!==0){settle(Error('Respons tidak sepadan dengan versi ujian LIVE.'));return;}
+   if(!['JEJAK-V1.5B-LIVE-UI','JEJAK-V1.6-MONITOR-UI'].includes(d.jejak?.build)||d.jejak.officialEnabled!==false||d.jejak.attendanceRecorded!==false||d.jejak.firestoreWrites!==0){settle(Error('Respons tidak sepadan dengan versi ujian LIVE.'));return;}
    if(auth.currentUser?.uid!==uid){settle(Error('Sesi berubah.'));return;}settle(null,d.jejak);
   }
   watchdog=setTimeout(()=>settle(Error('Fi-Sync belum memberi respons dalam 45 saat. Ujian tidak merekod kehadiran. Semak deployment dan Executions.')),45000);

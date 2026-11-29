@@ -75,6 +75,21 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 #fi-jejak-quick-dialog #jq-detail{display:grid;gap:6px;margin-top:10px;font-size:13px}
 #fi-jejak-quick-dialog #jq-detail[hidden],#fi-jejak-quick-dialog #jq-video[hidden]{display:none!important}
 #fi-jejak-quick-dialog .jq-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+</style><style id="fi-jejak-v16">
+#fi-jejak-header-toggle{display:none}
+#jejak-workspace .fi-keberadaan-frame-wrap{position:relative}
+.fi-jejak-frame-loading{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#f2f6fb;color:#355a82;text-align:center;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:13px}
+.fi-jejak-frame-loading[hidden]{display:none!important}.fi-jejak-frame-loading>div{display:grid;gap:12px;padding:18px}
+.fi-jejak-frame-loading button{border:1px solid #bdd4ee;background:#e8f2ff;color:#205792;border-radius:9px;padding:10px 14px;font:750 13px 'Plus Jakarta Sans',Arial,sans-serif}
+.fi-jejak-frame-loading.is-error{color:#925621}
+@media(max-width:767px){
+ body.fi-v6-on-jejak #fi-jejak-header-toggle:not([hidden]){display:inline-flex;align-items:center;justify-content:center;width:41px;height:25px;padding:3px;border:1px solid #9cb4d0;border-radius:20px;background:#c4d0e1;flex-shrink:0}
+ #fi-jejak-header-toggle span{display:block;height:17px;width:17px;border-radius:50%;background:white;box-shadow:0 1px 4px #20354b55;transform:translateX(-8px);transition:transform .15s}
+ #fi-jejak-header-toggle[aria-checked=true]{background:#245cb4!important;border-color:#245cb4!important}
+ #fi-jejak-header-toggle[aria-checked=true] span{transform:translateX(8px)}
+ #fi-jejak-header-toggle:disabled{opacity:.5}
+ body.fi-v6-on-jejak #v4-header-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:15px}
+}
 </style></head>
 <body class="h-full overflow-hidden antialiased flex dashboard-v3 dashboard-v4 dashboard-v5 dashboard-v6 dashboard-v7">
 <div aria-hidden="true" id="sidebar-backdrop" onclick="closeMobileMenu()"></div>
@@ -128,6 +143,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <div aria-label="Header aplikasi mudah alih" class="v4-mobile-head" id="v4-mobile-head">
 <button aria-label="Kembali" class="v4-back" hidden="" id="v4-back" type="button"><i aria-hidden="true" class="fa-solid fa-arrow-left"></i></button>
 <strong id="v4-header-title">SeMAKMUR I-System</strong>
+<button type="button" id="fi-jejak-header-toggle" class="fi-jejak-header-toggle" role="switch" aria-checked="false" aria-label="Hidupkan Mod Ujian Pentadbir" hidden><span aria-hidden="true"></span></button>
 <div class="v4-head-actions">
 <button aria-label="Notifikasi" id="v4-bell" type="button"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button>
 <button aria-label="Profil guru" id="v4-profile" type="button"><span id="v4-initial">G</span></button>
@@ -190,7 +206,8 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <!-- Smart e-Jejak PdPc V1.5 — dummy desktop & PWA UAT, admin navigation only. -->
 <section aria-label="Ruang kerja Smart e-Jejak PdPc" class="erph-workspace" hidden id="jejak-workspace">
   <div class="fi-keberadaan-frame-wrap">
-    <iframe id="jejak-workspace-frame" allow="camera; autoplay" referrerpolicy="same-origin" title="Smart e-Jejak PdPc Mod Ujian Pentadbir" style="display:block;flex:1 1 0%;width:100%;height:100%;min-width:0;min-height:0;border:0;"></iframe>
+    <iframe id="jejak-workspace-frame" allow="camera; autoplay" referrerpolicy="same-origin" title="Smart e-Jejak PdPc" style="display:block;flex:1 1 0%;width:100%;height:100%;min-width:0;min-height:0;border:0;"></iframe>
+    <div id="fi-jejak-frame-loading" class="fi-jejak-frame-loading" hidden><div><span id="fi-jejak-frame-message" role="status">Menyediakan ruang kerja…</span><button type="button" id="fi-jejak-frame-retry" hidden>Cuba Lagi</button></div></div>
   </div>
 </section>
 <!-- Fi-JadualWaktu — same-origin iframe dalam Dashboard; modul kekal 4 fail frontend. -->
@@ -394,7 +411,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title"><div class="jq-head"><h2 id="jq-title">Imbas QR</h2><button id="jq-close" type="button" aria-label="Tutup kamera">Tutup</button></div><p>Ujian LIVE · Tiada rekod rasmi ditulis</p><p id="jq-status" role="status">Membuka kamera…</p><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden aria-live="polite"></div><div class="jq-actions"><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
 <script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=1.1"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v15b"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v16-jw31d"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->
