@@ -2,28 +2,43 @@
 <html lang="ms"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#173b65">
-<title>Smart e-Jejak PdPc | SeMAKMUR • Mod Ujian Pentadbir</title>
+<title>Smart e-Jejak PdPc | SeMAKMUR • Pemantauan PdPc</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="Fi-SmartEJejak.css?v=1.5">
+<link rel="stylesheet" href="Fi-SmartEJejak.css?v=1.5b">
 <script defer src="vendor/jsQR-1.4.0.js"></script>
 <script defer src="Fi-SmartEJejak-Camera.js?v=1.1"></script>
-<script defer src="Fi-SmartEJejak.js?v=1.5"></script>
-<script defer src="Fi-SmartEJejak-Live.js?v=1.5"></script>
+<script defer src="Fi-SmartEJejak.js?v=1.5b"></script>
+<script defer src="Fi-SmartEJejak-Live.js?v=1.5b"></script>
 </head><body>
 <section id="gate" class="gate"><h1>Smart e-Jejak PdPc</h1><p id="gate-copy">Menyemak ruang Mod Ujian Pentadbir…</p></section>
 <div id="app" hidden>
 <header class="top">
   <div class="top-inner"><div><div class="brand">SeMAKMUR DIGITAL <span>·</span> KURIKULUM</div><h1>Smart e-Jejak <span>PdPc</span></h1><p>Monitor pelaksanaan pengajaran dan relief · QR kelas &amp; bilik khas</p></div>
-  <div class="top-right"><span class="uat"><span></span> MOD UJIAN PENTADBIR</span><button id="back" class="btn btn-light" hidden>← Dashboard</button></div></div>
+  <div class="top-right"><span class="uat" id="jejak-header-mode"><span></span> LIVE · UJIAN</span><button id="jejak-mode-switch" type="button" role="switch" aria-checked="false" aria-label="Hidupkan Mod Ujian Pentadbir" title="Mod Ujian Pentadbir" hidden><span class="jejak-switch-track"><i></i></span></button><button id="back" class="btn btn-light" hidden>← Dashboard</button></div></div>
 </header>
 <main>
-<div id="jejak-mode-switch" class="live-mode-switch" hidden>
- <button id="jejak-mode-dummy" class="btn btn-primary" type="button" aria-pressed="true">Simulasi</button>
- <button id="jejak-mode-live" class="btn outline" type="button" aria-pressed="false">Ujian LIVE</button>
-</div>
 <section id="jejak-live-panel" hidden>
- <div class="sandbox-note"><div class="note-icon">i</div><div><strong>Ujian LIVE · Baca sahaja</strong><p>Gunakan QR kelas atau bilik yang telah dicetak. Akaun guru dan masa pelayan sebenar. Tiada rekod kehadiran atau pengesahan relief ditulis.</p></div><span class="pill info">V1.5</span></div>
+ <div class="sandbox-note"><div class="note-icon">i</div><div><strong>LIVE · Pengujian baca sahaja</strong><p>Jadual dan agihan sebenar. Belum ada rekod kehadiran rasmi; guru dijadualkan tidak bermaksud guru telah hadir.</p></div><span class="pill info">V1.5B</span></div>
+ <nav class="tabs live-tabs" aria-label="Bahagian LIVE"><button data-live-tab="monitor" aria-selected="true">Monitor</button><button data-live-tab="history" aria-selected="false">Rekod</button><button data-live-tab="qr" aria-selected="false">Kad QR</button><button data-live-tab="scan" aria-selected="false">Imbas</button></nav>
+ <section id="live-tab-monitor" class="panel table-panel">
+  <div class="panel-top"><div><div class="section-label">JADUAL &amp; AGIHAN SEBENAR</div><h2>Monitor Keberadaan PdPc</h2><p id="live-monitor-time" class="muted">Memuatkan jadual semasa…</p></div><button id="live-monitor-refresh" class="btn outline" type="button">Muat semula</button></div>
+  <p id="live-monitor-error" class="muted" role="status"></p>
+  <div class="filter"><input id="live-search" type="search" placeholder="Cari kelas, bilik atau guru…" aria-label="Cari lokasi"><select id="live-kind" aria-label="Jenis lokasi"><option value="">Semua lokasi</option><option>Kelas</option><option>Bilik khas</option></select></div>
+  <div class="table-wrap compact-table"><table><thead><tr><th>Kelas / bilik khas</th><th>Status guru</th><th>Guru · subjek / relief</th></tr></thead><tbody id="live-monitor-body"></tbody></table></div>
+  <p class="footnote">Tekan baris untuk butiran blok. Status “Belum direkod” bukan bukti guru tiada di kelas. Data dibaca semula ketika tab dibuka atau setiap 90 saat.</p>
+ </section>
+ <section id="live-tab-history" class="panel table-panel" hidden>
+  <div class="section-label">REKOD PENGUJIAN</div><h2>Rekod Imbasan LIVE</h2><p class="muted">Hasil imbasan akaun ini dalam sesi Dashboard sahaja. Rekod rasmi belum diaktifkan.</p><div id="live-history-list" class="live-list"></div>
+ </section>
+ <section id="live-tab-qr" class="panel table-panel" hidden>
+  <div class="panel-top"><div><div class="section-label">PENGURUSAN LOKASI</div><h2>Kad QR lokasi</h2><p class="muted">Diselaraskan dengan Master_Kelas_Bilik. Kod sedia ada kekal.</p></div><button id="live-qr-refresh" class="btn outline" type="button">Muat semula</button></div>
+  <div class="qr-metrics"><div><small>Kelas</small><strong id="qr-class-count">—</strong></div><div><small>Bilik khas</small><strong id="qr-room-count">—</strong></div><div><small>Belum dijana</small><strong id="qr-missing-count">—</strong></div></div>
+  <p id="live-qr-message" role="status" class="qr-notice">Menyemak daftar lokasi…</p>
+  <div class="qr-actions"><button id="live-qr-generate" class="btn btn-primary" type="button" disabled>Jana QR baharu</button><button id="live-qr-print" class="btn outline" type="button" disabled>Muat turun kad dipilih</button><button id="live-qr-all" class="btn outline" type="button" disabled>Muat turun semua kad</button></div>
+  <div id="live-qr-list" class="live-list"></div><p class="footnote">Pilih lokasi yang tersedia untuk mencetak kad terpilih sahaja. Jangan kongsikan fail QR sebenar secara terbuka.</p>
+ </section>
+ <section id="live-tab-scan" hidden>
  <div class="live-layout">
   <section class="panel live-card"><div class="section-label">PENGIMBAS QR SEBENAR</div><h2>Imbas QR lokasi</h2><p class="muted">Identiti diambil daripada akaun Google yang sedang log masuk. Tiada pilihan nama guru atau jam simulasi.</p>
    <div class="camera-card"><div class="camera-heading"><strong>Kamera QR</strong><span class="pill info">LIVE UAT</span></div>
@@ -37,6 +52,7 @@
    <div id="live-result-detail" class="live-result-detail" hidden></div><div class="live-no-write"><span>✓</span> Tiada rekod kehadiran rasmi ditulis.</div>
   </section>
  </div>
+</section>
 </section>
 <div id="jejak-dummy-stage">
 <section class="sandbox-note"><div class="note-icon">i</div><div><strong>Data simulasi sahaja</strong><p>Nama guru, tarikh, jadual, cuti dan kod QR ialah data dummy. Tiada rekod dihantar ke Sheets, Firestore atau modul rasmi.</p></div><span class="pill idle">V1.2</span></section>
@@ -75,7 +91,7 @@
 <section class="panel table-panel" id="tab-monitor">
 <div class="panel-top"><div><div class="section-label">PEMANTAUAN LANGSUNG</div><h2>Keberadaan PdPc</h2><p class="muted" id="monitor-sub"></p></div><div class="filter"><input id="search" type="search" placeholder="Cari kelas / guru / subjek…" aria-label="Cari kelas, guru atau subjek"><select id="filter-status" aria-label="Tapis status"><option value="all">Semua status</option><option value="good">Ada Guru</option><option value="partial">Ada Guru 1/2</option><option value="danger">Tiada Guru</option><option value="idle">Tiada Kelas</option></select></div></div>
 <div class="status-legend"><span><i class="dot good"></i>Lengkap</span><span><i class="dot partial"></i>Separa</span><span><i class="dot danger"></i>Belum disahkan</span><span><i class="dot idle"></i>Tiada kelas</span></div>
-<div class="table-wrap"><table><thead><tr><th>Kelas / Blok PdPc</th><th>Guru dijangka &amp; subjek</th><th>Kehadiran PdPc</th><th>Lokasi sebenar</th></tr></thead><tbody id="monitor-body"></tbody></table></div>
+<div class="table-wrap compact-table"><table><thead><tr><th>Kelas / bilik khas</th><th>Status guru</th><th>Guru · subjek / relief</th></tr></thead><tbody id="monitor-body"></tbody></table></div>
 <p class="footnote">“Tiada Guru” bermaksud belum ada imbasan sah (bukan bukti muktamad guru tidak hadir). Pairing disahkan seorang demi seorang.</p>
 </section>
 <section class="panel table-panel" id="tab-history" hidden><div class="panel-top"><div><div class="section-label">SESI MENGIKUT WAKTU</div><h2>Rekod PdPc</h2><p class="muted">Blok PdPc mengikut guru, kelas dan subjek. Eksport CSV menyimpan butiran setiap slot asal.</p></div><button id="export-history" class="btn outline">Eksport CSV ujian</button></div><div class="table-wrap"><table><thead><tr><th>Waktu / kelas</th><th>Guru dan peranan</th><th>Subjek</th><th>Masa imbasan / lokasi</th><th>Status</th></tr></thead><tbody id="history-body"></tbody></table></div></section>
@@ -87,4 +103,5 @@
 </main>
 </div>
 <dialog id="dialog"><form method="dialog"><div id="dialog-mark" class="dialog-mark"></div><h2 id="dialog-title"></h2><p id="dialog-text"></p><div id="dialog-detail" class="dialog-detail" hidden></div><div class="dialog-actions"><button id="dialog-cancel" value="cancel" class="btn outline" hidden>Batal</button><button id="dialog-ok" value="ok" class="btn btn-primary">Baik</button></div></form></dialog>
+<dialog id="jejak-detail-dialog" class="detail-dialog"><form method="dialog"><div class="panel-top"><h2 id="jejak-detail-title">Butiran</h2><button class="btn outline" value="close">Tutup</button></div><div id="jejak-detail-body" class="live-list"></div></form></dialog>
 </body></html>

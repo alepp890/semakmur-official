@@ -78,6 +78,7 @@ function locationOccupancy(s,locationId,classId){
 }
 function scan(s,{teacherId,qr,date=s.date}={}){
  const id=String(teacherId||''),payload=String(qr||'').trim();
+ if(/^SMJ1\.[0-9A-F]{32}$/.test(payload))return {ok:false,code:'REAL_QR',message:'Gunakan Ujian LIVE untuk QR sebenar.'};
  if(!checkDate(s,date))return reject(s,id,payload,'Tarikh imbasan tidak sepadan dengan jam ujian.','WRONG_DATE');
  if(!teacher(id))return reject(s,id,payload,'Identiti guru ujian tidak dikenali.','BAD_TEACHER');
  if(schoolDay(s.date)!=='Sekolah')return reject(s,id,payload,'Tiada PdPc pada hari ini: '+schoolDay(s.date)+'.','NO_SCHOOL');
@@ -242,17 +243,25 @@ function metrics(report){const a=report.stats,items=[['total','Kelas dipantau',a
  $('metrics').innerHTML=items.map(([k,name,num])=>'<div class="metric '+k+'"><strong>'+num+'</strong><span>'+esc(name)+'</span></div>').join('');
 }
 function drawMonitor(rows){
- const q=$('search').value.trim().toLocaleLowerCase('ms'),f=$('filter-status').value,filtered=rows.filter(r=>(f==='all'||r.tone===f)&&(!q||[r.name,r.slot?.subject,...r.expected.map(p=>p.name)].join(' ').toLocaleLowerCase('ms').includes(q)));
- $('monitor-sub').textContent=C.schoolDay(s.date)==='Sekolah'?filtered.length+' daripada '+rows.length+' kelas · '+fmt(s.clock)+' waktu simulasi':'Tiada PdPc: '+C.schoolDay(s.date);
- $('monitor-body').innerHTML=filtered.length?filtered.map(r=>{
-  const a=r.slot;if(!a)return '<tr><td><strong>'+esc(r.name)+'</strong><small>Tahap '+r.level+'</small></td><td>—</td><td>'+pill(r.status,r.tone)+'</td><td>—</td></tr>';
-  const teachers=r.expected.length?r.expected.map(p=>'<div class="participant"><span class="mark '+(p.scan?'good':'wait')+'">'+(p.scan?'✓':'·')+'</span><div><b>'+esc(p.name)+'</b><span class="role">'+esc(p.role)+'</span></div></div>').join(''):'<strong class="warn">Belum ada guru pengganti</strong><small>Perlu tindakan pentadbir</small>';
-  const reason=a.relief?.absent?.length?'<small>Guru asal tidak tersedia: '+esc(a.relief.absent.map(tname).join(', '))+'</small>':a.relief?.splitTo?'<small>Pasangan dialihkan ke '+esc(cname(a.relief.splitTo))+'</small>':'';
-  const missingEarlier=(r.block?.rows||[]).filter(x=>x.to<=s.clock&&x.expected.length&&x.expected.some(p=>!C.evidence(s,x,p.id)));
-  const previousNote=missingEarlier.length?'<small>'+esc(missingEarlier.map(x=>x.period).join(', ')+': imbasan tidak lengkap')+'</small>':'';
-  const loc=r.present.length?r.present.map(p=>'<div class="location">'+esc(p.location)+'<span class="location-detail">'+esc(p.name+' · '+fmt(p.scan.firstClock))+'</span></div>').join(''):'<span class="muted">Belum disahkan</span>';
-  return '<tr><td><strong>'+esc(r.name)+'</strong><small>'+esc(blockLabel(r.block||a))+'</small></td><td><strong>'+esc(a.subject)+'</strong>'+teachers+reason+'</td><td>'+pill(r.status,r.tone)+(r.tone==='good'?'<small>Disahkan melalui QR</small>':r.tone==='partial'?'<small>Menunggu guru pasangan</small>':r.expected.length?'<small>Menunggu imbasan</small>':'<small class="warn">Tiada agihan</small>')+previousNote+'</td><td>'+loc+'</td></tr>';
- }).join(''):'<tr><td colspan="4" class="empty">Tiada kelas sepadan dengan tapisan.</td></tr>';
+ // Compact simulation view; the same underlying evidence and block engine stays intact.
+ const recess=C.schoolDay(s.date)==='Sekolah'&&s.clock>=C.minute('09:40')&&s.clock<C.minute('10:10');
+ const locations=rows.map(r=>({...r,status:!r.slot&&recess?'Rehat':r.status==='Tiada Kelas'?'Tiada kelas':r.status}));
+ for(const l of C.LOCATIONS.filter(x=>x.type==='ROOM')){
+  const assigned=rows.filter(r=>r.present.some(p=>p.scan?.locationId===l.id));
+  if(!assigned.length)locations.push({name:l.name,category:'Bilik khas',status:'Tiada kelas',tone:'idle',expected:[],present:[],slot:null});
+  else for(const r of assigned)locations.push({...r,name:l.name,category:'Bilik khas',sourceClass:r.name});
+ }
+ const q=$('search').value.trim().toLocaleLowerCase('ms'),f=$('filter-status').value,filtered=locations.filter(r=>(f==='all'||r.tone===f)&&(!q||[r.name,r.slot?.subject,...r.expected.map(p=>p.name)].join(' ').toLocaleLowerCase('ms').includes(q)));
+ $('monitor-sub').textContent=C.schoolDay(s.date)==='Sekolah'?filtered.length+' daripada '+locations.length+' lokasi · '+fmt(s.clock)+' waktu simulasi':'Tiada PdPc: '+C.schoolDay(s.date);
+ const body=$('monitor-body');body.innerHTML=filtered.length?filtered.map((r,i)=>{
+  const teachers=r.expected.map(p=>'<span class="compact-teacher">'+esc(p.name)+'<small>'+esc(p.role+' · '+(r.slot?.subject||''))+'</small></span>').join('')||(r.slot?'<strong class="warn">Belum ada guru pengganti</strong>':'—');
+  return '<tr><td><button type="button" class="dummy-detail" data-index="'+i+'">'+esc(r.name)+'</button></td><td>'+pill(r.status,r.tone)+'</td><td>'+teachers+'</td></tr>';
+ }).join(''):'<tr><td colspan="3" class="empty">Tiada lokasi sepadan dengan tapisan.</td></tr>';
+ for(const b of body.querySelectorAll('button.dummy-detail'))b.onclick=()=>{
+  const r=filtered[Number(b.dataset.index)],a=r.slot;const target=$('jejak-detail-body');$('jejak-detail-title').textContent=r.name;target.innerHTML='<div class="live-item"><div><strong>'+esc(r.status)+'</strong><small>'+esc(a?blockLabel(r.block||a):r.category||'Kelas')+'</small></div></div>';
+  if(a){const people=r.expected.map(p=>'<div class="live-item"><div><strong>'+esc(p.name+' · '+p.role)+'</strong><small>'+esc(a.subject+' · '+range(r.block||a)+(p.scan?' · '+lname(p.scan.locationId)+' · '+fmt(p.scan.firstClock):' · Belum diimbas'))+'</small></div></div>').join('');target.insertAdjacentHTML('beforeend',people);if(a.relief?.absent?.length)target.insertAdjacentHTML('beforeend','<p>'+esc('Guru asal tidak tersedia: '+a.relief.absent.map(tname).join(', '))+'</p>');}
+  const dlg=$('jejak-detail-dialog');if(!dlg.open)dlg.showModal();
+ };
 }
 const historyTone=status=>status==='Tamat'||status==='Dilaksana'||status==='Dilaksana · Tamat'||status==='Sedang Berlangsung'?'good':status==='Tidak Disahkan'||status==='Perlu Tindakan'?'danger':(status==='Menunggu Imbasan'||status==='Disahkan Sebahagian')?'partial':'idle';
 function groupedLocation(entries,relief=false){
