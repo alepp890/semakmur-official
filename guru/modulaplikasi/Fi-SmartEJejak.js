@@ -312,6 +312,7 @@ function nextPeriod(){
  const boundaries=[...new Set(C.PERIODS.flatMap(x=>[x.from,x.to]))].sort((a,b)=>a-b),n=boundaries.find(x=>x>s.clock);if(n===undefined){dialog('Tiada slot seterusnya','Semua slot contoh sudah tamat.','info');return;}C.setClock(s,fmt(n));render();
 }
 function handleScan(payload=$('qr-payload').value,teacherId=$('teacher').value){
+ if(/^SMJ1\.[0-9A-F]{32}$/.test(String(payload||''))){dialog('QR lokasi sebenar','Gunakan Ujian LIVE untuk QR rasmi. Kod ini tidak dimasukkan ke audit simulasi.','info');return;}
  stopCamera();const r=C.scan(s,{teacherId,qr:payload});render();
  if(r.ok){const p=r.session,active=C.active(s).find(z=>C.expected(z,p.teacherId)&&z.classId===p.classId),b=C.displayBlock(s,active,p.teacherId),forward=C.chain(s,active,p.teacherId),covered=p.slotIds.map(id=>s.slots.find(z=>z.id===id)).filter(z=>z&&C.expected(z,p.teacherId)&&z.subject===p.subject);dialog(r.duplicate?'Imbasan telah direkod':'Imbasan berjaya',r.message,'good',tname(p.teacherId)+'\n'+cname(p.classId)+' · '+p.subject+'\n'+p.role+' · '+lname(p.locationId)+'\nBlok PdPc: '+range(b)+' · '+periodLabel(b)+'\nImbas: '+fmt(p.firstClock)+'  |  Tamat automatik: '+fmt(forward.at(-1).to)+'\nSlot diliputi: '+covered.map(z=>z.period).join(', '));}
  else dialog('Imbasan tidak diterima',r.message,'danger','Tiada rekod kehadiran dicipta. Peristiwa penolakan disimpan dalam audit ujian.');
@@ -338,6 +339,7 @@ function start(view){
  $('back').onclick=()=>{stopCamera();pause();window.parent.postMessage({type:'SEMAKMUR_JEJAK_UAT_BACK'},location.origin);};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 }
+window.fiJejakDummySuspend=()=>{stopCamera();pause();};
 function revoke(){stopCamera();pause();pending=null;const d=$('dialog');if(d.open){d.returnValue='';d.close();}s=C.create();started=false;$('app').hidden=true;$('gate').hidden=false;$('gate-copy').textContent='Akses Mod Ujian Pentadbir tidak tersedia. Buka melalui Dashboard Guru.';}
 window.matchMedia?.('(max-width:767px)').addEventListener?.('change',()=>{if(started)changeTab('monitor');});
 if(window.parent!==window){

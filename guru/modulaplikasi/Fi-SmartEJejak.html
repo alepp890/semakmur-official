@@ -5,10 +5,11 @@
 <title>Smart e-Jejak PdPc | SeMAKMUR • Mod Ujian Pentadbir</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="Fi-SmartEJejak.css?v=1.2">
+<link rel="stylesheet" href="Fi-SmartEJejak.css?v=1.5">
 <script defer src="vendor/jsQR-1.4.0.js"></script>
 <script defer src="Fi-SmartEJejak-Camera.js?v=1.1"></script>
-<script defer src="Fi-SmartEJejak.js?v=1.2"></script>
+<script defer src="Fi-SmartEJejak.js?v=1.5"></script>
+<script defer src="Fi-SmartEJejak-Live.js?v=1.5"></script>
 </head><body>
 <section id="gate" class="gate"><h1>Smart e-Jejak PdPc</h1><p id="gate-copy">Menyemak ruang Mod Ujian Pentadbir…</p></section>
 <div id="app" hidden>
@@ -17,6 +18,27 @@
   <div class="top-right"><span class="uat"><span></span> MOD UJIAN PENTADBIR</span><button id="back" class="btn btn-light" hidden>← Dashboard</button></div></div>
 </header>
 <main>
+<div id="jejak-mode-switch" class="live-mode-switch" hidden>
+ <button id="jejak-mode-dummy" class="btn btn-primary" type="button" aria-pressed="true">Simulasi</button>
+ <button id="jejak-mode-live" class="btn outline" type="button" aria-pressed="false">Ujian LIVE</button>
+</div>
+<section id="jejak-live-panel" hidden>
+ <div class="sandbox-note"><div class="note-icon">i</div><div><strong>Ujian LIVE · Baca sahaja</strong><p>Gunakan QR kelas atau bilik yang telah dicetak. Akaun guru dan masa pelayan sebenar. Tiada rekod kehadiran atau pengesahan relief ditulis.</p></div><span class="pill info">V1.5</span></div>
+ <div class="live-layout">
+  <section class="panel live-card"><div class="section-label">PENGIMBAS QR SEBENAR</div><h2>Imbas QR lokasi</h2><p class="muted">Identiti diambil daripada akaun Google yang sedang log masuk. Tiada pilihan nama guru atau jam simulasi.</p>
+   <div class="camera-card"><div class="camera-heading"><strong>Kamera QR</strong><span class="pill info">LIVE UAT</span></div>
+    <p id="live-camera-status" role="status" aria-live="polite">Buka kamera untuk semak kod QR rasmi.</p>
+    <div id="live-camera-preview" class="camera-preview" hidden><video id="live-video" playsinline autoplay muted aria-label="Pratonton kamera LIVE"></video><div class="scan-guide" aria-hidden="true"></div></div><canvas id="live-canvas" hidden></canvas>
+    <div class="camera-actions"><button id="live-camera-start" class="btn btn-primary" type="button">Buka kamera</button><button id="live-camera-stop" class="btn outline" type="button" hidden>Hentikan</button></div>
+   </div>
+   <p class="footnote">Hanya kamera digunakan. Tiada foto/video disimpan atau dihantar. QR statik bukan bukti lokasi fizikal.</p>
+  </section>
+  <section class="panel live-card" aria-live="polite"><div class="section-label">KEPUTUSAN PELAYAN</div><h2 id="live-result-title">Menunggu imbasan</h2><p id="live-result-message" class="muted">Imbas kad rasmi untuk menyemak lokasi, identiti dan jadual.</p>
+   <div id="live-result-detail" class="live-result-detail" hidden></div><div class="live-no-write"><span>✓</span> Tiada rekod kehadiran rasmi ditulis.</div>
+  </section>
+ </div>
+</section>
+<div id="jejak-dummy-stage">
 <section class="sandbox-note"><div class="note-icon">i</div><div><strong>Data simulasi sahaja</strong><p>Nama guru, tarikh, jadual, cuti dan kod QR ialah data dummy. Tiada rekod dihantar ke Sheets, Firestore atau modul rasmi.</p></div><span class="pill idle">V1.2</span></section>
 <section class="panel clock-panel" id="clock-panel">
 <div class="clock-main"><span class="eyebrow">MASA SIMULASI</span><div class="clock-number" id="clock-readout">08:10</div><p id="clock-date"></p><span id="calendar-status" class="pill idle"></span></div>
@@ -61,6 +83,7 @@
 <section class="panel table-panel" id="tab-audit" hidden><div class="panel-top"><div><div class="section-label">JEJAK PERISTIWA</div><h2>Audit Imbasan</h2><p class="muted">Rekod imbasan berjaya, ditolak, ulangan, perpindahan lokasi dan pembatalan.</p></div><button id="export-audit" class="btn outline">Eksport CSV ujian</button></div><div class="table-wrap"><table><thead><tr><th>Masa</th><th>Peristiwa</th><th>Guru / kelas</th><th>Butiran</th></tr></thead><tbody id="audit-body"></tbody></table></div></section>
 </div></div>
 <footer>SeMAKMUR Smart e-Jejak PdPc · Mod Ujian Pentadbir Desktop &amp; PWA · Semua rekod sementara dalam sesi ini</footer>
+</div><!-- jejak-dummy-stage -->
 </main>
 </div>
 <dialog id="dialog"><form method="dialog"><div id="dialog-mark" class="dialog-mark"></div><h2 id="dialog-title"></h2><p id="dialog-text"></p><div id="dialog-detail" class="dialog-detail" hidden></div><div class="dialog-actions"><button id="dialog-cancel" value="cancel" class="btn outline" hidden>Batal</button><button id="dialog-ok" value="ok" class="btn btn-primary">Baik</button></div></form></dialog>
