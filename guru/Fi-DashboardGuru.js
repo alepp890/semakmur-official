@@ -72,7 +72,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   window.fiManualSetAccess=fiManualSetAccess;
   // Smart e-Jejak V1.2: admin-only navigation on desktop and PWA, dummy iframe.
   // No data or write privileges are transferred into the iframe.
-  let fiJejakAdminAllowed=false,fiJejakView='monitor';
+  let fiJejakAdminAllowed=false,fiJejakView='monitor',fiJejakLivePending=null;
   const fiJejakCanOpen=()=>fiJejakAdminAllowed&&dashboardAuthenticated&&!!window.FiAuthenticatedUser;
   function fiJejakRefreshNav(){
     const allowed=fiJejakCanOpen(),button=$('fi-bottom-jejak');
@@ -455,7 +455,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   }
   window.closePengurusanMuridWorkspace=closePengurusanMuridWorkspace;
   function openJejakWorkspace(view='monitor'){
-    if(!fiJejakCanOpen()){showInfo('Smart e-Jejak V1.2 hanya untuk Admin Sistem (Mod Ujian).');return;}
+    if(!fiJejakCanOpen()){showInfo('Smart e-Jejak V1.5 hanya untuk Admin Sistem (Mod Ujian).');return;}
     fiJejakView=view==='scan'?'scan':'monitor';
     const existing=$('jejak-workspace');if(existing&&!existing.hidden){$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_VIEW',view:fiJejakView},location.origin);return;}
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
@@ -465,11 +465,12 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('jejak');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#jejak');
-    if(!frame.getAttribute('src'))frame.src=MODULES.jejak.url+'?embed=1&v=1.2';
+    if(!frame.getAttribute('src'))frame.src=MODULES.jejak.url+'?embed=1&v=1.5';
     fiV6Header();
   }
   function closeJejakWorkspace(keepHash){
     const pane=$('jejak-workspace'),frame=$('jejak-workspace-frame');if(!pane||pane.hidden)return;
+    if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
     // Dispose of transient simulation on exit. No stale session is retained.
     frame?.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:false},location.origin);
     frame?.removeAttribute('src');pane.hidden=true;pane.classList.remove('is-open');$('page-scroll').classList.remove('hidden');
@@ -481,8 +482,22 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   window.addEventListener('message',e=>{
     const frame=$('jejak-workspace-frame'),pane=$('jejak-workspace');
     if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return;
-    if(e.data?.type==='SEMAKMUR_JEJAK_UAT_REQUEST')frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:!!pane&&!pane.hidden&&fiJejakCanOpen(),view:fiJejakView},location.origin);
+    if(e.data?.type==='SEMAKMUR_JEJAK_UAT_REQUEST')frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:!!pane&&!pane.hidden&&fiJejakCanOpen(),view:fiJejakView,liveAvailable:true},location.origin);
     else if(e.data?.type==='SEMAKMUR_JEJAK_UAT_BACK')closeJejakWorkspace();
+    else if(e.data?.type==='SEMAKMUR_JEJAK_LIVE_CANCEL'){
+      if(fiJejakLivePending&&fiJejakLivePending.nonce===e.data.nonce){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
+    }else if(e.data?.type==='SEMAKMUR_JEJAK_LIVE_CHECK'){
+      const nonce=e.data.nonce,qr=e.data.qr;
+      if(!pane||pane.hidden||!fiJejakCanOpen()||typeof nonce!=='string'||!/^live-[0-9a-f-]{36}$/.test(nonce)||typeof qr!=='string'||!/^SMJ1\.[0-9A-F]{32}$/.test(qr))return;
+      const reply=(result)=>{if(!pane.hidden&&fiJejakCanOpen()&&frame.contentWindow===e.source)frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_LIVE_RESULT',nonce,result},location.origin);};
+      if(fiJejakLivePending){reply({status:'SIBUK',message:'Semakan masih berlangsung. Cuba semula.',matched:false,officialEnabled:false,attendanceRecorded:false});return;}
+      const req={nonce,controller:new AbortController(),uid:window.FiAuthenticatedUser.uid};fiJejakLivePending=req;
+      Promise.resolve().then(()=>window.FiDashboard.jejakLiveCheck(qr,req.controller.signal,req.uid)).then(result=>{
+        if(fiJejakLivePending===req&&window.FiAuthenticatedUser?.uid===req.uid)reply(result);
+      }).catch(err=>{
+        if(fiJejakLivePending===req&&!req.controller.signal.aborted)reply({status:'PERLU SEMAKAN',message:String(err?.message||'Sambungan LIVE gagal.'),matched:false,officialEnabled:false,attendanceRecorded:false});
+      }).finally(()=>{if(fiJejakLivePending===req)fiJejakLivePending=null;});
+    }
   });
   async function openModule(id){const m=MODULES[id];if(!m)return;
     if(id==='jejak'){openJejakWorkspace();return;}
@@ -1246,7 +1261,38 @@ function watchSchool(){
 setInterval(()=>{if(user&&schoolDate!==dateMY())watchSchool();},60000);
 async function logout(){if(stop)stop();if(schoolStop)schoolStop();if(absenceStop)absenceStop();stop=schoolStop=absenceStop=null;if(auth)await signOut(auth);user=null;window.FiAuthenticatedUser=null;location.replace('../Fi-LoginSession.html');}
 function login(){location.replace('../Fi-LoginSession.html');}
+// V1.5: authenticated request uses the existing Fi-Sync form/iframe protocol.
+// The Firebase ID token stays in the Dashboard-to-backend form, not the Jejak iframe.
+function fiJejak15Trusted_(origin){try{const u=new URL(origin),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.port&&(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com'));}catch(e){return false;}}
+function fiJejak15FromFrame_(source,frame){try{let w=source;for(let i=0;i<8&&w;i++){if(w===frame.contentWindow)return true;const p=w.parent;if(p===w)break;w=p;}}catch(e){}return false;}
+async function fiJejak15Transport_(qr,signal,uid){
+ if(signal?.aborted)throw Error('Semakan dibatalkan.');
+ const current=auth?.currentUser;if(!current||current.uid!==uid)throw Error('Sesi berubah. Buka semula Dashboard.');
+ if(!/^SMJ1\.[0-9A-F]{32}$/.test(qr))throw Error('Format QR rasmi tidak sah.');
+ const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
+ const idToken=await current.getIdToken();
+ if(signal?.aborted||auth.currentUser?.uid!==uid)throw Error('Sesi berubah. Buka semula Dashboard.');
+ const nonce='jejak-'+crypto.randomUUID();
+ return new Promise((resolve,reject)=>{
+  const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
+  iframe.name='fi-jejak-'+nonce;iframe.hidden=true;iframe.setAttribute('aria-hidden','true');iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
+  form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;field.type='hidden';field.name='payload';field.value=JSON.stringify({action:'fiJejakLiveCheck',qr,idToken,nonce});form.appendChild(field);
+  let done=false,watchdog;
+  function settle(error,data){if(done)return;done=true;clearTimeout(watchdog);window.removeEventListener('message',onMessage);signal?.removeEventListener('abort',abort);field.value='';iframe.remove();form.remove();error?reject(error):resolve(data);}
+  function abort(){settle(Error('Semakan dibatalkan.'));}
+  function onMessage(e){if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe))return;const d=e.data;if(d?.channel!=='semakmur-fi-doc-v1'||d.nonce!==nonce)return;
+   if(d.ok!==true){const code=String(d.error||'');settle(Error(/^JEJAK_[A-Z_]+$/.test(code)?code:'Backend menolak semakan. Semak akses atau deployment terbaru.'));return;}
+   if(d.jejak?.build!=='JEJAK-V1.5-LIVE-UAT'||d.jejak.officialEnabled!==false||d.jejak.attendanceRecorded!==false||d.jejak.firestoreWrites!==0){settle(Error('Respons tidak sepadan dengan versi ujian LIVE.'));return;}
+   if(auth.currentUser?.uid!==uid){settle(Error('Sesi berubah.'));return;}settle(null,d.jejak);
+  }
+  watchdog=setTimeout(()=>settle(Error('Fi-Sync belum memberi respons dalam 45 saat. Ujian tidak merekod kehadiran. Semak deployment dan Executions.')),45000);
+  window.addEventListener('message',onMessage);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
+  document.body.append(iframe,form);try{form.submit();}catch(e){settle(Error('Permintaan tidak dapat dihantar.'));}
+ });
+}
 window.FiDashboard={
+ jejakLiveCheck:fiJejak15Transport_,
  load:async()=>{if(!auth)throw new Error('Firebase belum dimulakan.');await auth.authStateReady();if(!auth.currentUser){login();return;}user=auth.currentUser;window.FiAuthenticatedUser={uid:user.uid,email:user.email};if(!stop)watch();},
  read:async()=>{watch();},importData:async()=>{watch();},
  // Modul legacy boleh mengekalkan semakan pelayannya sendiri. Tiada panggilan Apps Script untuk Fi.
