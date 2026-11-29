@@ -200,7 +200,23 @@ const C=window.SeMAKMURJejakCore,$=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const tname=id=>C.teacher(id)?.name||'—',cname=id=>C.klass(id)?.name||'—',lname=id=>C.LOCATIONS.find(x=>x.id===id)?.name||'—';
 const fmt=C.time,range=r=>fmt(r.from)+'–'+fmt(r.to),periodLabel=r=>(r.periods||[r.period]).length>1?(r.periods[0]+'–'+r.periods.at(-1)):(r.periods?.[0]||r.period),blockLabel=r=>range(r)+' · '+periodLabel(r),pill=(txt,tone='idle')=>'<span class="pill '+tone+'">'+esc(txt)+'</span>';
-let s=C.create(),tab='monitor',timer=null,started=false,pending=null,camera=null,scanTeacher='',cameraBound=false;
+// Same display-only aliases as Dashboard Guru; novel codes are shown unchanged.
+const subjectLabels={BM:'Bahasa Melayu',BI:'Bahasa Inggeris',MT:'Matematik',MAT:'Matematik',SN:'Sains',SEJ:'Sejarah',PI:'Pendidikan Islam',PM:'Pendidikan Moral',PMZ:'Pendidikan Muzik',MZ:'Pendidikan Muzik',MUS:'Pendidikan Muzik',BA:'Bahasa Arab',PJ:'Pendidikan Jasmani',PJK:'Pendidikan Jasmani dan Kesihatan',PK:'Pendidikan Kesihatan',PSV:'Pendidikan Seni Visual',RBT:'Reka Bentuk dan Teknologi',PI_T:'Pendidikan Islam',PIT:'Pendidikan Islam'};
+const subjectLabel=v=>subjectLabels[String(v||'').trim().toUpperCase().replace(/[-\s]/g,'_')]||String(v||'');
+const locationName=v=>String(v||'').replace(/^(\d+)\s+(IRIS|LAVENDER|VIOLET)$/i,(_,n,c)=>n+' '+c[0].toUpperCase()+c.slice(1).toLowerCase());
+const displayStatus=v=>({'Tiada kelas':'Tiada Kelas','Tiada Kelas':'Tiada Kelas','Belum direkod':'Tiada Guru','Menunggu relief':'Menunggu Relief','Perlu semakan relief':'Semak Relief','Jadual belum tersedia':'Jadual Belum Sedia','Takwim belum ditetapkan':'Takwim Belum Sedia','Keberadaan berubah':'Semak Keberadaan','Lokasi bertindih':'Lokasi Bertindih','Perlu tindakan':'Perlu Tindakan','Perlu semakan':'Perlu Semakan'}[v]||String(v||'Perlu Semakan'));
+const timeLabel=(from,to)=>from&&to?String(from)+' – '+String(to):'—';
+function monitorCard(row,open){
+ const b=document.createElement('button');b.type='button';b.className='jejak-monitor-card';b.dataset.tone=row.tone||'idle';b.setAttribute('aria-label',[row.name,row.time,row.summary,row.status].filter(Boolean).join(', '));
+ const make=(c,t)=>{const n=document.createElement('span');n.className=c;n.textContent=t;return n;};
+ const first=make('jejak-card-row',''),second=make('jejak-card-row','');
+ first.append(make('jejak-card-name',locationName(row.name)),make('jejak-card-time',row.time||'—'));
+ second.append(make('jejak-card-summary',row.summary||'—'),make('jejak-card-status '+(row.tone||'idle'),displayStatus(row.status)));
+ b.append(first,second);b.onclick=open;return b;
+}
+const sortLocations=(a,b)=>(a.category==='Bilik khas'?1:0)-(b.category==='Bilik khas'?1:0)||String(a.name).localeCompare(String(b.name),'ms',{numeric:true,sensitivity:'base'});
+window.SeMAKMURJejakMonitorUI={subjectLabel,locationName,displayStatus,timeLabel,monitorCard,sortLocations};
+let s=C.create(),tab='monitor',timer=null,started=false,pending=null,camera=null,scanTeacher='',cameraBound=false,dummyKind='Kelas';
 const mobileView=()=>typeof window.matchMedia==='function'&&window.matchMedia('(max-width:767px)').matches;
 function stopCamera(message){if(camera&&['requesting','scanning'].includes(camera.phase))camera.stop(message||'Kamera dihentikan.');}
 function setCameraState(state){
@@ -243,25 +259,27 @@ function metrics(report){const a=report.stats,items=[['total','Kelas dipantau',a
  $('metrics').innerHTML=items.map(([k,name,num])=>'<div class="metric '+k+'"><strong>'+num+'</strong><span>'+esc(name)+'</span></div>').join('');
 }
 function drawMonitor(rows){
- // Compact simulation view; the same underlying evidence and block engine stays intact.
  const recess=C.schoolDay(s.date)==='Sekolah'&&s.clock>=C.minute('09:40')&&s.clock<C.minute('10:10');
- const locations=rows.map(r=>({...r,status:!r.slot&&recess?'Rehat':r.status==='Tiada Kelas'?'Tiada kelas':r.status}));
+ const locations=rows.map(r=>({...r,category:'Kelas',status:!r.slot&&recess?'Rehat':r.status}));
  for(const l of C.LOCATIONS.filter(x=>x.type==='ROOM')){
   const assigned=rows.filter(r=>r.present.some(p=>p.scan?.locationId===l.id));
-  if(!assigned.length)locations.push({name:l.name,category:'Bilik khas',status:'Tiada kelas',tone:'idle',expected:[],present:[],slot:null});
+  if(!assigned.length)locations.push({name:l.name,category:'Bilik khas',status:'Tiada Kelas',tone:'idle',expected:[],present:[],slot:null});
   else for(const r of assigned)locations.push({...r,name:l.name,category:'Bilik khas',sourceClass:r.name});
  }
- const q=$('search').value.trim().toLocaleLowerCase('ms'),f=$('filter-status').value,filtered=locations.filter(r=>(f==='all'||r.tone===f)&&(!q||[r.name,r.slot?.subject,...r.expected.map(p=>p.name)].join(' ').toLocaleLowerCase('ms').includes(q)));
- $('monitor-sub').textContent=C.schoolDay(s.date)==='Sekolah'?filtered.length+' daripada '+locations.length+' lokasi · '+fmt(s.clock)+' waktu simulasi':'Tiada PdPc: '+C.schoolDay(s.date);
- const body=$('monitor-body');body.innerHTML=filtered.length?filtered.map((r,i)=>{
-  const teachers=r.expected.map(p=>'<span class="compact-teacher">'+esc(p.name)+'<small>'+esc(p.role+' · '+(r.slot?.subject||''))+'</small></span>').join('')||(r.slot?'<strong class="warn">Belum ada guru pengganti</strong>':'—');
-  return '<tr><td><button type="button" class="dummy-detail" data-index="'+i+'">'+esc(r.name)+'</button></td><td>'+pill(r.status,r.tone)+'</td><td>'+teachers+'</td></tr>';
- }).join(''):'<tr><td colspan="3" class="empty">Tiada lokasi sepadan dengan tapisan.</td></tr>';
- for(const b of body.querySelectorAll('button.dummy-detail'))b.onclick=()=>{
-  const r=filtered[Number(b.dataset.index)],a=r.slot;const target=$('jejak-detail-body');$('jejak-detail-title').textContent=r.name;target.innerHTML='<div class="live-item"><div><strong>'+esc(r.status)+'</strong><small>'+esc(a?blockLabel(r.block||a):r.category||'Kelas')+'</small></div></div>';
-  if(a){const people=r.expected.map(p=>'<div class="live-item"><div><strong>'+esc(p.name+' · '+p.role)+'</strong><small>'+esc(a.subject+' · '+range(r.block||a)+(p.scan?' · '+lname(p.scan.locationId)+' · '+fmt(p.scan.firstClock):' · Belum diimbas'))+'</small></div></div>').join('');target.insertAdjacentHTML('beforeend',people);if(a.relief?.absent?.length)target.insertAdjacentHTML('beforeend','<p>'+esc('Guru asal tidak tersedia: '+a.relief.absent.map(tname).join(', '))+'</p>');}
-  const dlg=$('jejak-detail-dialog');if(!dlg.open)dlg.showModal();
- };
+ const q=$('search').value.trim().toLocaleLowerCase('ms'),f=$('filter-status').value,filtered=locations.filter(r=>(!dummyKind||r.category===dummyKind)&&(f==='all'||r.tone===f)&&(!q||[r.name,r.slot?.subject,...r.expected.map(p=>p.name)].join(' ').toLocaleLowerCase('ms').includes(q))).sort(sortLocations);
+ $('monitor-sub').textContent=C.schoolDay(s.date)+' · '+fmt(s.clock)+' · '+filtered.length+' lokasi';
+ const body=$('monitor-body');body.replaceChildren();
+ if(!filtered.length){const p=document.createElement('p');p.className='jejak-empty';p.textContent='Tiada lokasi sepadan.';body.append(p);}
+ for(const r of filtered){
+  const a=r.slot,block=r.block||a;
+  const names=r.expected.map(p=>p.name.replace(/^Guru Demo /,'')+(/Relief|Dialihkan/.test(p.role)?' (Relief)':'')).join(' / ');
+  const summary=a?[subjectLabel(a.subject),names||'Belum ditetapkan'].join(' - '):'—';
+  body.append(monitorCard({name:r.name,time:block?timeLabel(fmt(block.from),fmt(block.to)):'—',summary,status:r.status,tone:r.tone},()=>{
+   const target=$('jejak-detail-body');$('jejak-detail-title').textContent=locationName(r.name);target.innerHTML='<div class="live-item"><div><strong>'+esc(displayStatus(r.status))+'</strong><small>'+esc(a?blockLabel(block):r.category||'Kelas')+'</small></div></div>';
+   if(a){const people=r.expected.map(p=>'<div class="live-item"><div><strong>'+esc(p.name+' · '+p.role)+'</strong><small>'+esc(subjectLabel(a.subject)+' · '+range(block)+' · '+periodLabel(block)+' · Slot semasa '+a.period+' ('+range(a)+')' +(p.scan?' · Lokasi '+lname(p.scan.locationId)+' · Masa imbasan '+fmt(p.scan.clock):' · Masa imbasan: Belum diimbas'))+'</small></div></div>').join('');target.insertAdjacentHTML('beforeend',people);if(a.relief?.absent?.length)target.insertAdjacentHTML('beforeend','<p>'+esc('Guru asal tidak tersedia: '+a.relief.absent.map(tname).join(', '))+'</p>');}
+   const dlg=$('jejak-detail-dialog');if(!dlg.open)dlg.showModal();
+  }));
+ }
 }
 const historyTone=status=>status==='Tamat'||status==='Dilaksana'||status==='Dilaksana · Tamat'||status==='Sedang Berlangsung'?'good':status==='Tidak Disahkan'||status==='Perlu Tindakan'?'danger':(status==='Menunggu Imbasan'||status==='Disahkan Sebahagian')?'partial':'idle';
 function groupedLocation(entries,relief=false){
@@ -302,7 +320,6 @@ function render(){
 }
 function changeTab(name){
  if(!['scan','monitor','history','relief','audit'].includes(name))return;
- if(name==='scan'&&!mobileView()){name='monitor';}
  if(name!=='scan')stopCamera();tab=name;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));['monitor','history','relief','audit'].forEach(id=>$('tab-'+id).hidden=id!==name);render();
  if(mobileView()){const pane=name==='scan'?$('scanner-panel'):$('tab-'+name);pane?.scrollIntoView?.({block:'start',behavior:'instant'});}
 }
@@ -334,13 +351,15 @@ function exportCsv(rows,filename){
 }
 function start(view){
  if(started){if(['scan','monitor'].includes(view))changeTab(view);return;}started=true;$('gate').hidden=true;$('app').hidden=false;$('back').hidden=window.parent===window;
- selectOptions();bindCamera();if(mobileView())$('manual-panel').open=false;changeTab(mobileView()&&(view==='scan'||window.parent===window)?'scan':'monitor');
+ selectOptions();bindCamera();if(mobileView())$('manual-panel').open=false;changeTab(view==='scan'?'scan':'monitor');
+ if(window.parent===window){$('jejak-dummy-stage').hidden=false;$('jejak-dummy-nav').hidden=false;$('jejak-header-mode').textContent='Simulasi · Ujian';}
  for(const id of ['date-input','time-input','scenario'])$(id).addEventListener('focus',pause);
  $('set-clock').onclick=()=>guarded(setClockFromUI);$('plus5').onclick=()=>guarded(()=>advance(5));$('next-period').onclick=()=>guarded(nextPeriod);
  $('play').onclick=()=>{stopCamera();if(timer!==null){pause();return;}$('play').textContent='Ⅱ Jeda jam';$('play').setAttribute('aria-pressed','true');timer=setInterval(()=>guarded(()=>advance(1)),1000);};
  $('reset').onclick=()=>dialog('Reset Mod Ujian?','Semua imbasan dan audit dummy dalam sesi ini akan dibuang. Rekod rasmi kekal.','info','Jam kembali ke 08:10 pada 30 November 2026.',()=>reset(C.DATE,'08:10','MIX'));
  $('teacher').onchange=teacherPreview;$('qr-location').onchange=()=>setLocation($('qr-location').value);$('scan').onclick=()=>guarded(handleScan);$('search').oninput=()=>drawMonitor(C.monitor(s).rows);$('filter-status').onchange=()=>drawMonitor(C.monitor(s).rows);
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>changeTab(b.dataset.tab));
+ document.querySelectorAll('[data-dummy-kind]').forEach(b=>b.onclick=()=>{dummyKind=b.dataset.dummyKind;document.querySelectorAll('[data-dummy-kind]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawMonitor(C.monitor(s).rows);});
  document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{stopCamera();const c=cases[b.dataset.case];$('teacher').value=c[0];setLocation(c[1]);teacherPreview();});
  $('cancel-relief').onclick=()=>dialog('Batalkan keberadaan ujian?','Hanya tugas yang belum bermula dikembalikan kepada Guru Demo Citra. Slot yang telah bermula, sudah tamat dan audit lama dikekalkan.','info','Ini menguji kes pembatalan di e-Keberadaan, bukan mengubah data rasmi.',()=>guarded(()=>{const n=C.cancelDemoRelief(s);render();dialog('Relief dibatalkan',n+' slot dikemas kini. Guru asal perlu imbas QR sendiri.','good');}));
  $('export-history').onclick=()=>exportCsv([['Tarikh','Kelas','Slot','Masa mula','Masa tamat','Guru','Peranan','Subjek','Masa imbas','Lokasi','Status'],...C.pdpcHistory(s).map(r=>[s.date,cname(r.classId),r.period,fmt(r.from),fmt(r.to),tname(r.teacherId),r.role,r.subject,r.scanClock===null?'':fmt(r.scanClock),r.locationId?lname(r.locationId):'',r.status])],'JEJAK-UAT-PdPc-'+s.date+'.csv');
@@ -349,12 +368,12 @@ function start(view){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 }
 window.fiJejakDummySuspend=()=>{stopCamera();pause();};
-function revoke(){stopCamera();pause();pending=null;const d=$('dialog');if(d.open){d.returnValue='';d.close();}s=C.create();started=false;$('app').hidden=true;$('gate').hidden=false;$('gate-copy').textContent='Akses Mod Ujian Pentadbir tidak tersedia. Buka melalui Dashboard Guru.';}
+function revoke(){stopCamera();pause();pending=null;const d=$('dialog');if(d.open){d.returnValue='';d.close();}s=C.create();started=false;$('app').hidden=true;$('gate').hidden=false;$('gate-copy').textContent='Buka Smart e-Jejak melalui Dashboard Guru menggunakan akaun yang dibenarkan.';$('gate-dashboard').hidden=window.parent!==window;}
 window.matchMedia?.('(max-width:767px)').addEventListener?.('change',()=>{if(started)changeTab('monitor');});
 if(window.parent!==window){
  window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent)return;if(e.data?.type==='SEMAKMUR_JEJAK_UAT_ACCESS'){if(e.data.allowed===true)start(e.data.view);else revoke();}else if(e.data?.type==='SEMAKMUR_JEJAK_UAT_VIEW'&&started&&['scan','monitor'].includes(e.data.view))changeTab(e.data.view);});
  window.parent.postMessage({type:'SEMAKMUR_JEJAK_UAT_REQUEST'},location.origin);
- setTimeout(()=>{if(!started)$('gate-copy').textContent='Buka Smart e-Jejak melalui Dashboard Guru menggunakan akaun Admin Sistem.';},4000);
+ setTimeout(()=>{if(!started)$('gate-copy').textContent='Sesi Dashboard belum disahkan. Buka semula modul dari Dashboard Guru.';},5000);
 }else if(location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
  $('gate-copy').textContent='Pratonton setempat menggunakan data dummy.';start();
 }else revoke();

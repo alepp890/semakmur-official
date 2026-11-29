@@ -1,10 +1,11 @@
-/* V1.5B — LIVE default, admin-only read-only monitor and explicit QR registry provisioning. */
+/* V1.6 — compact card monitor; LIVE UAT only, no official attendance writes. */
 (()=>{'use strict';
  const $=id=>document.getElementById(id),embedded=window.parent!==window,send=(v)=>window.parent.postMessage(v,location.origin);
- let gate=false,mode='dummy',tab='monitor',camera=null,pending=null,clockTimer=null,monitorRows=[],qrRows=[],selected=new Set(),history=[];
+ let gate=false,admin=false,mode='dummy',tab='monitor',camera=null,pending=null,clockTimer=null,monitorRows=[],snapshot=null,qrRows=[],selected=new Set(),history=[];
+ const UI=window.SeMAKMURJejakMonitorUI;
  const txt=(id,v)=>{$(id).textContent=String(v??'');};
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
- const tone=s=>['Rehat','Tiada kelas','Perhimpunan'].includes(s)?'idle':s==='Belum direkod'?'partial':s==='SEDIA'?'good':'danger';
+ const tone=s=>['Rehat','Tiada kelas','Tiada Kelas','Perhimpunan'].includes(s)?'idle':s==='Belum direkod'||s==='Tiada Guru'?'danger':/^Ada Guru$/.test(s)||s==='SEDIA'?'good':/^Ada Guru /.test(s)||/Menunggu|Semak|Belum Sedia|belum tersedia|berubah/.test(s)?'partial':'danger';
  const badge=(s,t=tone(s))=>el('span',s,'pill '+t);
  function detail(title,items){
   txt('jejak-detail-title',title);const dest=$('jejak-detail-body');dest.replaceChildren();
@@ -14,42 +15,72 @@
  function stopCamera(){if(camera&&['requesting','scanning'].includes(camera.phase))camera.stop();}
  function cancel(){if(!pending)return;const old=pending;pending=null;clearTimeout(old.timer);if(embedded)send({type:'SEMAKMUR_JEJAK_LIVE_CANCEL',nonce:old.nonce});old.reject(Error('Semakan dibatalkan.'));}
  function request(query){return new Promise((resolve,reject)=>{
-  if(!gate||mode!=='live'||!embedded){reject(Error('Akses LIVE belum tersedia.'));return;}
+  if(!gate||mode!=='live'||!embedded||(!admin&&['qrStatus','qrGenerate','qrPrint'].includes(query.operation))){reject(Error('Akses LIVE belum tersedia.'));return;}
   if(pending){reject(Error('Semakan sedang berlangsung.'));return;}
   const nonce='live-'+crypto.randomUUID();
   const timer=setTimeout(()=>{if(pending?.nonce===nonce){cancel();}},50000);
   pending={nonce,query,resolve,reject,timer};send({type:'SEMAKMUR_JEJAK_LIVE_CHECK',nonce,query});
  });}
+ function notice(message){txt('live-monitor-error',message);$('live-monitor-error').hidden=!message;}
+ function adminUI(){
+  document.querySelectorAll('[data-admin-only]').forEach(b=>b.hidden=!admin);
+  $('jejak-mode-switch').hidden=!admin;
+ }
+ function modeState(){if(embedded)send({type:'SEMAKMUR_JEJAK_MODE_STATE',mode,admin});}
  function setTab(next){
-  if(!gate||mode!=='live')return;
+  if(!gate||mode!=='live'||!['monitor','scan','history','qr'].includes(next))return;
+  if(!admin&&['history','qr'].includes(next))next='monitor';
   if(next!==tab){stopCamera();cancel();}
   tab=next;
   document.querySelectorAll('[data-live-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.liveTab===tab)));
   for(const k of ['monitor','history','qr','scan'])$('live-tab-'+k).hidden=tab!==k;
-  if(tab==='monitor')loadMonitor();if(tab==='qr')loadQR();if(tab==='history'){send({type:'SEMAKMUR_JEJAK_HISTORY_REQUEST'});drawHistory();}
+  if(tab==='monitor'){if(admin)send({type:'SEMAKMUR_JEJAK_HISTORY_REQUEST'});loadMonitor();}
+  if(tab==='qr')loadQR();if(tab==='history'){send({type:'SEMAKMUR_JEJAK_HISTORY_REQUEST'});drawHistory();}
  }
- function setMode(next){
-  if(next==='live'&&!gate)return;
+ function setMode(next,view='monitor'){
+  if(!gate||!['live','dummy'].includes(next)||(next==='dummy'&&!admin))return;
   stopCamera();cancel();window.fiJejakDummySuspend?.();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode=next;
-  $('jejak-dummy-stage').hidden=mode==='live';$('jejak-live-panel').hidden=mode!=='live';
-  $('jejak-mode-switch').setAttribute('aria-checked',String(mode==='dummy'));txt('jejak-header-mode',mode==='dummy'?'SIMULASI PENTADBIR':'LIVE · UJIAN');
+  $('jejak-dummy-stage').hidden=mode==='live';$('jejak-dummy-nav').hidden=mode==='live';$('jejak-live-panel').hidden=mode!=='live';$('jejak-live-nav').hidden=mode!=='live';
+  $('jejak-mode-switch').setAttribute('aria-checked',String(mode==='dummy'));txt('jejak-header-mode',mode==='dummy'?'Simulasi · Ujian':'LIVE · Ujian');
   $('jejak-mode-switch').setAttribute('aria-label',mode==='dummy'?'Matikan simulasi pentadbir':'Hidupkan Mod Ujian Pentadbir');
-  if(mode==='live')setTab('monitor');
+  modeState();if(mode==='live')setTab(view==='scan'?'scan':'monitor');
  }
  function qrBadge(n){document.querySelector('[data-live-tab=qr]').textContent=Number.isInteger(n)&&n>0?'Kad QR · '+n+' baharu':'Kad QR';}
+ function evidence(d){
+  // Read-only UAT session evidence only, never an official or school-wide attendance claim.
+  if(!snapshot||!d.scanKey||!admin)return null;
+  return history.find(h=>h.status==='PADAN UNTUK UJIAN'&&h.date===snapshot.date&&h.version===snapshot.version&&h.block?.scanKey===d.scanKey&&
+   typeof h.time==='string'&&h.time.slice(0,5)>=d.from&&h.time.slice(0,5)<d.to&&h.time<=snapshot.time)||null;
+ }
+ function displayRow(r){
+  const details=Array.isArray(r.details)?r.details:[],teachers=Array.isArray(r.teachers)?r.teachers:[];
+  const confirmations=r.status==='Belum direkod'?details.map(evidence):details.map(()=>null),count=confirmations.filter(Boolean).length;
+  const status=r.status==='Belum direkod'?(count===0?'Tiada Guru':count===details.length?'Ada Guru':'Ada Guru '+count+'/'+details.length):r.status;
+  const names=teachers.map(t=>[t.shortName||t.name,/Relief|Dialihkan/i.test(t.role)?'(Relief)':''].filter(Boolean).join(' ')).join(' / ');
+  const subjects=[...new Set(teachers.map(t=>UI.subjectLabel(t.subject)).filter(Boolean))].join(' / ');
+  return {status,tone:tone(status),time:UI.timeLabel(r.from||details[0]?.from,r.to||details[0]?.to),summary:[subjects,names].filter(Boolean).join(' - ')||'—',details,confirmations};
+ }
  function drawMonitor(){
   const q=$('live-search').value.trim().toLowerCase(),kind=$('live-kind').value,body=$('live-monitor-body');body.replaceChildren();
-  const filtered=monitorRows.filter(r=>(!kind||r.category===kind)&&(!q||[r.name,r.status,...r.teachers.flatMap(t=>[t.name,t.subject,t.role])].join(' ').toLowerCase().includes(q)));
-  for(const r of filtered){const tr=el('tr'),c1=el('td'),c2=el('td'),c3=el('td'),b=el('button',r.name);b.type='button';b.onclick=()=>detail(r.name,[{title:r.status,text:r.location?'Lokasi dijadualkan: '+r.location:r.category},...r.details.map(d=>({title:d.name+' · '+d.role,text:[d.className,d.subject,d.from+' – '+d.to,d.periods.map(n=>'W'+n).join(', '),d.location].join(' · ')}))]);tr.style.cursor='pointer';tr.onclick=e=>{if(e.target!==b)b.click()};c1.append(b);c2.append(badge(r.status));if(r.teachers.length)r.teachers.forEach(t=>{const p=el('span',t.name,'compact-teacher');p.append(el('small',t.role+' · '+t.subject));c3.append(p)});else c3.textContent='—';tr.append(c1,c2,c3);body.append(tr);}
-  if(!filtered.length){const tr=el('tr'),td=el('td',monitorRows.length?'Tiada lokasi sepadan.':'Tiada data tersedia.');td.colSpan=3;tr.append(td);body.append(tr);}
+  const filtered=monitorRows.filter(r=>(!kind||r.category===kind)&&(!q||[r.name,r.status,...(r.teachers||[]).flatMap(t=>[t.name,t.shortName,t.subject,UI.subjectLabel(t.subject),t.role])].join(' ').toLowerCase().includes(q))).sort(UI.sortLocations);
+  for(const r of filtered){const v=displayRow(r);
+   body.append(UI.monitorCard({name:r.name,time:v.time,summary:v.summary,status:v.status,tone:v.tone},()=>detail(UI.locationName(r.name),[
+    {title:UI.displayStatus(v.status),text:[r.category,v.time==='—'?null:v.time,r.location?'Lokasi PdPc: '+r.location:null,r.status==='Belum direkod'?'Status imbasan ujian dalam sesi ini sahaja; bukan rekod rasmi.':null].filter(Boolean).join(' · ')},
+    ...v.details.map((d,i)=>({title:d.name+' · '+d.role,text:[d.className,UI.subjectLabel(d.subject),UI.timeLabel(d.from,d.to),(d.periods||[]).map(n=>'W'+String(n).replace(/^W/i,'')).join(', '),d.currentFrom&&d.currentTo?'Waktu semasa: '+UI.timeLabel(d.currentFrom,d.currentTo):null,d.location,'Masa imbasan (ujian): '+(v.confirmations[i]?.time||'Belum diimbas')].filter(Boolean).join(' · ')}))
+   ])));
+  }
+  if(!filtered.length){const p=el('p',monitorRows.length?'Tiada lokasi sepadan.':snapshot?'Tiada lokasi tersedia.':'Menunggu senarai lokasi…','jejak-empty');body.append(p);}
  }
  async function loadMonitor(){
   if(tab!=='monitor'||mode!=='live'||pending)return;
-  $('live-monitor-refresh').disabled=true;txt('live-monitor-error','Menyemak jadual dan agihan semasa…');
+  $('live-monitor-refresh').disabled=true;notice(snapshot?'Mengemas kini monitor…':'Membaca jadual dan agihan…');
   try{const r=await request({operation:'monitor'});if(mode!=='live'||tab!=='monitor')return;
-   if(!Array.isArray(r.rows)){monitorRows=[];drawMonitor();txt('live-monitor-time','Snapshot tidak tersedia');txt('live-monitor-error',r.message||r.code||'Semakan belum tersedia.');return;}
-   monitorRows=r.rows;qrBadge(r.qrMissing);txt('live-monitor-time',r.date+' · '+r.time+' · '+r.calendar);txt('live-monitor-error',r.status==='SEDIA'?'Data jadual LIVE · Baca sahaja':r.status);drawMonitor();
-  }catch(e){if(mode==='live'&&tab==='monitor'){txt('live-monitor-error','Semakan tidak berjaya. '+e.message+' Paparan lama, jika ada, bukan data semasa.');}}finally{$('live-monitor-refresh').disabled=false;}
+   if(!Array.isArray(r.rows)){monitorRows=[];snapshot=null;drawMonitor();txt('live-monitor-time','Data belum tersedia');notice(r.message||r.code||'Semakan belum tersedia.');return;}
+   monitorRows=r.rows;snapshot=r;qrBadge(r.qrMissing);
+   const date=String(r.date||'').split('-').reverse().join('/');txt('live-monitor-time',date+' · '+String(r.time||'').slice(0,5)+' · '+String(r.calendar||''));
+   notice(r.status==='SEDIA'?'':r.status==='MENUNGGU RELIEF'?'Menunggu Relief — nama mengikut jadual asal.':r.status);
+   drawMonitor();
+  }catch(e){if(mode==='live'&&tab==='monitor'){snapshot=null;monitorRows=[];drawMonitor();notice('Semakan tidak berjaya. '+e.message+' Tekan Muat Semula.');}}finally{$('live-monitor-refresh').disabled=false;}
  }
  function drawQR(r){
   qrRows=r.items;qrBadge(r.missing);const old=selected;selected=new Set(qrRows.filter(x=>x.status==='SEDIA'&&old.has(x.id)).map(x=>x.id));
@@ -62,7 +93,7 @@
   $('live-qr-print').disabled=!selected.size;
  }
  async function loadQR(op='qrStatus'){
-  if(tab!=='qr'||mode!=='live'||pending)return;
+  if(!admin||tab!=='qr'||mode!=='live'||pending)return;
   $('live-qr-refresh').disabled=true;$('live-qr-generate').disabled=true;$('live-qr-print').disabled=true;$('live-qr-all').disabled=true;
   txt('live-qr-message',op==='qrGenerate'?'Menjana QR lokasi baharu…':'Menyemak Master_Kelas_Bilik…');
   try{const r=await request(op==='qrGenerate'?{operation:op,confirm:true}:{operation:op});if(mode!=='live'||tab!=='qr')return;
@@ -71,7 +102,7 @@
   }catch(e){if(mode==='live'&&tab==='qr')txt('live-qr-message','Semakan tidak berjaya. '+e.message+' Muat semula sebelum meneruskan.');}finally{$('live-qr-refresh').disabled=false;}
  }
  async function printQR(all){
-  if(pending||!gate||tab!=='qr')return;
+  if(pending||!gate||!admin||tab!=='qr')return;
   const q={operation:'qrPrint'};if(!all){q.ids=[...selected];if(!q.ids.length)return;}
   $('live-qr-generate').disabled=true;$('live-qr-print').disabled=true;$('live-qr-all').disabled=true;$('live-qr-refresh').disabled=true;txt('live-qr-message','Menyediakan fail cetakan…');
   try{const r=await request(q);if(mode!=='live'||tab!=='qr')return;
@@ -94,22 +125,29 @@
  function startCamera(){if(!gate||mode!=='live'||tab!=='scan'||pending)return;try{
   if(!camera)camera=window.SeMAKMURJejakCamera({video:$('live-video'),canvas:$('live-canvas'),mediaDevices:navigator.mediaDevices,decode:window.jsQR,secure:window.isSecureContext===true,onState:e=>{txt('live-camera-status',e.message);$('live-camera-preview').hidden=e.phase!=='scanning';$('live-camera-stop').hidden=!['requesting','scanning'].includes(e.phase);$('live-camera-start').disabled=['requesting','scanning'].includes(e.phase)||!!pending;},onResult:scan});camera.start();
  }catch(e){showScan({message:'Pustaka kamera belum tersedia.'});}}
- $('jejak-mode-switch').onclick=()=>setMode(mode==='live'?'dummy':'live');
+ $('jejak-mode-switch').onclick=()=>{if(admin)setMode(mode==='live'?'dummy':'live');};
  document.querySelectorAll('[data-live-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.liveTab));
  $('live-search').oninput=drawMonitor;$('live-kind').onchange=drawMonitor;$('live-monitor-refresh').onclick=loadMonitor;
+ document.querySelectorAll('[data-live-kind]').forEach(b=>b.onclick=()=>{$('live-kind').value=b.dataset.liveKind;document.querySelectorAll('[data-live-kind]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawMonitor();});
  $('live-qr-refresh').onclick=()=>loadQR();$('live-qr-generate').onclick=()=>loadQR('qrGenerate');$('live-qr-print').onclick=()=>printQR(false);$('live-qr-all').onclick=()=>printQR(true);
  $('live-camera-start').onclick=startCamera;$('live-camera-stop').onclick=stopCamera;
  if(embedded){window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==window.parent)return;const d=e.data;
   if(d?.type==='SEMAKMUR_JEJAK_UAT_ACCESS'){
-   const was=gate;gate=d.allowed===true&&d.liveAvailable===true;$('jejak-mode-switch').hidden=!gate;
-   if(gate&&!was)setMode('live');else if(!gate){stopCamera();cancel();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode='dummy';txt('jejak-header-mode','SIMULASI PENTADBIR');$('jejak-live-panel').hidden=true;$('jejak-dummy-stage').hidden=false;history=[];monitorRows=[];qrRows=[];selected.clear();$('live-monitor-body').replaceChildren();$('live-qr-list').replaceChildren();$('live-history-list').replaceChildren();}
-  }else if(d?.type==='SEMAKMUR_JEJAK_SUSPEND_CAMERA'){stopCamera();window.fiJejakDummySuspend?.();if(pending?.query.operation==='scan')cancel();}
-  else if(d?.type==='SEMAKMUR_JEJAK_HISTORY'&&gate&&Array.isArray(d.records)){history=d.records;drawHistory();}
+   const was=gate,oldAdmin=admin;gate=d.allowed===true&&d.liveAvailable===true;admin=gate&&d.admin===true;
+   document.documentElement.classList.toggle('jejak-parent-header',d.headerToggle===true);
+   adminUI();
+   if(gate&&!was){setMode('live',d.view);send({type:'SEMAKMUR_JEJAK_UI_READY'});}
+   else if(gate&&oldAdmin&&!admin){history=[];qrRows=[];selected.clear();$('live-qr-list').replaceChildren();$('live-history-list').replaceChildren();setMode('live');}
+   else if(!gate){stopCamera();cancel();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode='dummy';$('jejak-live-panel').hidden=true;$('jejak-dummy-stage').hidden=true;$('jejak-live-nav').hidden=true;$('jejak-dummy-nav').hidden=true;history=[];snapshot=null;monitorRows=[];qrRows=[];selected.clear();$('live-monitor-body').replaceChildren();$('live-qr-list').replaceChildren();$('live-history-list').replaceChildren();modeState();}
+  }else if(d?.type==='SEMAKMUR_JEJAK_UI_MODE'&&gate&&admin)setMode(d.mode==='dummy'?'dummy':'live');
+  else if(d?.type==='SEMAKMUR_JEJAK_UAT_VIEW'&&gate&&mode==='live')setTab(d.view==='scan'?'scan':'monitor');
+  else if(d?.type==='SEMAKMUR_JEJAK_SUSPEND_CAMERA'){stopCamera();window.fiJejakDummySuspend?.();if(pending?.query.operation==='scan')cancel();}
+  else if(d?.type==='SEMAKMUR_JEJAK_HISTORY'&&gate&&admin&&Array.isArray(d.records)){history=d.records;drawHistory();if(tab==='monitor'&&mode==='live'&&snapshot)drawMonitor();}
   else if(d?.type==='SEMAKMUR_JEJAK_LIVE_RESULT'&&gate&&mode==='live'&&pending&&d.nonce===pending.nonce){const p=pending;pending=null;clearTimeout(p.timer);const r=d.result;if(!r||r.officialEnabled!==false||r.attendanceRecorded!==false){p.reject(Error('Respons LIVE tidak sah.'));return;}p.resolve(r);}
  });send({type:'SEMAKMUR_JEJAK_UAT_REQUEST'});}
- else txt('jejak-header-mode','SIMULASI PENTADBIR');
- clockTimer=setInterval(()=>{if(gate&&mode==='live'&&!document.hidden&&!pending){if(tab==='monitor')loadMonitor();else if(tab==='qr')loadQR();}},90000);
+ else txt('jejak-header-mode','Simulasi · Ujian');
+ clockTimer=setInterval(()=>{if(gate&&mode==='live'&&!document.hidden&&!pending){if(tab==='monitor')loadMonitor();else if(tab==='qr')loadQR();}},60000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopCamera();cancel();}else if(gate&&mode==='live'){if(tab==='monitor')loadMonitor();else if(tab==='qr')loadQR();}});
  window.addEventListener('pagehide',()=>{stopCamera();cancel();clearInterval(clockTimer);});
 })();
