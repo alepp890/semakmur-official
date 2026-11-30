@@ -70,22 +70,43 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(document.getElementById('home-modules'))renderShortcuts(activePage);
   }
   window.fiManualSetAccess=fiManualSetAccess;
-  // Smart e-Jejak V1.2: admin-only navigation on desktop and PWA, dummy iframe.
-  // No data or write privileges are transferred into the iframe.
-  let fiJejakAdminAllowed=false,fiJejakView='monitor',fiJejakLivePending=null,fiJejakQuickCamera=null,fiJejakQuickPending=null,fiJejakScanHistory=[],fiJejakScanOwner='',fiJejakMode='live',fiJejakFrameTimer=null;
-  const fiJejakCanOpen=()=>fiJejakAdminAllowed&&dashboardAuthenticated&&!!window.FiAuthenticatedUser;
+  // Smart e-Jejak V1.6B: LIVE UAT for authenticated, active teachers, GB and GPK.
+  // Separate privileges: QR/simulation are Admin only; history tab is GB/GPK/Admin.
+  let fiJejakAllowed=false,fiJejakAdminAllowed=false,fiJejakRecordsAllowed=false,fiJejakAccessUid='',fiJejakRoleSnapshot=null;
+  let fiJejakView='monitor',fiJejakLivePending=null,fiJejakQuickCamera=null,fiJejakQuickPending=null,fiJejakScanHistory=[],fiJejakScanOwner='',fiJejakMode='live',fiJejakFrameTimer=null;
+  const fiJejakTeacherCategory=value=>/^(?:Guru (?:Besar|Akademik|BNK|Pemulihan|Pra ?Sekolah|Praktikal)|GB|GPK(?: (?:Pentadbiran|Hal Ehwal Murid|HEM|Ko ?kurikulum))?)$/i.test(String(value||'').trim());
+  const fiJejakCanOpen=()=>fiJejakAllowed&&dashboardAuthenticated&&!!window.FiAuthenticatedUser&&fiJejakAccessUid===window.FiAuthenticatedUser.uid;
   function fiJejakRefreshNav(){
     const allowed=fiJejakCanOpen(),button=$('fi-bottom-jejak');
     if(button)button.hidden=!allowed;
     document.body?.classList.toggle('fi-jejak-uat-access',allowed);
   }
-  function fiJejakSetAccess(value){
-    const allow=Boolean(value);
-    if(!allow){fiJejakCloseQuick();closeJejakWorkspace(true);fiJejakScanHistory=[];fiJejakScanOwner='';}
-    if(fiJejakAdminAllowed===allow){fiJejakRefreshNav();return;}
-    fiJejakAdminAllowed=allow;fiJejakRefreshNav();
-    if(document.getElementById('home-modules'))renderShortcuts(activePage);
+  function fiJejakSetAccess(value,admin=false,records=false){
+    const allow=Boolean(value),uid=allow?window.FiAuthenticatedUser?.uid||'':'';
+    admin=allow&&Boolean(admin);records=allow&&(Boolean(records)||admin);
+    const changed=fiJejakAllowed!==allow||fiJejakAccessUid!==uid||fiJejakAdminAllowed!==admin||fiJejakRecordsAllowed!==records;
+    if(!allow||changed){
+      fiJejakCloseQuick();closeJejakWorkspace(true);
+      if(!allow||fiJejakAccessUid!==uid){fiJejakScanHistory=[];fiJejakScanOwner='';}
+    }
+    fiJejakAllowed=allow;fiJejakAccessUid=uid;fiJejakAdminAllowed=admin;fiJejakRecordsAllowed=records;
+    fiJejakRefreshNav();
+    if(changed&&document.getElementById('home-modules'))renderShortcuts(activePage);
   }
+  // The role and dashboard listeners can arrive in either order. Require both
+  // for the SAME Firebase UID/email and only use the synced teacher category.
+  function fiJejakSyncAccess(){
+    const u=window.FiAuthenticatedUser,d=fiJejakRoleSnapshot,p=dashboardData?.profile;
+    const norm=v=>String(v||'').trim().toLowerCase();
+    const ok=Boolean(dashboardAuthenticated&&u&&d&&d.uid===u.uid&&norm(d.email)===norm(u.email)&&norm(p?.email)===norm(u.email)&&fiJejakTeacherCategory(p?.jawatan));
+    const rs=ok?d.roles:[];
+    fiJejakSetAccess(ok,rs.includes('ADMIN_SISTEM'),rs.some(x=>['GB','GPK','ADMIN_SISTEM'].includes(x)));
+  }
+  window.fiJejakSetRoleAccess=(u,doc)=>{
+    const ready=Boolean(u?.uid&&u.email&&doc?.active===true&&String(doc.ownerEmail||'').trim().toLowerCase()===String(u.email).trim().toLowerCase()&&Array.isArray(doc.roles));
+    fiJejakRoleSnapshot=ready?{uid:u.uid,email:u.email,roles:doc.roles.slice()}:null;
+    fiJejakSyncAccess();
+  };
   window.fiJejakSetAccess=fiJejakSetAccess;
   window.matchMedia('(min-width:768px)').addEventListener?.('change',()=>{fiJejakRefreshNav();if(document.getElementById('home-modules'))renderShortcuts(activePage);fiV6Header();});
 
@@ -480,7 +501,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if($('jq-detail')){$('jq-detail').replaceChildren();$('jq-detail').hidden=true;}
   }
   function fiJejakOpenQuick(){
-    if(!fiJejakCanOpen()){showInfo('Akses Admin Sistem diperlukan.');return;}
+    if(!fiJejakCanOpen()){showInfo('Akses guru aktif belum disahkan.');return;}
     // The PWA bottom button opens a camera overlay on the current screen, no module navigation.
     fiJejakCloseQuick();
     const frame=$('jejak-workspace-frame');if(!$('jejak-workspace').hidden)frame?.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_SUSPEND_CAMERA'},location.origin);
@@ -520,7 +541,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function fiJejakSendAccess(){
     const frame=$('jejak-workspace-frame'),pane=$('jejak-workspace');
     if(!frame||!pane||pane.hidden)return;
-    frame.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:fiJejakCanOpen(),admin:fiJejakAdminAllowed,view:fiJejakView,liveAvailable:true,headerToggle:true},location.origin);
+    frame.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:fiJejakCanOpen(),admin:fiJejakAdminAllowed,records:fiJejakRecordsAllowed,view:fiJejakView,liveAvailable:true,headerToggle:true},location.origin);
   }
   function fiJejakFrameReady(){
     fiJejakStopFrameTimer();const loading=$('fi-jejak-frame-loading');if(loading)loading.hidden=true;
@@ -537,12 +558,12 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
     fiJejakMonitorStop();fiJejakStopFrameTimer();fiJejakMode='live';fiJejakFrameStatus('Memuatkan Smart e-Jejak');
     fiJejakFrameTimer=setTimeout(()=>{fiJejakFrameTimer=null;if(!pane.hidden)fiJejakFrameStatus('Modul belum memberi respons. Cuba buka semula.',true);fiJejakHeaderMode();},25000);
-    frame.src=MODULES.jejak.url+'?embed=1&v=1.6a'+(retry?'&retry='+Date.now():'');
+    frame.src=MODULES.jejak.url+'?embed=1&v=1.6b'+(retry?'&retry='+Date.now():'');
     fiJejakHeaderMode();
   }
   window.retryJejakWorkspace=()=>fiJejakStartFrame(true);
   function openJejakWorkspace(view='monitor'){
-    if(!fiJejakCanOpen()){showInfo('Smart e-Jejak hanya untuk Admin Sistem semasa pengujian.');return;}
+    if(!fiJejakCanOpen()){showInfo('Akses Smart e-Jejak memerlukan akaun guru aktif yang telah disahkan.');return;}
     fiJejakCloseQuick();
     fiJejakView=view==='scan'?'scan':'monitor';
     const existing=$('jejak-workspace');if(existing&&!existing.hidden){$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UAT_VIEW',view:fiJejakView},location.origin);return;}
@@ -573,16 +594,17 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return;
     if(e.data?.type==='SEMAKMUR_JEJAK_UAT_REQUEST'){if(pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakSendAccess();}else frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_UAT_ACCESS',allowed:false},location.origin);}
     else if(e.data?.type==='SEMAKMUR_JEJAK_UI_READY'&&pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakFrameReady();fiJejakHeaderMode();}
-    else if(e.data?.type==='SEMAKMUR_JEJAK_MODE_STATE'&&pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakMode=e.data.mode==='dummy'?'dummy':'live';fiJejakHeaderMode();}
+    else if(e.data?.type==='SEMAKMUR_JEJAK_MODE_STATE'&&pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakMode=fiJejakAdminAllowed&&e.data.mode==='dummy'?'dummy':'live';fiJejakHeaderMode();}
     else if(e.data?.type==='SEMAKMUR_JEJAK_UAT_BACK')closeJejakWorkspace();
     else if(e.data?.type==='SEMAKMUR_JEJAK_MONITOR_UNSUBSCRIBE'){fiJejakMonitorStop();}
-    else if(e.data?.type==='SEMAKMUR_JEJAK_MONITOR_SUBSCRIBE'&&pane&&!pane.hidden&&fiJejakCanOpen()&&fiJejakAdminAllowed&&typeof e.data.date==='string'){fiJejakMonitorSubscribe(frame,pane,e.data.date);}
+    else if(e.data?.type==='SEMAKMUR_JEJAK_MONITOR_SUBSCRIBE'&&pane&&!pane.hidden&&fiJejakCanOpen()&&typeof e.data.date==='string'){fiJejakMonitorSubscribe(frame,pane,e.data.date);}
     else if(e.data?.type==='SEMAKMUR_JEJAK_HISTORY_REQUEST'&&fiJejakCanOpen()&&pane&&!pane.hidden){fiJejakSendHistory();}
     else if(e.data?.type==='SEMAKMUR_JEJAK_LIVE_CANCEL'){
       if(fiJejakLivePending&&fiJejakLivePending.nonce===e.data.nonce){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
     }else if(e.data?.type==='SEMAKMUR_JEJAK_LIVE_CHECK'){
       const nonce=e.data.nonce,query=e.data.query||{operation:'scan',qr:e.data.qr};
       if(!pane||pane.hidden||!fiJejakCanOpen()||typeof nonce!=='string'||!/^live-[0-9a-f-]{36}$/.test(nonce)||!fiJejakQueryValid(query))return;
+      if(['qrStatus','qrGenerate','qrPrint'].includes(query.operation)&&!fiJejakAdminAllowed){frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_LIVE_RESULT',nonce,result:{status:'AKSES TERHAD',message:'Kad QR hanya untuk Admin Sistem.',officialEnabled:false,attendanceRecorded:false}},location.origin);return;}
       const reply=(result)=>{if(!pane.hidden&&fiJejakCanOpen()&&frame.contentWindow===e.source)frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_LIVE_RESULT',nonce,result},location.origin);};
       if(fiJejakLivePending){reply({status:'SIBUK',message:'Semakan masih berlangsung. Cuba semula.',matched:false,officialEnabled:false,attendanceRecorded:false});return;}
       const req={nonce,controller:new AbortController(),uid:window.FiAuthenticatedUser.uid};fiJejakLivePending=req;
@@ -1077,6 +1099,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(!identityFromResponse(res)){sendToLogin();return false;}
     dashboardAuthenticated=true;
     dashboardData=res;
+    fiJejakSyncAccess();
     applyProfile();applySummary();
     $('right-my-roles').innerHTML=renderRoleList(res.peranan);
     if(activePage!=='laman_utama')renderCategories(activePage);
@@ -1181,7 +1204,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('v4-back').addEventListener('click',fiV6Back);
     $('fi-bottom-jejak').addEventListener('click',fiJejakOpenQuick);
     $('jejak-workspace-frame').addEventListener('load',fiJejakSendAccess);
-    $('fi-jejak-header-toggle').addEventListener('click',()=>{if(!fiJejakCanOpen()||$('jejak-workspace').hidden||fiJejakFrameTimer)return;$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UI_MODE',mode:fiJejakMode==='live'?'dummy':'live'},location.origin);});
+    $('fi-jejak-header-toggle').addEventListener('click',()=>{if(!fiJejakCanOpen()||!fiJejakAdminAllowed||$('jejak-workspace').hidden||fiJejakFrameTimer)return;$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UI_MODE',mode:fiJejakMode==='live'?'dummy':'live'},location.origin);});
     $('fi-jejak-frame-retry').addEventListener('click',()=>fiJejakStartFrame(true));
     $('jq-close').addEventListener('click',fiJejakCloseQuick);$('jq-retry').addEventListener('click',fiJejakOpenQuick);$('fi-jejak-quick-dialog').addEventListener('cancel',e=>{e.preventDefault();fiJejakCloseQuick();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)fiJejakCloseQuick();});window.addEventListener('pagehide',fiJejakCloseQuick);
@@ -1373,7 +1396,8 @@ function fiJejak15FromFrame_(source,frame){try{let w=source;for(let i=0;i<8&&w;i
 async function fiJejak15Transport_(query,signal,uid){
  if(signal?.aborted)throw Error('Semakan dibatalkan.');
  const current=auth?.currentUser;if(!current||current.uid!==uid)throw Error('Sesi berubah. Buka semula Dashboard.');
- if(!fiJejakQueryValid(query))throw Error('Permintaan Smart e-Jejak tidak sah.');
+ if(!fiJejakCanOpen()||window.FiAuthenticatedUser?.uid!==uid||!fiJejakQueryValid(query))throw Error('Permintaan Smart e-Jejak tidak sah.');
+ if(['qrStatus','qrGenerate','qrPrint'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error('Kad QR hanya untuk Admin Sistem.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
  const idToken=await current.getIdToken();
@@ -1388,7 +1412,7 @@ async function fiJejak15Transport_(query,signal,uid){
   function abort(){settle(Error('Semakan dibatalkan.'));}
   function onMessage(e){if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe))return;const d=e.data;if(d?.channel!=='semakmur-fi-doc-v1'||d.nonce!==nonce)return;
    if(d.ok!==true){const code=String(d.error||'');settle(Error(/^JEJAK_[A-Z_]+$/.test(code)?code:'Backend menolak semakan. Semak akses atau deployment terbaru.'));return;}
-   if(!['JEJAK-V1.5B-LIVE-UI','JEJAK-V1.6-MONITOR-UI','JEJAK-V1.6A-FIRESTORE-MONITOR'].includes(d.jejak?.build)||d.jejak.officialEnabled!==false||d.jejak.attendanceRecorded!==false||d.jejak.firestoreWrites!==0){settle(Error('Respons tidak sepadan dengan versi ujian LIVE.'));return;}
+   if(!['JEJAK-V1.5B-LIVE-UI','JEJAK-V1.6-MONITOR-UI','JEJAK-V1.6A-FIRESTORE-MONITOR','JEJAK-V1.6B-UAT-ALL-TEACHERS'].includes(d.jejak?.build)||d.jejak.officialEnabled!==false||d.jejak.attendanceRecorded!==false||d.jejak.firestoreWrites!==0){settle(Error('Respons tidak sepadan dengan versi ujian LIVE.'));return;}
    if(auth.currentUser?.uid!==uid){settle(Error('Sesi berubah.'));return;}settle(null,d.jejak);
   }
   watchdog=setTimeout(()=>settle(Error('Fi-Sync belum memberi respons dalam 45 saat. Ujian tidak merekod kehadiran. Semak deployment dan Executions.')),45000);
@@ -1396,9 +1420,9 @@ async function fiJejak15Transport_(query,signal,uid){
   document.body.append(iframe,form);try{form.submit();}catch(e){settle(Error('Permintaan tidak dapat dihantar.'));}
  });
 }
-// Use the existing Firebase user and read the date-scoped admin projection.
+// Use the existing Firebase user and read the date-scoped teacher projection.
 function fiJejakMonitorWatch(date,uid,callback){
- if(!auth?.currentUser||auth.currentUser.uid!==uid||date!==dateMY()){callback(null,'INVALID_SCOPE');return ()=>{};}
+ if(!fiJejakCanOpen()||!auth?.currentUser||auth.currentUser.uid!==uid||date!==dateMY()){callback(null,'INVALID_SCOPE');return ()=>{};}
  let stopped=false,mirror=null,reliefKnown=false,reliefMs=null;
  const emit=()=>{
   if(stopped||auth.currentUser?.uid!==uid)return;
@@ -2032,19 +2056,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         if(stopGpkRole){stopGpkRole();stopGpkRole=null;}
         isGpk=false;isGb=false;
         window.fiManualSetAccess?.(false);
-        window.fiJejakSetAccess?.(false);
+        window.fiJejakSetRoleAccess?.(null,null);
         if(lastAbsence)renderAbsence(lastAbsence);
         if(!u)return;
-        stopGpkRole=fs.onSnapshot(fs.doc(db,'semakmur_fi_keberadaan_roles',u.uid),snap=>{
+        stopGpkRole=fs.onSnapshot(fs.doc(db,'semakmur_fi_keberadaan_roles',u.uid),{includeMetadataChanges:true},snap=>{
+          if(auth.currentUser?.uid!==u.uid)return;
           const d=snap.exists()?snap.data():null;
           const trusted=Boolean(d?.active===true && String(d.ownerEmail||'').trim().toLowerCase()===String(u.email||'').trim().toLowerCase());
           const rs=trusted&&Array.isArray(d.roles)?d.roles:[];
           isGpk=rs.includes('GPK');
           isGb=rs.includes('GB');
           window.fiManualSetAccess?.(rs.some(r=>['GPK','GB','ADMIN_SISTEM'].includes(r)));
-          window.fiJejakSetAccess?.(rs.includes('ADMIN_SISTEM'));
+          if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)window.fiJejakSetRoleAccess?.(u,trusted?d:null);
           if(lastAbsence)renderAbsence(lastAbsence);
-        },err=>{isGpk=false;isGb=false;window.fiManualSetAccess?.(false);window.fiJejakSetAccess?.(false);console.warn('Peranan GPK/GB tidak dapat dibaca',err?.code||err?.message);if(lastAbsence)renderAbsence(lastAbsence);});
+        },err=>{isGpk=false;isGb=false;window.fiManualSetAccess?.(false);window.fiJejakSetRoleAccess?.(null,null);console.warn('Peranan GPK/GB tidak dapat dibaca',err?.code||err?.message);if(lastAbsence)renderAbsence(lastAbsence);});
       });
     }catch(err){console.warn('Status GPK tidak dapat disahkan:',err?.message||err);}
   }
