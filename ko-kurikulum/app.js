@@ -123,8 +123,113 @@ return cards([['PAJSK Disemak',num(s.pajskRows),'Rekod import'],['Tag dibandingk
  panel('Ralat Mengikut Kategori','Bilangan ketidakpadanan, bukan jumlah murid unik.',bars(arr(a.byCategory).map(x=>({n:x.category,v:x.count})),Math.max(1,...arr(a.byCategory).map(x=>x.count)),false))+
  panel('Unit Yang Mempunyai Isu','Untuk tindakan penyelaras unit.',table(['Kategori','Unit Data Induk','Bilangan Ralat'],arr(a.byMasterUnit).map(x=>[x.category,x.unit,x.count])));}
 const pages={ringkasan:summaryPage,perjumpaan:sessionsPage,semuaunit:()=>categoryPage('all'),uniform:()=>categoryPage('uniform'),sukan:()=>categoryPage('sukan'),kelab:()=>categoryPage('kelab'),aliran:gradePage,kelas:classPage,silang:morningPage,laporan:reportsPage,pajsk:pajskPage,pajskunit:pajskUnitPage,tagging:taggingPage};
-function render(){const route=location.hash.substring(1),page=routes[route]?route:'ringkasan';document.querySelectorAll('[data-page]').forEach(a=>a.classList.toggle('active',a.dataset.page===page));const r=routes[page];$('eyebrow').textContent=r[0];$('pageTitle').textContent=r[1];$('pageSub').textContent=r[2];$('pageContent').innerHTML=api.summary?pages[page]():'<div class="loading">Menunggu statistik…</div>';['week','grade','category','unit','cls','date','sort'].forEach(k=>{let x=$(k);if(x)x.onchange=e=>{state[k]=e.target.value;render()}});}
-function jsonp(action){loading[action]=true;let url=window.KOKO_API_URL;if(!url){$('error').hidden=false;$('error').textContent='Tetapkan KOKO_API_URL dalam config.js';return}const cb='SeMAKMUR_'+action+'_'+Math.floor(Math.random()*1e9),script=document.createElement('script');let timeout;
-function cleanup(){clearTimeout(timeout);try{delete window[cb]}catch(e){}script.remove()}window[cb]=data=>{cleanup();delete loading[action];api[action]=data;render();if(action==='summary'){$('status').textContent='Google Sheets tersambung';$('updated').textContent='Data dijana: '+new Date(data.generatedAt).toLocaleString('ms-MY')}};script.onerror=()=>{cleanup();api[action]={error:'Sambungan gagal'};$('error').hidden=false;$('error').textContent='API '+action+' gagal. Semak Deploy → New Version.';render()};timeout=setTimeout(()=>{cleanup();api[action]={error:'Masa respons tamat'};render()},40000);script.src=url+'?action='+action+'&callback='+cb;document.body.appendChild(script)}
-function load(){api={};$('status').textContent='Memuatkan data…';$('error').hidden=true;render();jsonp('summary');jsonp('breakdown');jsonp('morning');jsonp('pajsk')}
-window.addEventListener('hashchange',render);$('reload').onclick=load;$('print').onclick=()=>window.print();if(!location.hash)location.hash='#ringkasan';load();
+// V6.4.2 | API loader: satu permintaan pada satu masa, ikut menu aktif.
+// Tiada perubahan pada config.js, data Sheets atau formula analisis.
+const pageApis={ringkasan:'summary',kelas:'summary',laporan:'summary',
+  perjumpaan:'breakdown',semuaunit:'breakdown',uniform:'breakdown',sukan:'breakdown',kelab:'breakdown',aliran:'breakdown',
+  silang:'morning',pajsk:'pajsk',pajskunit:'pajsk',tagging:'pajsk'};
+const apiLabels={summary:'Ringkasan',breakdown:'Pecahan perjumpaan',morning:'Audit pagi',pajsk:'PAJSK'};
+const API_WAIT_MS=90000, API_RETRY_DELAY_MS=1000;
+let loadGeneration=0, activeRequest=null, apiQueue=[], lastUpdated=null, requestSerial=0;
+function currentPage(){
+ const route=location.hash.substring(1);return Object.prototype.hasOwnProperty.call(routes,route)?route:'ringkasan';
+}
+function validApiPayload(action,data){
+ if(!data||typeof data!=='object'||Array.isArray(data))return false;
+ if(action==='summary')return !!(data.summary&&typeof data.summary==='object'&&Array.isArray(data.byUnit));
+ if(action==='breakdown')return Array.isArray(data.byGroup);
+ if(action==='morning')return !!(data.summary&&Array.isArray(data.byUnitDateClass));
+ if(action==='pajsk')return !!(data.analytics&&data.tagAudit);
+ return false;
+}
+function render(){
+ const page=currentPage(),action=pageApis[page],data=api[action],r=routes[page];
+ document.querySelectorAll('[data-page]').forEach(a=>a.classList.toggle('active',a.dataset.page===page));
+ $('eyebrow').textContent=r[0];$('pageTitle').textContent=r[1];$('pageSub').textContent=r[2];
+ // Paparkan masalah endpoint tertentu, bukan nilai sifar yang mengelirukan.
+ $('pageContent').innerHTML=!data?'<div class="loading">Memuatkan '+esc(apiLabels[action])+'…</div>':
+   data.error?note('<b>API '+esc(action)+':</b> '+esc(data.error)+'<p>Tekan Muat Semula untuk cuba lagi.</p>'):pages[page]();
+ ['week','grade','category','unit','cls','date','sort'].forEach(k=>{const x=$(k);if(x)x.onchange=e=>{state[k]=e.target.value;render()}});
+ const banner=$('error');
+ banner.hidden=!(data&&data.error);
+ banner.textContent=data&&data.error?'API '+action+': '+data.error:'';
+ if(data&&data.error)$('status').textContent='Sambungan perlu disemak';
+ else if(data)$('status').textContent='Google Sheets tersambung';
+ else $('status').textContent='Memuatkan '+apiLabels[action]+'…';
+ if(lastUpdated)$('updated').textContent='Data dijana: '+lastUpdated.toLocaleString('ms-MY');
+}
+function queuePage(){
+ const action=pageApis[currentPage()];
+ if(api[action]||activeRequest?.action===action){render();return;}
+ // Menu terbaru diutamakan; tidak melancarkan keempat-empat API serentak.
+ apiQueue=apiQueue.filter(a=>a!==action);apiQueue.unshift(action);
+ render();pump();
+}
+function pump(){
+ if(activeRequest)return;
+ const action=apiQueue.shift();
+ if(!action)return;
+ if(api[action]){pump();return;}
+ const gen=loadGeneration;
+ const request={action,gen,attempt:0,cancel:()=>{}};
+ activeRequest=request;loading[action]=true;
+ function finish(data){
+  if(activeRequest!==request||gen!==loadGeneration)return;
+  api[action]=data;delete loading[action];activeRequest=null;
+  if(!data.error&&data.generatedAt){
+   const date=new Date(data.generatedAt);if(Number.isFinite(date.getTime()))lastUpdated=date;
+  }
+  render();pump();
+ }
+ function attempt(){
+  if(activeRequest!==request||gen!==loadGeneration)return;
+  request.attempt++;
+  const raw=String(window.KOKO_API_URL||'').trim();
+  let url;
+  try{url=new URL(raw);if(url.protocol!=='https:')throw Error('HTTPS diperlukan');}
+  catch(_){finish({error:'URL API belum sah. Semak KOKO_API_URL dalam config.js.'});return;}
+  const cb='SeMAKMUR_'+action+'_'+Date.now()+'_'+(++requestSerial);
+  url.searchParams.set('action',action);url.searchParams.set('callback',cb);
+  const script=document.createElement('script');let timeout=null,retryTimer=null,settled=false;
+  function cleanup(){
+   clearTimeout(timeout);
+   script.onerror=null;script.onload=null;
+   try{delete window[cb]}catch(_){}
+   script.remove();
+  }
+  request.cancel=()=>{settled=true;cleanup();clearTimeout(retryTimer);};
+  function settle(data,retryable){
+   if(settled)return;
+   settled=true;cleanup();
+   if(activeRequest!==request||gen!==loadGeneration)return;
+   if(retryable&&request.attempt<2){retryTimer=setTimeout(attempt,API_RETRY_DELAY_MS);return;}
+   finish(data);
+  }
+  window[cb]=data=>{
+   if(data&&typeof data==='object'&&data.error){
+    // Mesej daripada Apps Script, bukan sekadar ralat rangkaian.
+    settle({error:'Apps Script: '+String(data.error).slice(0,400)},false);return;
+   }
+   if(!validApiPayload(action,data)){
+    settle({error:'Respons API tidak lengkap atau versi endpoint tidak sepadan.'},false);return;
+   }
+   settle(data,false);
+  };
+  script.onerror=()=>settle({error:'Skrip API gagal dimuatkan selepas percubaan semula. Semak akses Web App dan log Executions; ralat ini bukan semestinya deployment.'},true);
+  script.onload=()=>settle({error:'Respons diterima tanpa callback JSONP. Semak akses Web App dan URL /exec.'},true);
+  timeout=setTimeout(()=>settle({error:'Masa respons API tamat (90 saat). Semak tempoh pelaksanaan Apps Script.'},true),API_WAIT_MS);
+  script.async=true;script.src=url.toString();document.body.appendChild(script);
+ }
+ attempt();
+}
+function load(){
+ // Muat semula membatalkan callback/permintaan sebelumnya agar respons lama tidak mengatasi yang baharu.
+ loadGeneration++;if(activeRequest)activeRequest.cancel();activeRequest=null;
+ apiQueue=[];api={};loading={};lastUpdated=null;
+ $('updated').textContent='';$('error').hidden=true;
+ render();queuePage();
+}
+window.addEventListener('hashchange',queuePage);
+$('reload').onclick=load;$('print').onclick=()=>window.print();
+if(!location.hash)location.hash='#ringkasan';
+load();
