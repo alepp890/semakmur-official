@@ -120,6 +120,8 @@ async function fiManualRequest(request) {
     let DG_TT={subjects:new Set(),years:new Set(),classes:new Set(),allSubjects:false,legacyWarning:''};
     let MANUAL_V4_EFFECTIVE_DATE = '';
     let MANUAL_V4_REASON = '';
+    let MANUAL72A_SAVE_MODE = 'PENGAGIHAN';
+    let MANUAL72A_EXPECTED_REVISIONS = [];
 
 
     let CURRENT_STAF_FILTER = 'Semua';
@@ -278,6 +280,21 @@ async function fiManualRequest(request) {
     }
     function manualV3Year(){return document.getElementById('selTahunAktif')?.value || '2026';}
     function manualV3ScopeIds(scopes){return ALL_PERANAN.filter(p=>String(p.Tahun||'')===manualV3Year() && String(p.Status||'Aktif').toLowerCase()==='aktif' && scopes.includes(String(p.Nama_Jawatankuasa||''))).map(p=>String(p.ID_Peranan||'')).sort();}
+    // Sama dengan tandatangan backend V7.2A; banding versi sebelum pindaan in-place.
+    function manual72aDate(v){
+      if(!v)return '';
+      const t=String(v).trim();if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;
+      const d=new Date(t);return isNaN(d)?'':new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+    }
+    function manual72aRevision(r){
+      if(typeof r.Revisi_Pelantikan==='string')return r.Revisi_Pelantikan;
+      const str=v=>String(v??'').trim();
+      return JSON.stringify(['ID_Peranan','ID_Staf','Kategori_Pengurusan','JK_Induk','Nama_Jawatankuasa','Peranan','Skop_Tugas_Kelas','Tahun','Status'].map(k=>str(r[k]))
+        .concat([manual72aDate(r.Tarikh_Mula),manual72aDate(r.Tarikh_Tamat),str(r.Timestamp_Kemaskini)]));
+    }
+    function manual72aScope(r){
+      return JSON.stringify(['ID_Staf','Kategori_Pengurusan','JK_Induk','Nama_Jawatankuasa','Tahun'].map(k=>String(r[k]??'').trim()));
+    }
     function manualV3CurrentRoles(){return ALL_PERANAN.filter(p=>String(p.Tahun||'')===manualV3Year()&&String(p.Status||'Aktif').toLowerCase()==='aktif');}
     function manualV3ActiveStaff(){return ALL_STAF.filter(s=>String(s.Status||'').toLowerCase()==='aktif');}
     function manualV3StaffName(id){ const g=ALL_STAF.find(s=>s.ID_Staf===id)||SPECIAL_GROUPS.find(s=>s.ID_Staf===id);const group=ALL_DYNAMIC_GROUPS.find(x=>x.ID_Kumpulan===id);return g?g.Nama_Penuh:group?group.Nama_Kumpulan:id; }
@@ -386,21 +403,31 @@ async function fiManualRequest(request) {
       const kept=manualV3CurrentRoles().filter(p=>!scopes.includes(String(p.Nama_Jawatankuasa||'')));
       const fresh=items.map(p=>({ID_Staf:p.id_staf, Nama_Jawatankuasa:p.nama_jawatankuasa,Peranan:p.peranan,Skop_Tugas_Kelas:p.skop_tugas_kelas,Tahun:year,Status:'Aktif'}));
       const audit=manualV3Audit(kept.concat(fresh));
-      const before=manualV3CurrentRoles().filter(p=>scopes.includes(String(p.Nama_Jawatankuasa||''))).length;
+      const scopedOld=manualV3CurrentRoles().filter(p=>scopes.includes(String(p.Nama_Jawatankuasa||'')));
+      const before=scopedOld.length;
+      MANUAL72A_EXPECTED_REVISIONS=scopedOld.map(manual72aRevision).sort();
+      const proposed=items.map(p=>({ID_Staf:p.id_staf,Kategori_Pengurusan:p.kategori_pengurusan||'Pentadbiran',JK_Induk:p.jk_induk,Nama_Jawatankuasa:p.nama_jawatankuasa,Peranan:p.peranan,Skop_Tugas_Kelas:p.skop_tugas_kelas,Tahun:year}));
+      const sameScope=before>0&&JSON.stringify(scopedOld.map(manual72aScope).sort())===JSON.stringify(proposed.map(manual72aScope).sort());
+      const starts=[...new Set(scopedOld.map(r=>r.Tarikh_Mula_Normal||manual72aDate(r.Tarikh_Mula)))];
+      const changed=JSON.stringify(scopedOld.map(r=>JSON.stringify([manual72aScope(r),String(r.Peranan||'').trim(),String(r.Skop_Tugas_Kelas||'').trim()])).sort())!==JSON.stringify(proposed.map(r=>JSON.stringify([manual72aScope(r),String(r.Peranan||'').trim(),String(r.Skop_Tugas_Kelas||'').trim()])).sort());
+      const suggestCorrection=sameScope&&changed&&starts.length===1&&!!starts[0];
+      const initialDate=suggestCorrection?starts[0]:(Number(year)>new Date().getFullYear()?year+'-01-01':manualV3LocalToday_());
       const issues=audit.issues.filter(x=>x.level==='error');
       const warning=(items.length===0)?'<p class="text-rose-600 font-extrabold mt-3">Semua rekod dalam skop ini akan dikosongkan.</p>':'';
       const response=await Swal.fire({icon:items.length?'question':'warning',title:'Semak Sebelum Simpan',
-        html:`<div class="text-left text-xs space-y-1"><p><strong>Bahagian:</strong> ${manualV3Escape(context)}</p><p><strong>Tahun:</strong> ${manualV3Escape(year)}</p><p><strong>Rekod lama dalam skop:</strong> ${before}</p><p><strong>Rekod baharu:</strong> ${items.length}</p><p><strong>Isu keseluruhan yang perlu semak:</strong> ${audit.issues.length} (${issues.length} kritikal)</p>${warning}<div class="mt-3 border-t pt-3 space-y-2"><label class="block font-bold">Tarikh kuat kuasa</label><input id="v4Effective" type="date" value="${Number(year)>new Date().getFullYear()?year+'-01-01':manualV3LocalToday_()}" class="w-full p-2 border rounded-lg" required/><label class="block font-bold">Sebab perubahan</label><input id="v4Reason" type="text" value="Kemaskini pengagihan" class="w-full p-2 border rounded-lg" maxlength="180" /></div><p class="text-slate-500 mt-3">Rekod asal tidak dipadam; pelantikan terdahulu ditamatkan jika bertukar.</p></div>`,
+        html:`<div class="text-left text-xs space-y-1"><p><strong>Bahagian:</strong> ${manualV3Escape(context)}</p><p><strong>Tahun:</strong> ${manualV3Escape(year)}</p><p><strong>Rekod lama dalam skop:</strong> ${before}</p><p><strong>Rekod baharu:</strong> ${items.length}</p><p><strong>Isu keseluruhan yang perlu semak:</strong> ${audit.issues.length} (${issues.length} kritikal)</p>${warning}<div class="mt-3 border-t pt-3 space-y-2"><label class="block font-bold">Jenis simpanan</label><select id="v72aSaveMode" class="w-full p-2 border rounded-lg"><option value="PENGAGIHAN" ${suggestCorrection?'':'selected'}>Kemaskini Pengagihan</option><option value="PINDAAN_MAKLUMAT" ${suggestCorrection?'selected':''} ${before&&items.length?'':'disabled'}>Pindaan Maklumat / Ejaan</option></select><label class="block font-bold">Tarikh kuat kuasa</label><input id="v4Effective" type="date" value="${initialDate}" class="w-full p-2 border rounded-lg" required/><label class="block font-bold">Sebab perubahan</label><input id="v4Reason" type="text" value="${suggestCorrection?'Pembetulan maklumat / ejaan':'Kemaskini pengagihan'}" class="w-full p-2 border rounded-lg" maxlength="180" /></div><p class="text-slate-500 mt-3">Pindaan maklumat: gunakan tarikh mula asal. Staf, JK dan ID pelantikan kekal; pembetulan direkod dalam sejarah. Jika benar-benar bertukar pelantikan, pilih Kemaskini Pengagihan dan gunakan tarikh selepas tarikh mula asal.</p></div>`,
         showCancelButton:true,confirmButtonText:items.length?'Sahkan & Simpan':'Ya, Kosongkan Skop',cancelButtonText:'Semak Semula',confirmButtonColor:items.length?'#047857':'#be123c',
         preConfirm:()=>{
           const date=document.getElementById('v4Effective')?.value||'';
           const reason=document.getElementById('v4Reason')?.value.trim()||'Kemaskini pengagihan';
           if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){Swal.showValidationMessage('Sila isi tarikh kuat kuasa.');return false;}
-          return {effective_date:date,change_reason:reason};
+          const mode=document.getElementById('v72aSaveMode')?.value||'PENGAGIHAN';
+          return {effective_date:date,change_reason:reason,save_mode:mode};
         }});
       if(response.isConfirmed){
         MANUAL_V4_EFFECTIVE_DATE=response.value?.effective_date||'';
         MANUAL_V4_REASON=response.value?.change_reason||'Kemaskini pengagihan';
+        MANUAL72A_SAVE_MODE=response.value?.save_mode||'PENGAGIHAN';
         if(!/^\d{4}-\d{2}-\d{2}$/.test(MANUAL_V4_EFFECTIVE_DATE)){
           await Swal.fire('Tarikh diperlukan','Sila nyatakan tarikh kuat kuasa yang sah.','warning');return false;
         }
@@ -695,7 +722,7 @@ async function fiManualRequest(request) {
         target_year: tahunAktif,
         allow_empty: payloadBatch.length === 0,
         effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,
-        expected_scope_ids: manualV3ScopeIds(scopes),
+        expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,
         scopes_to_clear: scopes,
         data: payloadBatch
       };
@@ -1230,7 +1257,7 @@ async function fiManualRequest(request) {
         target_year: tahunAktif,
         allow_empty: payloadBatch.length === 0,
         effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,
-        expected_scope_ids: manualV3ScopeIds(scopes),
+        expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,
         scopes_to_clear: scopes,
         data: payloadBatch
       };
@@ -2760,7 +2787,7 @@ async function fiManualRequest(request) {
         action: 'savePerananStafV2', target_year: tahunAktif,
         allow_empty: payloadBatch.length === 0,
         effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,
-        expected_scope_ids: manualV3ScopeIds(scopes),
+        expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,
         scopes_to_clear: scopes,
         data: payloadBatch
       };
@@ -4112,13 +4139,13 @@ window.simpanSetiausahaInduk=async function(){
   if(!await manualV3ConfirmSave(scopes,batch,jk))return;
   const payload={action:'savePerananStafV2',target_year:year,allow_empty:batch.length===0,
     effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,
-    expected_scope_ids:manualV3ScopeIds(scopes),scopes_to_clear:scopes,data:batch};
+    expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,scopes_to_clear:scopes,data:batch};
   showLoader('Menyimpan jawatan JK Induk…');
   try{
     const res=await postToBackend(payload);hideLoader();
     if(!res?.success)throw Error(res?.error||'Gagal menyimpan jawatan induk.');
     await v5RefreshIndukAfterSave(activeCategoryInduk);
-    Swal.fire('Berjaya','Jawatan JK Induk berjaya disimpan.','success');
+    Swal.fire('Berjaya',res.message||'Jawatan JK Induk berjaya disimpan.','success');
   }catch(err){hideLoader();manualV3ShowSaveError(err);}
 };
 
