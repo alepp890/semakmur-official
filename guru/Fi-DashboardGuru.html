@@ -4,6 +4,8 @@
 <head>
 <script id="fi-design-early">
  document.documentElement.setAttribute('data-fi-design-pending','');
+ document.documentElement.dataset.fiLoader='orbit';
+ try{var d=JSON.parse(localStorage.getItem('SEMAKMUR_DESIGN_PUBLISHED_V1')||'null');var l=d&&d.config&&d.config.visual&&d.config.visual.loader;if(d&&d.schema===1&&d.config.visual.schema===2&&['orbit','wave','pulse','radar','halo','matrix','comet','ribbon','bubbles','shimmer'].indexOf(l)>=0)document.documentElement.dataset.fiLoader=l;}catch(e){}
  // Failsafe applies only if startup JS never runs; the normal path releases earlier.
  setTimeout(function(){document.documentElement.removeAttribute('data-fi-design-pending');},25000);
 </script>
@@ -108,11 +110,12 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 </style><style id="fi-opr-v10">#opr-workspace{min-width:0;min-height:0}
 @media(max-width:767px){#opr-desktop-toolbar{display:none!important}body.fi-v6-on-opr #opr-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}body.fi-v6-on-opr #opr-workspace .fi-keberadaan-frame-wrap{min-height:0;flex:1}}
 </style>
-<link rel="stylesheet" href="Fi-DesignSystem.css?v=1.0">
-<script defer src="Fi-DesignSystem.js?v=1.0"></script>
+<link rel="stylesheet" href="Fi-DesignSystem.css?v=1.1">
+<script defer src="Fi-DesignSystem.js?v=1.1"></script>
+<script defer src="Fi-VisualStudio.js?v=1.1"></script>
 </head>
 <body class="h-full overflow-hidden antialiased flex dashboard-v3 dashboard-v4 dashboard-v5 dashboard-v6 dashboard-v7">
-<div id="fi-design-boot" role="status"><div class="fi-design-spinner" aria-hidden="true"></div><strong>SeMAKMUR</strong><span>Menyediakan paparan...</span></div>
+<div id="fi-design-boot" role="status"><div class="fi-load-art" aria-hidden="true"><span style="--n:0"></span><span style="--n:1"></span><span style="--n:2"></span><span style="--n:3"></span><span style="--n:4"></span><span style="--n:5"></span><span style="--n:6"></span><span style="--n:7"></span><span style="--n:8"></span></div><strong>SeMAKMUR</strong><span>Menyediakan paparan...</span></div>
 <div aria-hidden="true" id="sidebar-backdrop" onclick="closeMobileMenu()"></div>
 <aside aria-label="Menu utama" class="side-bg text-white flex flex-col shrink-0 h-full z-40 fixed md:relative -translate-x-full md:translate-x-0 transition-transform duration-200 shadow-lg w-64" id="sidebar-container">
 <div class="min-h-0 flex flex-col flex-1">
@@ -275,8 +278,8 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <div class="fi-keberadaan-frame-wrap"><iframe id="pengurusan-murid-workspace-frame" loading="eager" referrerpolicy="same-origin" title="Modul Pengurusan Murid"></iframe></div>
 </section>
 <div aria-live="polite" class="v4-launch" id="v4-launch" role="status">
-<div class="v4-launch-logo">S</div><strong>SeMAKMUR</strong>
-<span>Digital Dashboard</span><div class="v4-launch-track"><i></i></div>
+<div class="fi-load-art" aria-hidden="true"><span style="--n:0"></span><span style="--n:1"></span><span style="--n:2"></span><span style="--n:3"></span><span style="--n:4"></span><span style="--n:5"></span><span style="--n:6"></span><span style="--n:7"></span><span style="--n:8"></span></div><strong>SeMAKMUR</strong>
+<span>Digital Dashboard</span>
 <small id="v4-launch-message">Menyelaraskan data...</small>
 </div>
 <main aria-label="Kandungan dashboard" class="page-main p-5 lg:p-6 flex-1 overflow-y-auto space-y-5" id="page-scroll">
@@ -438,7 +441,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title"><div class="jq-head"><h2 id="jq-title">Imbas QR</h2><button id="jq-close" type="button" aria-label="Tutup kamera">Tutup</button></div><p>Ujian LIVE · Tiada rekod rasmi ditulis</p><p id="jq-status" role="status">Membuka kamera…</p><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden aria-live="polite"></div><div class="jq-actions"><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
 <script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=1.1"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v10"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v11"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->
