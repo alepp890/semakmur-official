@@ -1964,7 +1964,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   drawer=el('div','fi-office-editor-mask');drawer.id='fi-office-editor-mask';drawer.hidden=true;
   drawer.innerHTML=`<div class="fi-office-editor" id="fi-office-editor" role="region" aria-labelledby="fi-office-editor-title">
    <div class="fi-office-editor-top"><span class="fi-office-editor-eyebrow">ADMIN SISTEM · MOD UJIAN REKA BENTUK</span>
-    <div class="fi-vs-title-row"><h2 id="fi-office-editor-title">Visual Studio V2.0</h2><button id="fi-vs-full" type="button">Pratonton penuh ↗</button></div>
+    <div class="fi-vs-title-row"><h2 id="fi-office-editor-title">Visual Studio V2.0 · BB-0033</h2><button id="fi-vs-full" type="button">Pratonton penuh ↗</button></div>
     <p>Klik pensel pada dashboard sebenar, atau pilih elemen. Perubahan hanya dipratonton sehingga diterbitkan.</p>
     <div class="fi-vs-tabs" role="tablist" aria-label="Tetapan visual">
       <button type="button" data-vs-tab="templates" role="tab" aria-selected="true" class="active">Template</button><button type="button" data-vs-tab="family" role="tab" aria-selected="false">Family warna</button><button type="button" data-vs-tab="elements" role="tab" aria-selected="false">Elemen</button><button type="button" data-vs-tab="layout" role="tab" aria-selected="false">Susun atur</button><button type="button" data-vs-tab="icons" role="tab" aria-selected="false">Icon Studio</button><button type="button" data-vs-tab="loading" role="tab" aria-selected="false">Loading</button><button type="button" data-vs-tab="history" role="tab" aria-selected="false">Sejarah</button>
@@ -1983,6 +1983,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    </div>
    <div id="fi-v2-confirm" hidden class="fi-v2-confirm"><strong>Aktifkan reka bentuk kepada semua guru?</strong><p>Hanya konfigurasi reka bentuk akan disimpan. Rekod operasi tidak disentuh.</p><button id="fi-v2-confirm-yes" type="button">Sahkan penerbitan</button><button id="fi-v2-confirm-no" type="button">Kembali ke draf</button></div>
    <div class="fi-office-editor-note" id="fi-office-editor-status" role="status">Pratonton belum diterbitkan.</div>
+   <div id="fi-v2-diagnostic" hidden class="fi-office-editor-note"><strong>Diagnosis akses (tiada nama, UID, e-mel atau token)</strong><textarea id="fi-v2-diagnostic-text" aria-label="Laporan diagnosis" readonly rows="4" style="width:100%;max-height:110px;resize:vertical;font:12px monospace;"></textarea><button id="fi-v2-diagnostic-copy" type="button" class="fi-office-btn-secondary">Salin diagnosis</button></div>
    <div class="fi-office-editor-footer"><button id="fi-office-reset" type="button" class="fi-office-btn-secondary">Pulih rasmi</button>
    <button id="fi-office-cancel" type="button" class="fi-office-btn-secondary">Batal</button>
    <button id="fi-v2-save-draft" type="button" class="fi-office-btn-secondary">Simpan Draf</button><button id="fi-office-save" type="button" class="fi-office-btn-primary">Aktifkan &amp; Terbitkan</button></div></div>`;
@@ -1993,6 +1994,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   $('fi-office-save').addEventListener('click',()=>{if(editing&&!pendingSave)$('fi-v2-confirm').hidden=false;});
   $('fi-v2-confirm-no').addEventListener('click',()=>{$('fi-v2-confirm').hidden=true;});
   $('fi-v2-confirm-yes').addEventListener('click',saveLayout);
+  $('fi-v2-diagnostic-copy').addEventListener('click',async()=>{
+   const field=$('fi-v2-diagnostic-text');if(!field?.value)return;
+   try{await navigator.clipboard.writeText(field.value);$('fi-v2-diagnostic-copy').textContent='Disalin';}
+   catch(e){field.focus();field.select();$('fi-v2-diagnostic-copy').textContent='Tekan Ctrl+C untuk salin';}
+  });
   visualController=VS.createController(document,{getDraft:()=>pendingSave?null:draft,changed:()=>{if(editing&&draft&&!pendingSave)applyTheme(draft);},status:editorStatus});visualController.bind();
   v2Controller=V2?.bindUI(document,{getDraft:()=>pendingSave?null:draft,getPublished:()=>published,getUid:()=>user?.uid,changed:(relayout=true)=>{if(editing&&draft&&!pendingSave){if(relayout)applyLayout(draft);else applyTheme(draft);}},replace:cfg=>{draft=cfg;applyLayout(draft);},status:editorStatus,normalizeConfig:normalize});
   if(!V2){drawer.querySelectorAll('[data-vs-tab="templates"],[data-vs-tab="icons"],[data-vs-tab="history"],#fi-v2-save-draft').forEach(n=>n.hidden=true);$('fi-vs-family').hidden=false;$('fi-v2-family').hidden=true;}
@@ -2040,7 +2046,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(!$('page-laman_utama')||$('page-laman_utama').classList.contains('hidden')){
    window.showInfo?.('Buka Laman Utama untuk mengubah susun atur.');return;
   }
-  draft=clone(published);draft.visual=VS.normalize(draft.visual,DS.familyValues(draft.colors));editStamp=publishStamp;editing=true;drawer.hidden=false;$('fi-v2-confirm').hidden=true;applyLayout(draft);visualController?.open();visualController?.showTab(V2?'templates':'elements');v2Controller?.loadTarget();
+  clearDesignDiagnostic();draft=clone(published);draft.visual=VS.normalize(draft.visual,DS.familyValues(draft.colors));editStamp=publishStamp;editing=true;drawer.hidden=false;$('fi-v2-confirm').hidden=true;applyLayout(draft);visualController?.open();visualController?.showTab(V2?'templates':'elements');v2Controller?.loadTarget();
   editorStatus('Pratonton sahaja. Seret kad di dashboard untuk ubah turutan.');
  }
  function closeEditor(discard){
@@ -2050,19 +2056,44 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(drawer)drawer.hidden=true;
   if(mounted)applyLayout(published);
  }
+ // BB-0033: Read-only, redacted diagnostic for permission-denied. No new writes.
+ function clearDesignDiagnostic(){
+  const panel=$('fi-v2-diagnostic'),field=$('fi-v2-diagnostic-text'),copy=$('fi-v2-diagnostic-copy');
+  if(panel)panel.hidden=true;if(field)field.value='';if(copy)copy.textContent='Salin diagnosis';
+ }
+ async function designPermissionDiagnostic(stage,data){
+  const panel=$('fi-v2-diagnostic'),field=$('fi-v2-diagnostic-text');
+  if(!panel||!field)return;
+  panel.hidden=false;field.value='Menyemak akses daripada server…';
+  const u=auth?.currentUser;
+  const cleanCode=err=>typeof err?.code==='string'&&/^[a-z0-9_-]+$/.test(err.code)?err.code:'unavailable';
+  function bounded(p){let timer;return Promise.race([Promise.resolve().then(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('timeout'),{code:'timeout'})),6000);})]).finally(()=>clearTimeout(timer));}
+  async function read(collection,id){try{const snap=await bounded(()=>firestore.getDocFromServer(firestore.doc(db,collection,id)));return {status:snap.exists()?'exists':'absent',data:snap.exists()?snap.data():null};}catch(e){return {status:cleanCode(e),data:null};}}
+  let report={build:'BB-0033',project:db?.app?.options?.projectId||window.SeMAKMURFirebasePilotConfig?.projectId||'unknown',path:'semakmur_fi_dashboard_config/desktop',stage,authPresent:!!u,uiAdmin:admin,officialSnapshotConfirmed:publishStamp!==null,keys:Object.keys(data||{}).sort(),visualSchema:data?.visual?.schema||null,studioSchema:data?.studio?.schema||null,visualRoleCount:Object.keys(data?.visual?.overrides||{}).length,iconTargetCount:Object.keys(data?.studio?.icons||{}).length,dimensionCount:Object.keys(data?.studio?.dims||{}).length};
+  if(u){
+   const [token,staff,role,official]=await Promise.all([bounded(()=>u.getIdTokenResult()).catch(e=>({error:cleanCode(e)})),read('semakmur_dashboard_fi',u.uid),read('semakmur_fi_keberadaan_roles',u.uid),read('semakmur_fi_dashboard_config','desktop')]);
+   const claims=token.claims||{},email=typeof claims.email==='string'?claims.email:null,uiMail=typeof u.email==='string'?u.email:null;
+   report.tokenStatus=token.error||'ok';report.googleProvider=token.signInProvider==='google.com'||claims.firebase?.sign_in_provider==='google.com';report.emailVerified=claims.email_verified===true;report.tokenMatchesUserEmail=!!email&&email===uiMail;
+   report.staffRead=staff.status;report.staffActive=staff.data?.active===true;report.staffEmailExact=!!email&&staff.data?.ownerEmail===email;
+   report.roleRead=role.status;report.roleActive=role.data?.active===true;report.roleHasAdmin=Array.isArray(role.data?.roles)&&role.data.roles.includes('ADMIN_SISTEM');report.roleEmailMatches=!!email&&typeof role.data?.ownerEmail==='string'&&role.data.ownerEmail.toLowerCase()===email.toLowerCase();
+   report.configRead=official.status;report.sessionUnchanged=auth?.currentUser?.uid===u.uid;
+  }
+  // Only the deliberately enumerated booleans, counts, schema and status leave the scope.
+  field.value=JSON.stringify(report,null,2);console.info('SeMAKMUR Visual Studio diagnostic:',report);
+ }
  async function saveLayout(){
   if(!editing||!draft||!admin||!auth?.currentUser||!db||!firestore||pendingSave)return;
   if(publishStamp===null||editStamp===null){editorStatus('Konfigurasi rasmi belum dapat disahkan. Semak sambungan dan akses Firestore.',true);return;}
   if(drawer.querySelector('[aria-invalid="true"]')){editorStatus('Sila lengkapkan kod HEX yang sah sebelum Terbitkan.',true);return;}
-  const data=normalize(draft),prior=clone(published),expected=editStamp;pendingSave=true;$('fi-v2-confirm').hidden=true;
+  clearDesignDiagnostic();let publishStage='transaction_start';const data=normalize(draft),prior=clone(published),expected=editStamp;pendingSave=true;$('fi-v2-confirm').hidden=true;
   const btn=$('fi-office-save');btn.disabled=true;btn.textContent='Menyimpan…';
   const locked=Array.from(drawer.querySelectorAll('input,select,button')).filter(n=>!n.disabled);locked.forEach(n=>n.disabled=true);
   try{
    const uid=auth.currentUser.uid;
    const ref=firestore.doc(db,'semakmur_fi_dashboard_config','desktop');
    await firestore.runTransaction(db,async tx=>{
-    const snap=await tx.get(ref);if(snapshotStamp(snap)!==expected){const e=new Error('Reka bentuk rasmi telah berubah. Pulihkan rasmi dan cuba semula.');e.code='design-conflict';throw e;}
-    tx.set(ref,{...data,updatedAt:firestore.serverTimestamp(),updatedBy:uid});
+    publishStage='transaction_read';const snap=await tx.get(ref);publishStage='transaction_version_check';if(snapshotStamp(snap)!==expected){const e=new Error('Reka bentuk rasmi telah berubah. Pulihkan rasmi dan cuba semula.');e.code='design-conflict';throw e;}
+    publishStage='transaction_prepare';tx.set(ref,{...data,updatedAt:firestore.serverTimestamp(),updatedBy:uid});publishStage='transaction_commit';
    });
    try{V2?.remember(window.localStorage,uid,prior);}catch(e){console.warn('Sejarah reka bentuk lokal:',e.message);}
    published=startupState.publish(data);cacheWrite(published);closeEditor(true);releaseThemeGate();broadcastDesign();
@@ -2071,6 +2102,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const code=err?.code||'error';
    editorStatus(code==='design-conflict'?'Reka bentuk rasmi telah berubah oleh sesi lain. Simpan draf, pulih rasmi dan semak dahulu.':`Tidak dapat menyimpan (${code}). Semak Firestore Rules V2.0 dan peranan ADMIN_SISTEM. Draf tidak diterbitkan.`,true);
    console.error('Fi Office Desktop save:',err);
+   if(code==='permission-denied')try{await designPermissionDiagnostic(publishStage,data);}catch(diagErr){console.warn('SeMAKMUR design diagnostic unavailable');}
   }finally{pendingSave=false;locked.forEach(n=>n.disabled=false);btn.disabled=false;btn.textContent='Aktifkan & Terbitkan';if(editing)renderEditorOptions();}
  }
  function snapshotStamp(snap){if(!snap.exists())return 'absent';const ts=snap.data()?.updatedAt;return ts?String(ts.seconds??ts._seconds??'')+':'+String(ts.nanoseconds??ts._nanoseconds??''):'legacy';}
