@@ -16,7 +16,7 @@
  function render(c,ctx){
   if(host!==c&&host&&!host.isConnected&&d){/* preserve active import when parent re-renders */}
   host=c;api=ctx;
-  c.innerHTML='<section class="panel"><h2>Templat OPR</h2><p class="muted">Templat sistem dan Canva asal kekal. Admin boleh edit templat PDF muat naik tanpa menukar laporan lama.</p>'+(api.catalog.length?api.catalog.map(t=>{
+  c.innerHTML='<section class="panel"><h2>Templat OPR</h2><p class="muted">Hanya templat PDF muat naik yang aktif tersedia untuk laporan baharu. Admin boleh edit pemetaan tanpa menukar laporan terdahulu.</p>'+(api.catalog.length?api.catalog.map(t=>{
    const id=api.esc(t.id),version='V'+(Number(t.revision)||1),status=t.active?'Aktif':t.supersededBy?'Arkib versi terdahulu':'Tidak aktif';
    const edit=t.supersededBy?'<span class="badge">Versi terdahulu</span>':'<button type="button" class="secondary small" data-tpl-edit="'+id+'">Edit Templat</button>';
    const toggle='<button class="secondary small" data-action="'+(t.active?'template-disable':'template-enable')+'" data-id="'+id+'">'+(t.active?'Nyahaktif':'Aktifkan')+'</button>';

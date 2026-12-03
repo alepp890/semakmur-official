@@ -15,7 +15,22 @@ const opt=(v,label,sel)=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'
 const uid=prefix=>prefix+'-'+crypto.randomUUID();
 const fail=msg=>{throw Error(msg)};
 function templates(unit,includeId=''){const list=['Eksekutif','Editorial','Galeri Moden'].map((label,i)=>({id:unit+'-'+i,label,color:UNIT[unit].colors[i],layout:i}));if(unit==='Kurikulum')list.push({id:CANVA_ID,label:'Kurikulum · Canva',color:'#18357d',layout:'canva'});return list.concat(catalog.filter(t=>t.unit===unit&&(t.active||t.id===includeId)).map(t=>({...t,layout:'upload',color:'#18357d'})));}
-const defaultTemplate=unit=>catalog.find(t=>t.unit===unit&&t.active)?.id||(unit==='Kurikulum'?CANVA_ID:templates(unit)[0].id);
+// New reports may use only active uploaded templates. The legacy renderer
+// registry above remains for historical reports, never as new choices.
+function selectableTemplates(r){
+ const list=catalog.filter(t=>t.unit===r.unit&&t.active).map(t=>({...t,layout:'upload',color:'#18357d'}));
+ if(Number(r.revision)>0&&r.template&&!list.some(t=>t.id===r.template)){
+  const existing=templates(r.unit,r.template).find(t=>t.id===r.template);
+  if(existing)list.unshift({...existing,legacySelection:true});
+ }
+ return list;
+}
+const defaultTemplate=unit=>catalog.find(t=>t.unit===unit&&t.active)?.id||'';
+function ensureTemplateChoice(r){
+ if(r&&!Number(r.revision)&&!selectableTemplates(r).some(t=>t.id===r.template))r.template=defaultTemplate(r.unit);
+ return r?.template||'';
+}
+function templateEmptyMessage(unit){return 'Tiada templat muat naik aktif untuk unit '+unit+'. Hubungi Admin Sistem atau pilih unit yang mempunyai templat.';}
 function workflowTimes(r){
  const out={reported:null,reviewed:null,approved:null};
  for(const h of r.history||[]){
@@ -99,7 +114,8 @@ function ensurePhotoAdjustments(r){r.photoAdjustments=r.images.map((_,i)=>r.phot
 function photoControls(i){const a=draft.photoAdjustments?.[i]||photoDefault();return '<details class="photo-adjust"><summary>Laraskan gambar</summary><label>Cara muat<select data-photo-adjust="mode" data-index="'+i+'">'+[['fit','Muat penuh'],['fill','Isi bingkai'],...(a.mode==='legacy'?[['legacy','Asal']]:[])].map(([v,l])=>opt(v,l,a.mode)).join('')+'</select></label>'+[['zoom','Zum',.5,2.5,.05],['x','Kiri / kanan',-1,1,.05],['y','Atas / bawah',-1,1,.05]].map(([k,l,min,max,step])=>'<label>'+l+'<input data-photo-adjust="'+k+'" data-index="'+i+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+a[k]+'"></label>').join('')+'<button type="button" class="secondary small" data-photo-reset="'+i+'">Set semula</button></details>';}
 
 function validate(r,complete){
- if(!UNIT[r.unit]||!UNIT[r.unit].folders.includes(r.folder)||!templates(r.unit,r.template).some(t=>t.id===r.template))fail('Semak unit, folder dan templat.');
+ if(!UNIT[r.unit]||!UNIT[r.unit].folders.includes(r.folder))fail('Semak unit dan folder.');
+ if(!r.template||!selectableTemplates(r).some(t=>t.id===r.template))fail(!selectableTemplates(r).length?templateEmptyMessage(r.unit):'Pilih templat muat naik yang aktif.');
  if(r.sourceKind!=='MANUAL'&&!r.sourceId)fail('Pilih rekod program.');
  for(const k of pointKeys)if(r[k].length>330||pointLines(r[k]).length>7)fail('Maksimum 330 aksara dan 7 poin bagi setiap rumusan.');
  if(!complete)return;
@@ -120,7 +136,8 @@ let folderUnit='Kurikulum',folderFilter='',lastView='rekod';
 const menuTabs=()=>[['borang','Borang OPR'],['rekod','Rekod Saya'],['semakan','Semakan'],['direktori','Direktori OPR'],['efail','Smart e-Fail'],...(actor?.admin?[['templates','Templat OPR']]:[])];
 function render(){
  if(!allowed)return;
- $('app').innerHTML='<section class="toolbar"><div><strong>'+esc(actor.name)+'</strong><div class="muted">Smart e-OPR · Rasmi V2.2</div></div><label class="role">Tahun<select id="report-year">'+Array.from({length:11},(_,i)=>Number(year)+i-5).map(y=>opt(String(y),String(y),year)).join('')+'</select></label><button class="secondary small" data-action="refresh">Muat semula</button></section>'+
+ if(view!=='borang')thumbGeneration++;
+ $('app').innerHTML='<section class="toolbar"><div><strong>'+esc(actor.name)+'</strong><div class="muted">Smart e-OPR · Rasmi V2.2.1</div></div><label class="role">Tahun<select id="report-year">'+Array.from({length:11},(_,i)=>Number(year)+i-5).map(y=>opt(String(y),String(y),year)).join('')+'</select></label><button class="secondary small" data-action="refresh">Muat semula</button></section>'+
  '<nav class="tabs" aria-label="Menu e-OPR">'+menuTabs().map(([id,label])=>'<button data-tab="'+id+'" class="'+(view===id?'active':'')+'" aria-selected="'+(view===id)+'">'+label+'</button>').join('')+'</nav><section id="content"></section>';
  const c=$('content');
  if(view==='borang')renderForm(c);
@@ -132,12 +149,13 @@ function render(){
  if(view==='templates'&&actor.admin)renderTemplateManager(c);
 }
 function renderForm(c){
- const fixtureOptions=sourceOptions();
- c.innerHTML='<div class="form-layout"><div><section class="panel"><div class="section-head"><h2>'+(draft.revision?'Sunting OPR':'OPR Baharu')+'</h2>'+(draft.revision?chip(draft):'')+'</div><div class="fields">'+select('Unit','unit',Object.keys(UNIT).map(u=>[u,u]))+select('Sumber program','sourceKind',Object.entries(SOURCE))+(draft.sourceKind!=='MANUAL'?select('Rekod program','sourceId',fixtureOptions)+'<button class="secondary small source-refresh" data-action="source-refresh">Muat semula sumber</button>':'')+select('Panitia / Jawatankuasa','folder',UNIT[draft.unit].folders.map(f=>[f,f]))+'</div><h3>Templat OPR <span class="badge">Reka bentuk terkunci</span></h3><div class="templates">'+templates(draft.unit,draft.template).map(t=>'<button class="template '+(draft.template===t.id?'selected':'')+'" data-template="'+esc(t.id)+'" type="button"><canvas class="locked-template-thumbnail" data-locked-template="'+esc(t.id)+'" aria-label="Contoh templat '+esc(t.label)+'"></canvas><strong>'+esc(t.label)+'</strong></button>').join('')+'</div></section>'+
+ ensureTemplateChoice(draft);
+ const fixtureOptions=sourceOptions(),choices=selectableTemplates(draft);
+ c.innerHTML='<div class="form-layout"><div><section class="panel"><div class="section-head"><h2>'+(draft.revision?'Sunting OPR':'OPR Baharu')+'</h2>'+(draft.revision?chip(draft):'')+'</div><div class="fields">'+select('Unit','unit',Object.keys(UNIT).map(u=>[u,u]))+select('Sumber program','sourceKind',Object.entries(SOURCE))+(draft.sourceKind!=='MANUAL'?select('Rekod program','sourceId',fixtureOptions)+'<button class="secondary small source-refresh" data-action="source-refresh">Muat semula sumber</button>':'')+select('Panitia / Jawatankuasa','folder',UNIT[draft.unit].folders.map(f=>[f,f]))+'</div><h3>Templat OPR <span class="badge">Reka bentuk terkunci</span></h3><div class="templates">'+choices.map(t=>'<button class="template '+(draft.template===t.id?'selected':'')+'" data-template="'+esc(t.id)+'" type="button"><canvas class="locked-template-thumbnail" data-locked-template="'+esc(t.id)+'" aria-label="Contoh templat '+esc(t.label)+'"></canvas><strong>'+esc(t.label)+'</strong>'+(t.legacySelection?'<span class="muted">Templat asal laporan lama</span>':'')+'</button>').join('')+'</div>'+(!choices.length?'<p class="muted" role="status">'+esc(templateEmptyMessage(draft.unit))+'</p>':'')+'</section>'+
  '<section class="panel"><h2>Maklumat program</h2><div class="fields">'+field('Tajuk program','title','text',130)+field('Tarikh','date','date')+'<label>Hari<input readonly id="day" value="'+esc(day(draft.date))+'"></label>'+field('Masa mula','start','time')+field('Masa tamat','end','time')+field('Lokasi','location')+field('Sasaran','target','text',110)+select('Kehadiran pelawat','visitor',[['Tiada','TIADA'],['Ada','ADA']])+(draft.visitor==='Ada'?select('Kategori pelawat','visitorCategory',[['','Pilih kategori'],...VISITOR_CATEGORIES.map(v=>[v,v])])+field('Nama pelawat','visitorName'):'')+'</div></section>'+
  '<section class="panel"><h2>Rumusan program</h2><p class="muted">Maksimum 330 aksara setiap bahagian. Nombor diisi secara automatik. Tekan Enter untuk poin berikutnya; maksimum 7 poin.</p>'+area('Objektif','objective')+area('Kekuatan program','strength')+area('Cadangan penambahbaikan','improve')+'</section>'+
  '<section class="panel"><div class="section-head"><h2>Gambar program</h2><span class="badge">'+draft.images.length+'/4</span></div><div class="photo-grid">'+[0,1,2,3].map(i=>'<div class="photo"><div class="photo-view">'+(draft.images[i]?'<img alt="Gambar '+(i+1)+'" src="'+esc(draft.images[i])+'"><canvas hidden data-photo-preview="'+i+'" aria-label="Pratonton bingkai gambar '+(i+1)+'"></canvas>':'<span>Gambar '+(i+1)+'</span>')+'</div><label class="upload">'+(draft.images[i]?'Tukar':'Pilih gambar')+'<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="'+i+'"></label>'+(draft.images[i]?'<button class="secondary small" data-remove="'+i+'">Buang</button>'+photoControls(i):'')+'</div>').join('')+'</div><p class="muted">4 gambar wajib · Maksimum 5 MB setiap gambar. Muat penuh mengekalkan gambar; Isi bingkai memenuhi ruang. Semak pratonton A4.</p></section>'+
- '<section class="panel"><h2>Pengesahan</h2><div class="signature-grid"><div><small>Guru Pelapor</small><strong>'+esc(actor.name)+'</strong></div><div><small>Disemak oleh</small><strong>'+esc(UNIT[draft.unit].review)+'</strong></div><div><small>Disahkan oleh</small><strong>Guru Besar</strong></div></div><div class="actions"><button class="secondary" data-action="save">Simpan draf</button><button data-action="submit">Hantar kepada GPK</button></div></section></div>'+
+ '<section class="panel"><h2>Pengesahan</h2><div class="signature-grid"><div><small>Guru Pelapor</small><strong>'+esc(actor.name)+'</strong></div><div><small>Disemak oleh</small><strong>'+esc(UNIT[draft.unit].review)+'</strong></div><div><small>Disahkan oleh</small><strong>Guru Besar</strong></div></div><div class="actions"><button class="secondary" data-action="save" '+(!draft.template?'disabled':'')+'>Simpan draf</button><button data-action="submit" '+(!draft.template?'disabled':'')+'>Hantar kepada GPK</button></div></section></div>'+
  '<aside class="preview-column"><section class="panel preview-panel"><div class="section-head"><h2>Pratonton A4</h2><span class="badge">Rasmi</span></div><canvas id="preview" aria-label="Pratonton laporan"></canvas><p class="muted">Muat turun hanya selepas pengesahan GB. Draf dan laporan belum disahkan ditanda jelas.</p></section></aside></div>';
  if(draft.history?.some(h=>h.action==='Dihantar untuk semakan')){for(const k of ['sourceKind','sourceId','unit','folder'])c.querySelector('[data-field="'+k+'"]')?.setAttribute('disabled','');}
  updateSourceOptions();renderTemplateThumbs();preview(draft);
@@ -190,7 +208,7 @@ $('app').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||busy||!allowed)return;const a=b.dataset.action;
  try{
   if(b.dataset.tab){if(view===b.dataset.tab)return;if(!await leaveDraft())return;dirty=false;draft=empty();programs=[];view=b.dataset.tab;render();if(refreshPending&&view!=='templates')await reloadList(true);return;}
-  if(b.dataset.template){draft.template=b.dataset.template;dirty=true;render();return;}
+  if(b.dataset.template){if(!selectableTemplates(draft).some(t=>t.id===b.dataset.template))return;draft.template=b.dataset.template;dirty=true;render();return;}
   if(b.dataset.pointAdd){addPoint(b.dataset.pointAdd);return;}
   if(b.dataset.photoReset!==undefined){ensurePhotoAdjustments(draft);draft.photoAdjustments[+b.dataset.photoReset]=photoDefault();dirty=true;render();return;}
   if(b.dataset.remove!==undefined){ensurePhotoAdjustments(draft);draft.images.splice(+b.dataset.remove,1);draft.photoAdjustments.splice(+b.dataset.remove,1);dirty=true;render();return;}
@@ -221,7 +239,7 @@ $('app').addEventListener('click',async e=>{
   if(a==='download'){setBusy(true,b);if(!canDownload(detail))fail('PDF belum dibenarkan.');const r=await call('download',{id:detail.id});if(!canDownload(r)||!r.approvalHash)fail('PDF belum disahkan.');await download(r,epoch);notify('PDF disediakan.');return;}
   if(a==='template-delete'||a==='template-enable'){
    if(!actor.admin)return;const del=a==='template-delete';if(!await modal(del?'Padam templat':'Aktifkan templat',del?'Padam templat muat naik ini beserta asetnya? Hanya templat yang tidak pernah digunakan boleh dipadam. Templat laporan lama dilindungi.':'Templat tersedia semula untuk laporan baharu.',del?'Padam':'Aktifkan'))return;
-   setBusy(true,b);await call(del?'templateDelete':'templateEnable',{id:b.dataset.id});assetCache.delete(b.dataset.id);catalog=del?catalog.filter(t=>t.id!==b.dataset.id):catalog.map(t=>t.id===b.dataset.id?{...t,active:true}:t);render();notify(del?'Templat dipadam.':'Templat diaktifkan.');return;
+   setBusy(true,b);await call(del?'templateDelete':'templateEnable',{id:b.dataset.id});forgetAsset(b.dataset.id);catalog=del?catalog.filter(t=>t.id!==b.dataset.id):catalog.map(t=>t.id===b.dataset.id?{...t,active:true}:t);render();notify(del?'Templat dipadam.':'Templat diaktifkan.');return;
   }
   if(a==='template-disable'){if(!actor.admin||!await modal('Nyahaktif templat','Templat tidak lagi dipilih untuk laporan baharu. Laporan sedia ada kekal.','Nyahaktif'))return;setBusy(true,b);await call('templateDisable',{id:b.dataset.id});catalog=catalog.map(t=>t.id===b.dataset.id?{...t,active:false}:t);render();notify('Templat dinyahaktifkan.');return;}
  }catch(err){notify(err.message||'Tindakan gagal.',true);}finally{setBusy(false,b);if(refreshPending&&!dirty&&['rekod','semakan','direktori','efail'].includes(view))reloadList(true);}
@@ -441,14 +459,44 @@ function paintCanva(c,r,images,art,thumb=false){
 }
 
 function reportTemplate(r){const t=templates(r.unit,r.template).find(t=>t.id===r.template);if(!t)fail('Templat asal tidak tersedia.');return t;}
+// Upload thumbnails are rendered automatically; small cached canvases avoid
+// repeated drawing. Limit concurrent asset reads and abandon stale DOM work.
+let thumbGeneration=0;
 function renderTemplateThumbs(){
- document.querySelectorAll('canvas[data-locked-template]').forEach(canvas=>{
-  const t=templates(draft.unit,draft.template).find(t=>t.id===canvas.dataset.lockedTemplate);if(!t)return;
-  const w=248,h=Math.round(w*PAGE_H/PAGE_W);canvas.width=w;canvas.height=h;
-  const ctx=canvas.getContext('2d');ctx.scale(w/PAGE_W,h/PAGE_H);
-  const sample={...empty(),unit:draft.unit,folder:draft.folder,title:'Tajuk program',date:'2026-11-30',start:'08:00',end:'10:00',location:'Lokasi program',target:'Sasaran program',objective:'Ringkasan objektif program.',strength:'Kekuatan program.',improve:'Cadangan penambahbaikan.'};
-  if(t.id===CANVA_ID){loadCanvaArt().then(art=>paintCanva(ctx,sample,[],art,true)).catch(()=>{if(canvas.isConnected){canvas.title='Templat Canva tidak tersedia';}});}else if(t.layout==='upload'){ctx.fillStyle='#edf3fa';ctx.fillRect(0,0,PAGE_W,PAGE_H);ctx.fillStyle='#194c83';ctx.font='bold 80px Arial';ctx.textAlign='center';ctx.fillText('CANVA PDF',PAGE_W/2,800);if(t.id===draft.template)loadUploaded(t.id).then(v=>paintUploaded(ctx,sample,[],v)).catch(()=>{});}else paintReportFields(ctx,sample,t,[],true);
- });
+ const generation=++thumbGeneration,current=draft,choices=selectableTemplates(current);
+ const jobs=Array.from(document.querySelectorAll('canvas[data-locked-template]')).map(canvas=>({canvas,t:choices.find(t=>t.id===canvas.dataset.lockedTemplate)})).filter(j=>j.t);
+ jobs.sort((a,b)=>Number(b.t.id===current.template)-Number(a.t.id===current.template));
+ const w=248,h=Math.round(w*PAGE_H/PAGE_W);
+ const sample={...empty(),unit:current.unit,folder:current.folder,title:'Tajuk program',date:'2026-11-30',start:'08:00',end:'10:00',location:'Lokasi program',target:'Sasaran program',objective:'Ringkasan objektif program.',strength:'Kekuatan program.',improve:'Cadangan penambahbaikan.'};
+ const live=canvas=>allowed&&generation===thumbGeneration&&canvas.isConnected&&draft===current;
+ function copy(canvas,small){canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(small,0,0);canvas.title='';}
+ const pending=[];
+ for(const {canvas,t} of jobs){
+  canvas.width=w;canvas.height=h;
+  if(thumbCache.has(t.id)){copy(canvas,thumbCache.get(t.id));continue;}
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#edf3fa';ctx.fillRect(0,0,w,h);ctx.fillStyle='#526b85';ctx.font='13px Arial';ctx.textAlign='center';ctx.fillText('Memuatkan templat…',w/2,h/2);
+  pending.push({canvas,t});
+ }
+ let cursor=0;
+ async function worker(){
+  while(allowed&&generation===thumbGeneration&&cursor<pending.length){
+   const {canvas,t}=pending[cursor++];if(!live(canvas))continue;
+   try{
+    const small=document.createElement('canvas');small.width=w;small.height=h;const x=small.getContext('2d');x.scale(w/PAGE_W,h/PAGE_H);
+    if(t.layout==='upload'){
+     const v=await loadUploaded(t.id);if(!live(canvas))continue;
+     // If an example field overflows, show the actual blank artwork instead
+     // of a generic icon; the selected report's full preview is unchanged.
+     try{paintUploaded(x,sample,[],v);}catch(e){x.drawImage(v.image,0,0,PAGE_W,PAGE_H);}
+    }else if(t.id===CANVA_ID){const art=await loadCanvaArt();if(!live(canvas))continue;paintCanva(x,sample,[],art,true);}
+    else paintReportFields(x,sample,t,[],true);
+    if(!live(canvas))continue;thumbCache.set(t.id,small);copy(canvas,small);
+   }catch(e){
+    if(!live(canvas))continue;const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);ctx.fillStyle='#edf3fa';ctx.fillRect(0,0,w,h);ctx.fillStyle='#9f1239';ctx.font='13px Arial';ctx.textAlign='center';ctx.fillText('Templat belum tersedia',w/2,h/2);canvas.title='Muat semula untuk cuba lagi';
+   }
+  }
+ }
+ return Promise.all([worker(),worker()]);
 }
 async function makeCanvas(r,scale=1){
  // Existing submitted/finalized V1.0 samples preserve their original appearance.
@@ -468,7 +516,11 @@ async function updatePhotoThumbnails(r,page,seq){
  if(view!=='borang'||seq!==drawSeq||r!==draft)return;
  frames.forEach((b,i)=>{const target=$('app').querySelector('[data-photo-preview="'+i+'"]');if(!target)return;const w=Math.min(b.w,PAGE_W-b.x),h=Math.min(b.h,PAGE_H-b.y);if(w<=0||h<=0)return;target.width=Math.round(w);target.height=Math.round(h);target.getContext('2d').drawImage(page,b.x,b.y,w,h,0,0,target.width,target.height);target.hidden=false;const old=target.parentNode.querySelector('img');if(old)old.hidden=true;});
 }
-async function preview(r){const seq=++drawSeq;const target=$('preview');if(!target)return;try{const c=await makeCanvas(structuredClone(r));if(seq!==drawSeq||target!==$('preview'))return;target.width=c.width;target.height=c.height;target.getContext('2d').drawImage(c,0,0);updatePhotoThumbnails(r,c,seq).catch(()=>{});}catch(err){if(seq!==drawSeq||target!==$('preview'))return;target.width=620;target.height=877;const x=target.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,620,877);x.fillStyle='#9f1239';x.font='18px Arial';x.textAlign='center';x.fillText('Semak semula kandungan laporan.',310,70);notify(err.message||'Pratonton tidak dapat disediakan.',true);}}
+async function preview(r){const seq=++drawSeq;const target=$('preview');if(!target)return;
+ if(!r?.template&&view==='borang'){
+  target.width=620;target.height=877;const x=target.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,620,877);x.fillStyle='#526b85';x.font='18px Arial';x.textAlign='center';x.fillText('Belum ada templat aktif untuk unit ini.',310,85);x.fillText('Pilih unit lain atau hubungi Admin Sistem.',310,115);return;
+ }
+ try{const c=await makeCanvas(structuredClone(r));if(seq!==drawSeq||target!==$('preview'))return;target.width=c.width;target.height=c.height;target.getContext('2d').drawImage(c,0,0);updatePhotoThumbnails(r,c,seq).catch(()=>{});}catch(err){if(seq!==drawSeq||target!==$('preview'))return;target.width=620;target.height=877;const x=target.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,620,877);x.fillStyle='#9f1239';x.font='18px Arial';x.textAlign='center';x.fillText('Semak semula kandungan laporan.',310,70);notify(err.message||'Pratonton tidak dapat disediakan.',true);}}
 function pdfBytes(jpeg,w,h){
  const enc=new TextEncoder(),chunks=[],offset=[0];let len=0;
  const add=v=>{const a=typeof v==='string'?enc.encode(v):v;chunks.push(a);len+=a.length};
@@ -487,21 +539,33 @@ async function download(r,generation){
  const url=URL.createObjectURL(pdfBytes(bytes,c.width,c.height));const a=document.createElement('a');a.href=url;a.download=r.id+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
-const assetCache=new Map();
-async function loadUploaded(id){if(!assetCache.has(id)){assetCache.set(id,call('templateGet',{id}).then(async v=>({...v,image:await loadImg(v.art)})).catch(e=>{assetCache.delete(id);throw e;}));}return assetCache.get(id);}
+const assetCache=new Map(),readyAssets=new Set(),thumbCache=new Map();
+function forgetAsset(id){assetCache.delete(id);readyAssets.delete(id);thumbCache.delete(id);}
+function trimAssets(){
+ // Keep the small thumbnails but bound the decoded full-sized artwork cache.
+ while(readyAssets.size>12){
+  const key=[...assetCache.keys()].find(k=>readyAssets.has(k)&&k!==draft?.template&&k!==detail?.template);
+  if(!key)break;assetCache.delete(key);readyAssets.delete(key);
+ }
+}
+async function loadUploaded(id){
+ const hit=assetCache.get(id);if(hit){assetCache.delete(id);assetCache.set(id,hit);return hit;}
+ const p=call('templateGet',{id}).then(async v=>({...v,image:await loadImg(v.art)})).then(v=>{if(assetCache.get(id)===p){readyAssets.add(id);trimAssets();}return v;},e=>{if(assetCache.get(id)===p){assetCache.delete(id);readyAssets.delete(id);}throw e;});
+ assetCache.set(id,p);return p;
+}
 function fieldValues(r){const t=workflowTimes(r);return {title:r.title,date:displayDate(r.date),day:day(r.date),time:r.start&&r.end?r.start+' – '+r.end:'',location:r.location,target:r.target,visitor:(r.visitor||'Tiada').toUpperCase(),visitorCategory:r.visitor==='Ada'?r.visitorCategory:'—',visitorName:r.visitor==='Ada'?r.visitorName:'—',objective:r.objective,strength:r.strength,improve:r.improve,owner:t.reported?.by||r.owner,reported:formatStamp(t.reported),reviewer:t.reviewed?.by||r.reviewer||UNIT[r.unit].review,reviewed:formatStamp(t.reviewed),approver:t.approved?.by||'Guru Besar',approved:formatStamp(t.approved),status:r.status==='approved'?'DISAHKAN GB':'BELUM DISAHKAN GB'};}
 function paintMappedFields(c,r,fields){const vals=fieldValues(r),out={};for(const f of fields){out[f.key]=canvaFit(c,f.label||f.key,vals[f.key],f,{...f});}return out;}
 function framePath(c,b){const {x,y,w,h,shape}=b;c.beginPath();if(shape==='circle'){c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);return;}const pts=shape==='hexagon'?[[.5,0],[1,.25],[1,.75],[.5,1],[0,.75],[0,.25]]:shape==='octagon'?[[.293,0],[.707,0],[1,.293],[1,.707],[.707,1],[.293,1],[0,.707],[0,.293]]:[[0,0],[1,0],[1,1],[0,1]];pts.forEach(([a,d],i)=>i?c.lineTo(x+a*w,y+d*h):c.moveTo(x+a*w,y+d*h));c.closePath();}
 function paintUploaded(c,r,images,t){c.save();try{c.scale(PAGE_W/CANVA_W,PAGE_H/CANVA_H);c.drawImage(t.image,0,0,CANVA_W,CANVA_H);t.map.photos.forEach((b,i)=>{const im=images[i];if(im){c.save();framePath(c,b);c.clip();drawFittedPhoto(c,im,b,r.photoAdjustments?.[i],'fill',b.shape);c.restore();}else canvaFit(c,'Foto '+(i+1),'Gambar '+(i+1),box(b.x+3,b.y+b.h/2-6,b.w-6,14),{max:10,min:7,color:'#60738b',align:'center'});});return paintMappedFields(c,r,t.map.fields);}finally{c.restore();}}
 
-function renderTemplateManager(c){window.FiOPRTemplateEditor.render(c,{catalog,units:Object.keys(UNIT),esc,notify,modal,uid,call,loadImg,paintUploaded,empty,canvasW:PAGE_W,canvasH:PAGE_H,busy:()=>busy,setBusy,published:t=>{assetCache.delete(t.id);catalog=[t,...catalog.filter(x=>x.id!==t.id).map(x=>x.id===t.supersedes?{...x,active:false,supersededBy:t.id}:x)];render();}});}
+function renderTemplateManager(c){window.FiOPRTemplateEditor.render(c,{catalog,units:Object.keys(UNIT),esc,notify,modal,uid,call,loadImg,paintUploaded,empty,canvasW:PAGE_W,canvasH:PAGE_H,busy:()=>busy,setBusy,published:t=>{forgetAsset(t.id);catalog=[t,...catalog.filter(x=>x.id!==t.id).map(x=>x.id===t.supersedes?{...x,active:false,supersededBy:t.id}:x)];render();}});}
 async function start(){
  if(starting||allowed)return;starting=true;const g=++epoch;$('gate').innerHTML='<div class="spinner"></div><p>Menyediakan ruang kerja rasmi…</p>';
  try{applyList(await call('bootstrap',{year}));if(g!==epoch)return;allowed=true;draft=empty();$('gate').hidden=true;$('app').hidden=false;render();watch();prefetchSources();}
  catch(e){if(g!==epoch)return;$('gate').textContent='Smart e-OPR belum tersedia. '+e.message;const b=document.createElement('button');b.textContent='Cuba semula';b.onclick=start;$('gate').append(b);}
  finally{starting=false;}
 }
-function revoke(){window.FiOPRTemplateEditor?.reset();epoch++;allowed=false;starting=false;stopWatch?.();stopWatch=null;clearTimeout(watchTimer);assetCache.clear();sourceCache.clear();sourceGeneration++;sourceState='idle';actor=null;reports=[];catalog=[];draft=null;detail=null;programs=[];dirty=false;if(modalResolve)finishModal(null);$('app').hidden=true;$('app').textContent='';$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun aktif.';}
+function revoke(){window.FiOPRTemplateEditor?.reset();epoch++;allowed=false;starting=false;stopWatch?.();stopWatch=null;clearTimeout(watchTimer);assetCache.clear();readyAssets.clear();thumbCache.clear();thumbGeneration++;sourceCache.clear();sourceGeneration++;sourceState='idle';actor=null;reports=[];catalog=[];draft=null;detail=null;programs=[];dirty=false;if(modalResolve)finishModal(null);$('app').hidden=true;$('app').textContent='';$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun aktif.';}
 window.addEventListener('message',e=>{if(parent===window||e.origin!==location.origin||e.source!==parent||e.data?.type!=='SEMAKMUR_OPR_ACCESS')return;if(e.data.allowed===true)start();else revoke();});
 if(parent!==window){parent.postMessage({type:'SEMAKMUR_OPR_REQUEST'},location.origin);setTimeout(()=>{if(!allowed&&!starting)$('gate').textContent='Akses rasmi belum disahkan. Buka semula melalui Dashboard Guru.';},8000);}else revoke();
 })();
