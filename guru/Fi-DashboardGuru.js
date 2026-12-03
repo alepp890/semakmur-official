@@ -29,7 +29,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     hrmis:{title:'HRMIS / CRK',icon:'fa-id-card',tone:'rose',url:'https://hrmis2.ecomponent.my'},
     eminit:{title:'e-Minit & Tindakan',icon:'fa-envelope-open-text',tone:'blue',url:null},
     eprogram:{title:'e-Program',icon:'fa-calendar-check',tone:'green',url:null},
-    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.0'},
+    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.1'},
     bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html'},
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
@@ -1497,8 +1497,8 @@ function fiOPRScope_(uid,source){
  return !!(pane&&!pane.hidden&&frame?.contentWindow===source&&fiOprCanOpen()&&auth?.currentUser?.uid===uid);
 }
 async function fiOPRRequest_(query,uid,source){
- if(!fiOPRScope_(uid,source)||!query||!['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateDisable'].includes(query.operation))throw Error('Akses Smart e-OPR tidak sah.');
- if(['templatePublish','templateDisable'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error('Pengurusan templat hanya untuk Admin Sistem.');
+ if(!fiOPRScope_(uid,source)||!query||!['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateDisable','templateEnable','templateDelete'].includes(query.operation))throw Error('Akses Smart e-OPR tidak sah.');
+ if(['templatePublish','templateDisable','templateEnable','templateDelete'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error('Pengurusan templat hanya untuk Admin Sistem.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
  const idToken=await auth.currentUser.getIdToken();if(!fiOPRScope_(uid,source))throw Error('Sesi berubah.');
@@ -1514,7 +1514,7 @@ async function fiOPRRequest_(query,uid,source){
    if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
    if(!fiOPRScope_(uid,source)){finish(Error('Sesi berubah.'));return;}
    if(e.data.ok!==true){finish(Error(String(e.data.error||'Akses OPR ditolak.').slice(0,260)));return;}
-   const d=e.data.opr;if(d?.build!=='OPR-V2.0-RASMI'||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.0. Semak deployment Fi-Sync.'));return;}
+   const d=e.data.opr;if(!['OPR-V2.0-RASMI','OPR-V2.1-RASMI'].includes(d?.build)||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
    finish(null,d.result);
   }
   timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Jika menyimpan, semak Rekod Saya dahulu sebelum cuba lagi.')),120000);
