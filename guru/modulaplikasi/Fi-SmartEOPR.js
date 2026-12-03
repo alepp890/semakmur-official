@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const BUILD='OPR-V2.1-RASMI', UNIT={
+const BUILD='OPR-V2.2-RASMI', UNIT={
  'Kurikulum':{review:'GPK Pentadbiran',folders:['Panitia Bahasa Melayu','Panitia Bahasa Inggeris','Panitia Matematik','Panitia Sains','Panitia Pendidikan Islam','Prasekolah'],colors:['#1e5593','#147987','#514883']},
  'HEM':{review:'GPK HEM',folders:['Disiplin','Bimbingan dan Kaunseling','Kehadiran','Keselamatan','Kesihatan'],colors:['#16724f','#2e6b90','#906a27']},
  'Kokurikulum':{review:'GPK Kokurikulum',folders:['Sukan dan Permainan','Kelab dan Persatuan','Unit Beruniform'],colors:['#824740','#275b77','#436f39']},
@@ -120,7 +120,7 @@ let folderUnit='Kurikulum',folderFilter='',lastView='rekod';
 const menuTabs=()=>[['borang','Borang OPR'],['rekod','Rekod Saya'],['semakan','Semakan'],['direktori','Direktori OPR'],['efail','Smart e-Fail'],...(actor?.admin?[['templates','Templat OPR']]:[])];
 function render(){
  if(!allowed)return;
- $('app').innerHTML='<section class="toolbar"><div><strong>'+esc(actor.name)+'</strong><div class="muted">Smart e-OPR · Rasmi</div></div><label class="role">Tahun<select id="report-year">'+Array.from({length:11},(_,i)=>Number(year)+i-5).map(y=>opt(String(y),String(y),year)).join('')+'</select></label><button class="secondary small" data-action="refresh">Muat semula</button></section>'+
+ $('app').innerHTML='<section class="toolbar"><div><strong>'+esc(actor.name)+'</strong><div class="muted">Smart e-OPR · Rasmi V2.2</div></div><label class="role">Tahun<select id="report-year">'+Array.from({length:11},(_,i)=>Number(year)+i-5).map(y=>opt(String(y),String(y),year)).join('')+'</select></label><button class="secondary small" data-action="refresh">Muat semula</button></section>'+
  '<nav class="tabs" aria-label="Menu e-OPR">'+menuTabs().map(([id,label])=>'<button data-tab="'+id+'" class="'+(view===id?'active':'')+'" aria-selected="'+(view===id)+'">'+label+'</button>').join('')+'</nav><section id="content"></section>';
  const c=$('content');
  if(view==='borang')renderForm(c);
@@ -146,7 +146,7 @@ function renderDetail(c){
  const r=detail;
  if(!r){view='rekod';render();return;}
  const review=r.canReview;
- c.innerHTML='<div class="form-layout"><div><section class="panel"><div class="section-head"><h2>'+esc(r.title||'Draf')+'</h2>'+chip(r)+'</div><p class="muted">'+esc(r.unit)+' · '+esc(r.folder)+'</p><dl><dt>Program</dt><dd>'+esc(r.programId)+'</dd><dt>Sumber</dt><dd>'+esc(SOURCE[r.sourceKind])+'</dd><dt>Tarikh</dt><dd>'+esc(r.date)+' · '+esc(day(r.date))+'</dd><dt>Pelapor</dt><dd>'+esc(r.owner)+'</dd><dt>Penyelia</dt><dd>'+esc(r.reviewer)+'</dd>'+(r.approvalHash?'<dt>Rujukan pengesahan</dt><dd>'+esc(r.id)+' · Revisi '+r.revision+' · '+esc(r.approvalHash.slice(0,16))+'</dd>':'')+'</dl><div class="actions">'+(canEdit(r)?'<button data-action="edit">Sunting</button>':'')+(review?'<button class="secondary" data-action="return">Pulangkan</button><button data-action="approve">'+(r.status==='gpk'?'Sahkan semakan GPK':'Sahkan OPR sebagai GB')+'</button>':'')+(canDownload(r)?'<button data-action="download">Muat turun PDF</button>':'')+'<button class="secondary" data-action="back">Kembali</button></div></section><section class="panel"><h2>Sejarah tindakan</h2>'+r.history.map(h=>'<div class="timeline"><strong>'+esc(h.action)+'</strong><p>'+esc(h.by)+' · '+esc(new Date(h.at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'}))+'</p>'+(h.reason?'<p class="reason">'+esc(h.reason)+'</p>':'')+'</div>').join('')+'</section></div><aside class="preview-column"><section class="panel preview-panel"><h2>Pratonton A4</h2><canvas id="preview"></canvas></section></aside></div>';
+ c.innerHTML='<div class="form-layout"><div><section class="panel"><div class="section-head"><h2>'+esc(r.title||'Draf')+'</h2>'+chip(r)+'</div><p class="muted">'+esc(r.unit)+' · '+esc(r.folder)+'</p><dl><dt>Program</dt><dd>'+esc(r.programId)+'</dd><dt>Sumber</dt><dd>'+esc(SOURCE[r.sourceKind])+'</dd><dt>Tarikh</dt><dd>'+esc(r.date)+' · '+esc(day(r.date))+'</dd><dt>Pelapor</dt><dd>'+esc(r.owner)+'</dd><dt>Penyelia</dt><dd>'+esc(r.reviewer)+'</dd>'+(r.approvalHash?'<dt>Rujukan pengesahan</dt><dd>'+esc(r.id)+' · Revisi '+r.revision+' · '+esc(r.approvalHash.slice(0,16))+'</dd>':'')+'</dl><div class="actions">'+(canEdit(r)?'<button data-action="edit">Sunting</button>':'')+(review?'<button class="secondary" data-action="return">Pulangkan</button><button data-action="approve">'+(r.status==='gpk'?'Sahkan semakan GPK':'Sahkan OPR sebagai GB')+'</button>':'')+(canDownload(r)?'<button data-action="download">Muat turun PDF</button>':'')+'<button class="secondary" data-action="back">Senarai laporan</button></div></section><section class="panel"><h2>Sejarah tindakan</h2>'+r.history.map(h=>'<div class="timeline"><strong>'+esc(h.action)+'</strong><p>'+esc(h.by)+' · '+esc(new Date(h.at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'}))+'</p>'+(h.reason?'<p class="reason">'+esc(h.reason)+'</p>':'')+'</div>').join('')+'</section></div><aside class="preview-column"><section class="panel preview-panel"><h2>Pratonton A4</h2><canvas id="preview"></canvas></section></aside></div>';
  preview(r);
 }
 
@@ -220,7 +220,7 @@ $('app').addEventListener('click',async e=>{
   }
   if(a==='download'){setBusy(true,b);if(!canDownload(detail))fail('PDF belum dibenarkan.');const r=await call('download',{id:detail.id});if(!canDownload(r)||!r.approvalHash)fail('PDF belum disahkan.');await download(r,epoch);notify('PDF disediakan.');return;}
   if(a==='template-delete'||a==='template-enable'){
-   if(!actor.admin)return;const del=a==='template-delete';if(!await modal(del?'Padam templat':'Aktifkan templat',del?'Templat muat naik dan asetnya akan dipadam secara kekal jika belum dirujuk. Templat laporan lama dilindungi.':'Templat tersedia semula untuk laporan baharu.',del?'Padam':'Aktifkan'))return;
+   if(!actor.admin)return;const del=a==='template-delete';if(!await modal(del?'Padam templat':'Aktifkan templat',del?'Padam templat muat naik ini beserta asetnya? Hanya templat yang tidak pernah digunakan boleh dipadam. Templat laporan lama dilindungi.':'Templat tersedia semula untuk laporan baharu.',del?'Padam':'Aktifkan'))return;
    setBusy(true,b);await call(del?'templateDelete':'templateEnable',{id:b.dataset.id});assetCache.delete(b.dataset.id);catalog=del?catalog.filter(t=>t.id!==b.dataset.id):catalog.map(t=>t.id===b.dataset.id?{...t,active:true}:t);render();notify(del?'Templat dipadam.':'Templat diaktifkan.');return;
   }
   if(a==='template-disable'){if(!actor.admin||!await modal('Nyahaktif templat','Templat tidak lagi dipilih untuk laporan baharu. Laporan sedia ada kekal.','Nyahaktif'))return;setBusy(true,b);await call('templateDisable',{id:b.dataset.id});catalog=catalog.map(t=>t.id===b.dataset.id?{...t,active:false}:t);render();notify('Templat dinyahaktifkan.');return;}
@@ -404,7 +404,7 @@ function loadCanvaArt(){
  if(!canvaArtPromise)canvaArtPromise=loadImg(FiOPRBuiltin.art).catch(e=>{canvaArtPromise=null;throw Error('Templat Canva belum tersedia. Semak fail PNG templat.');});
  return canvaArtPromise;
 }
-function canvaFit(c,key,raw,b,{max=10.5,min=8,color='#292929',weight=700,align='left',centerY=false,lineLimit=99,placeholder='—'}={}){
+function canvaFit(c,key,raw,b,{max=10.5,min=8,color='#292929',weight=700,align='left',centerY=false,valign,lineLimit=99,placeholder='—'}={}){
  const value=String(raw??'').trim()||placeholder;
  const paras=value.split(/\r?\n/);
  c.textBaseline='top';c.textAlign='left';
@@ -413,7 +413,7 @@ function canvaFit(c,key,raw,b,{max=10.5,min=8,color='#292929',weight=700,align='
   const rows=paras.flatMap(p=>p.trim()?wrapText(c,p,b.w):['']);
   const lh=size*1.18;
   if(rows.length<=lineLimit&&rows.length*lh<=b.h+.001&&rows.every(r=>c.measureText(r).width<=b.w+.001)){
-   c.fillStyle=color;const y=b.y+(centerY?(b.h-rows.length*lh)/2:0);
+   c.fillStyle=color;const vertical=['top','middle','bottom'].includes(valign)?valign:centerY?'middle':'top',space=Math.max(0,b.h-rows.length*lh);const y=b.y+(vertical==='middle'?space/2:vertical==='bottom'?space:0);
    rows.forEach((r,i)=>{const w=c.measureText(r).width;const x=align==='right'?b.x+b.w-w:align==='center'?b.x+(b.w-w)/2:b.x;c.fillText(r,x,y+i*lh);});
    return {size,rows:rows.length};
   }
@@ -494,7 +494,7 @@ function paintMappedFields(c,r,fields){const vals=fieldValues(r),out={};for(cons
 function framePath(c,b){const {x,y,w,h,shape}=b;c.beginPath();if(shape==='circle'){c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);return;}const pts=shape==='hexagon'?[[.5,0],[1,.25],[1,.75],[.5,1],[0,.75],[0,.25]]:shape==='octagon'?[[.293,0],[.707,0],[1,.293],[1,.707],[.707,1],[.293,1],[0,.707],[0,.293]]:[[0,0],[1,0],[1,1],[0,1]];pts.forEach(([a,d],i)=>i?c.lineTo(x+a*w,y+d*h):c.moveTo(x+a*w,y+d*h));c.closePath();}
 function paintUploaded(c,r,images,t){c.save();try{c.scale(PAGE_W/CANVA_W,PAGE_H/CANVA_H);c.drawImage(t.image,0,0,CANVA_W,CANVA_H);t.map.photos.forEach((b,i)=>{const im=images[i];if(im){c.save();framePath(c,b);c.clip();drawFittedPhoto(c,im,b,r.photoAdjustments?.[i],'fill',b.shape);c.restore();}else canvaFit(c,'Foto '+(i+1),'Gambar '+(i+1),box(b.x+3,b.y+b.h/2-6,b.w-6,14),{max:10,min:7,color:'#60738b',align:'center'});});return paintMappedFields(c,r,t.map.fields);}finally{c.restore();}}
 
-function renderTemplateManager(c){window.FiOPRTemplateEditor.render(c,{catalog,units:Object.keys(UNIT),esc,notify,modal,uid,call,loadImg,paintUploaded,empty,canvasW:PAGE_W,canvasH:PAGE_H,busy:()=>busy,setBusy,published:t=>{catalog=[t,...catalog.filter(x=>x.id!==t.id)];render();}});}
+function renderTemplateManager(c){window.FiOPRTemplateEditor.render(c,{catalog,units:Object.keys(UNIT),esc,notify,modal,uid,call,loadImg,paintUploaded,empty,canvasW:PAGE_W,canvasH:PAGE_H,busy:()=>busy,setBusy,published:t=>{assetCache.delete(t.id);catalog=[t,...catalog.filter(x=>x.id!==t.id).map(x=>x.id===t.supersedes?{...x,active:false,supersededBy:t.id}:x)];render();}});}
 async function start(){
  if(starting||allowed)return;starting=true;const g=++epoch;$('gate').innerHTML='<div class="spinner"></div><p>Menyediakan ruang kerja rasmi…</p>';
  try{applyList(await call('bootstrap',{year}));if(g!==epoch)return;allowed=true;draft=empty();$('gate').hidden=true;$('app').hidden=false;render();watch();prefetchSources();}

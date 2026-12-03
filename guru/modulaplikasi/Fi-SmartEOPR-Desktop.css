@@ -14,3 +14,9 @@
 .point-editor{margin:16px 0;display:grid;gap:8px}.point-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#173b65}.point-heading small{font-size:12px;color:#526b85}.point-heading .point-over{color:#b42318;font-weight:700}.point-row{display:grid!important;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:6px;margin:6px 0!important}.point-row>span{padding-top:11px;color:#1a5489;font-weight:700}.point-row textarea{min-height:42px;resize:vertical;line-height:1.5;overflow:auto;width:100%;box-sizing:border-box}.point-editor>button{justify-self:start}.photo-adjust{width:100%;padding:8px 0;text-align:left;box-sizing:border-box}.photo-adjust summary{cursor:pointer;font-size:13px;font-weight:700;color:#174e81}.photo-adjust label{margin-top:7px;font-size:12px}.photo-adjust input[type=range]{width:100%;padding:0;min-height:26px;accent-color:#2163a1}.photo-adjust button{margin-top:8px}.source-refresh{align-self:end;justify-self:start}.danger{color:#b42318!important;border-color:#e3b4b0!important}
 
 .photo-view [hidden]{display:none!important}.photo-view canvas{display:block;max-width:100%;max-height:200px;width:100%;height:100%;object-fit:contain}
+
+/* V2.2: template management can show edit, activation and delete together. */
+.template-record{flex-wrap:wrap}
+.template-record>div:first-child{min-width:0;overflow-wrap:anywhere;flex:1 1 180px}
+.template-record .record-actions{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:767px){.template-record>div:first-child{flex:auto}.template-record .record-actions{justify-content:flex-start}}

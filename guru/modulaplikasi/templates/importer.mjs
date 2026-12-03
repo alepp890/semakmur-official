@@ -52,9 +52,9 @@ export function inferMap(markers){
   let x=clamp(v.x,0,W-10),y=clamp(v.y,0,H-10),w=Math.min(row?row.x-x-12:W-x-12,body?330:title?420:190),h=Math.min(column?column.y-y-6:H-y-8,body?90:title?65:34);
   if(title&&w<140){w=Math.min(405,W-24);x=W-w-12;}
   if(key==='visitorCategory'||key==='visitorName'||['owner','reported','reviewer','reviewed','approver','approved'].includes(key)){h=Math.min(h,Math.max(v.h*1.18,12));}
-  return {key,x:round(x),y:round(y),w:round(clamp(w,8,W-x)),h:round(clamp(h,8,H-y)),max,min,color:'#26384d',weight:body?400:700,align:title?'right':'left'};
+  return {key,x:round(x),y:round(y),w:round(clamp(w,8,W-x)),h:round(clamp(h,8,H-y)),max,min,color:'#26384d',weight:body?400:700,align:title?'right':'left',valign:'top'};
  });
- const s=markers.status;fields.push({key:'status',x:s?round(clamp(s.x,0,W-60)):12,y:s?round(clamp(s.y,0,H-12)):H-13,w:s?round(Math.min(W-s.x,250)):W-24,h:10,max:8,min:7,color:'#9b2732',weight:700,align:'right'});
+ const s=markers.status;fields.push({key:'status',x:s?round(clamp(s.x,0,W-60)):12,y:s?round(clamp(s.y,0,H-12)):H-13,w:s?round(Math.min(W-s.x,250)):W-24,h:10,max:8,min:7,color:'#9b2732',weight:700,align:'right',valign:'top'});
  const photos=[1,2,3,4].map(i=>{const v=markers['photo'+i],cx=v.x+v.w/2,cy=v.y+v.h/2,w=clamp(v.w*1.35,65,170),h=w*.85;return {x:round(clamp(cx-w/2,0,W-w)),y:round(clamp(cy-h/2,0,H-h)),w:round(w),h:round(h),shape:'rect'};});
  return {fields,photos};
 }
