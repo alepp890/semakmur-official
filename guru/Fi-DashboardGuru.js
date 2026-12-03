@@ -29,7 +29,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     hrmis:{title:'HRMIS / CRK',icon:'fa-id-card',tone:'rose',url:'https://hrmis2.ecomponent.my'},
     eminit:{title:'e-Minit & Tindakan',icon:'fa-envelope-open-text',tone:'blue',url:null},
     eprogram:{title:'e-Program',icon:'fa-calendar-check',tone:'green',url:null},
-    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.1'},
+    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2'},
     bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html'},
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
@@ -136,6 +136,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const nick=p.namaSamaran||name;
     $('header-user-name').textContent=name;
     $('header-user-name').title=name;
+    if($('opr-workspace')?.hidden===false)oprDesktopHeading(true,name);
     $('user-display-name').textContent=nick;
     $('user-email-display').textContent=p.email||currentUser?.email||'Akaun MOE';
     $('user-email-display').title=p.email||currentUser?.email||'';
@@ -614,7 +615,19 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       }).finally(()=>{if(fiJejakLivePending===req)fiJejakLivePending=null;});
     }
   });
-  // Smart e-OPR V2.0: official active-teacher workspace.
+  // Smart e-OPR V2.2: official active-teacher workspace.
+  let oprHeadingBefore=null;
+  function oprDesktopHeading(active,profileName){
+    const a=$('greeting-text'),b=$('header-user-name');if(!a||!b)return;
+    if(active){
+      if(!oprHeadingBefore)oprHeadingBefore={greeting:a.textContent,name:b.textContent,title:b.title};
+      if(profileName){oprHeadingBefore.name=profileName;oprHeadingBefore.title=profileName;}
+      a.textContent='Modul';b.textContent='Smart e-OPR';b.title='Smart e-OPR';
+    }else if(oprHeadingBefore){
+      a.textContent=oprHeadingBefore.greeting;b.textContent=oprHeadingBefore.name;b.title=oprHeadingBefore.title;oprHeadingBefore=null;
+    }else return;
+    requestAnimationFrame(fitName);
+  }
   function oprSendAccess(){
     const p=$('opr-workspace'),f=$('opr-workspace-frame');
     if(f&&p&&!p.hidden)f.contentWindow?.postMessage({type:'SEMAKMUR_OPR_ACCESS',allowed:fiOprCanOpen()},location.origin);
@@ -801,7 +814,8 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function fiV6Mobile(){return window.matchMedia('(max-width:767px)').matches;}
   function fiV6Header(){
     fiJejakRefreshNav();
-    const jejak=!$('jejak-workspace').hidden,opr=!$('opr-workspace').hidden;fiJejakHeaderMode();
+    const jejak=!$('jejak-workspace').hidden,opr=!$('opr-workspace').hidden;fiJejakHeaderMode();oprDesktopHeading(opr);
+    document.body.classList.toggle('fi-v6-on-opr',opr);
     const attendance=!$('kehadiran-workspace').hidden;
     const keberadaan=!$('keberadaan-workspace').hidden;
     const relief=!$('relief-workspace').hidden;
@@ -814,7 +828,6 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     back.hidden=!(fiV6ScheduleOpen||attendance||keberadaan||relief||tugasan||hemMurid||jejak||opr||activePage!=='laman_utama');
     $('v4-header-title').textContent=opr?'Smart e-OPR':jejak?'Smart e-Jejak':fiV6ScheduleOpen?'Jadual Waktu':attendance?(fiV6AttendanceDetail?fiV6SelectedClassName||'Kehadiran Murid':fiV8AttendanceSection==='semakan'?'Semakan Kehadiran':'Kehadiran Kelas'):keberadaan?'e-Keberadaan':relief?'e-Relief':tugasan?'e-Tugasan Mingguan':fiJadual?'Fi-JadualWaktu':hemMurid?'Pengurusan Murid':activePage!=='laman_utama'?MENUS[activePage].title:'SeMAKMUR Smart System';
     document.body.classList.toggle('fi-v6-on-jejak',jejak);
-    document.body.classList.toggle('fi-v6-on-opr',opr);
     document.body.classList.toggle('fi-v6-on-schedule',fiV6ScheduleOpen);
     document.body.classList.toggle('fi-v6-on-attendance',attendance);
     document.body.classList.toggle('fi-v6-on-keberadaan',keberadaan);
@@ -1497,8 +1510,8 @@ function fiOPRScope_(uid,source){
  return !!(pane&&!pane.hidden&&frame?.contentWindow===source&&fiOprCanOpen()&&auth?.currentUser?.uid===uid);
 }
 async function fiOPRRequest_(query,uid,source){
- if(!fiOPRScope_(uid,source)||!query||!['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateDisable','templateEnable','templateDelete'].includes(query.operation))throw Error('Akses Smart e-OPR tidak sah.');
- if(['templatePublish','templateDisable','templateEnable','templateDelete'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error('Pengurusan templat hanya untuk Admin Sistem.');
+ if(!fiOPRScope_(uid,source)||!query||!['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'].includes(query.operation))throw Error('Akses Smart e-OPR tidak sah.');
+ if(['templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error('Pengurusan templat hanya untuk Admin Sistem.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
  const idToken=await auth.currentUser.getIdToken();if(!fiOPRScope_(uid,source))throw Error('Sesi berubah.');
@@ -1514,7 +1527,7 @@ async function fiOPRRequest_(query,uid,source){
    if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
    if(!fiOPRScope_(uid,source)){finish(Error('Sesi berubah.'));return;}
    if(e.data.ok!==true){finish(Error(String(e.data.error||'Akses OPR ditolak.').slice(0,260)));return;}
-   const d=e.data.opr;if(!['OPR-V2.0-RASMI','OPR-V2.1-RASMI'].includes(d?.build)||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
+   const d=e.data.opr;if(!['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build)||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
    finish(null,d.result);
   }
   timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Jika menyimpan, semak Rekod Saya dahulu sebelum cuba lagi.')),120000);

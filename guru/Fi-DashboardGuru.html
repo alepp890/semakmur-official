@@ -108,7 +108,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
  body.fi-v6-on-jejak #v4-header-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:15px}
 }
 </style><style id="fi-opr-v10">#opr-workspace{min-width:0;min-height:0}
-@media(max-width:767px){#opr-desktop-toolbar{display:none!important}body.fi-v6-on-opr #opr-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}body.fi-v6-on-opr #opr-workspace .fi-keberadaan-frame-wrap{min-height:0;flex:1}}
+@media(max-width:767px){body.fi-v6-on-opr #opr-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}body.fi-v6-on-opr #opr-workspace .fi-keberadaan-frame-wrap{min-height:0;flex:1}}
 </style>
 <link rel="stylesheet" href="Fi-DesignSystem.css?v=2.0">
 <link rel="stylesheet" href="Fi-DesignStudioV2.css?v=2.0">
@@ -239,7 +239,6 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
   </div>
 </section>
 <section aria-label="Ruang kerja Smart e-OPR" class="erph-workspace" hidden id="opr-workspace">
-  <div class="erph-workspace-toolbar" id="opr-desktop-toolbar"><button type="button" onclick="closeOprWorkspace()">← Kembali</button><strong>Smart e-OPR</strong></div>
   <div class="fi-keberadaan-frame-wrap">
     <iframe id="opr-workspace-frame" referrerpolicy="same-origin" title="Smart e-OPR Rasmi" style="display:block;flex:1 1 0%;width:100%;height:100%;min-width:0;min-height:0;border:0"></iframe>
   </div>
@@ -445,7 +444,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title"><div class="jq-head"><h2 id="jq-title">Imbas QR</h2><button id="jq-close" type="button" aria-label="Tutup kamera">Tutup</button></div><p>Ujian LIVE · Tiada rekod rasmi ditulis</p><p id="jq-status" role="status">Membuka kamera…</p><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden aria-live="polite"></div><div class="jq-actions"><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
 <script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=1.1"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->
