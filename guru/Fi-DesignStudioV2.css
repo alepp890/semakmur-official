@@ -1,0 +1,143 @@
+/* SeMAKMUR V2. All production selectors require data-fi-studio, set only for explicitly selected/published V2.
+   Unselected/legacy configuration uses V1 and the original Desktop/PWA CSS. No selectors inside iframe. */
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #home-modules .shortcut-card.shortcut-inactive {opacity:.66!important;filter:saturate(.45)!important;cursor:not-allowed!important;box-shadow:none!important}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #home-modules .shortcut-card{min-width:0!important;overflow:hidden!important;position:relative!important}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #home-modules .shortcut-card :is(.shortcut-title,.shortcut-description){overflow-wrap:anywhere;line-height:1.35!important;max-width:100%}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #page-scroll .fi-office-hero{min-height:110px!important;overflow:hidden!important}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #fi-office-hero .fi-office-hero-copy{position:relative;z-index:1}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #fi-office-hero .fi-office-hero-art{opacity:.4;pointer-events:none}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #page-scroll :is(.summary-widget,.class-mini,.right-card,.fi-v6-info-card){min-width:0!important;overflow-wrap:anywhere}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #page-scroll :is(.fi-office-section-action,.kb-dash-open,.fi-v6-view-link):hover{filter:brightness(1.09)}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #page-scroll .shortcut-card:not(:disabled):hover{transform:translateY(-2px);filter:brightness(1.035)}
+html[data-fi-studio] body.dashboard-v7 :is(button,a):focus-visible{outline:2px solid var(--sv-accent,#167D8D)!important;outline-offset:3px}
+html[data-fi-studio] #fi-design-boot,html[data-fi-studio] #v4-launch:not([hidden]){background:var(--sv-page,#EEEEEE)!important;color:var(--sv-ink,#071B2B)!important}
+html[data-fi-studio] .fi-load-art{--fi-load-color:var(--sv-accent,#167D8D)}
+html[data-fi-studio] body.dashboard-v7 [data-fi-v2-icon] > :is(svg,i):not(.fi-v2-custom-icon){display:none!important}
+html[data-fi-studio] body.dashboard-v7 i[data-fi-v2-icon]::before{display:none!important;content:none!important}
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 [data-fi-v2-icon] > svg.fi-v2-custom-icon{width:var(--fi-v2-glyph-size,22px)!important;height:var(--fi-v2-glyph-size,22px)!important;min-width:var(--fi-v2-glyph-size,22px)!important;color:var(--fi-v2-glyph-color,currentColor)!important;stroke:currentColor!important;fill:none!important;display:inline-block!important;vertical-align:middle;flex:none}
+@media(min-width:1024px){
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-studio-main{flex:1 1 0!important;min-width:0!important;min-height:0!important;overflow:hidden!important;height:100%!important;display:flex!important;flex-direction:column!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #page-scroll{min-height:0!important;flex:1 1 0!important;overflow:auto!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #page-scroll #home-modules{display:grid!important;grid-template-columns:repeat(var(--sv-cols,4),minmax(0,1fr))!important;gap:12px!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #page-scroll #home-modules .shortcut-card{min-height:var(--sv-cardH,110px)!important;height:auto!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;text-align:left!important;padding:14px!important;gap:3px!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #page-scroll #home-modules .shortcut-icon{width:37px!important;height:37px!important;margin:0 0 4px!important;display:grid!important;place-items:center!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-arrow{align-self:flex-end!important;margin-top:auto!important;position:static!important;width:27px!important;height:27px!important;display:grid!important;place-items:center!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-office-grid .fi-office-tile[data-span="4"] #home-summary,html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-office-grid .fi-office-tile[data-span="6"] #home-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-office-grid .fi-office-tile[data-span="4"] #home-modules,html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-office-grid .fi-office-tile[data-span="6"] #home-modules{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-summary .summary-widget{min-height:150px!important;height:auto!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-summary .summary-head{gap:8px!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-office-grid{grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:15px!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-office-grid>.fi-office-tile{min-width:0!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)).fi-office-editing:not(.fi-vs-full-preview) #page-scroll #home-modules{grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr))!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)).fi-office-editing:not(.fi-vs-full-preview) #home-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)).fi-office-editing:not(.fi-vs-full-preview) #fi-office-grid>.fi-office-tile:not([data-span="12"]){grid-column:span 12!important}
+ /* Use flex order, not DOM cloning; original nav buttons and events stay intact. */
+ html[data-fi-studio-nav="right"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container{order:2!important}
+ html[data-fi-studio-nav="right"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-studio-main{order:1!important}
+ html[data-fi-studio-nav="left"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container{order:0!important}
+ html[data-fi-studio-nav="left"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-studio-main{order:1!important}
+ html[data-fi-studio-nav="right"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)):is(:not(.fi-office-editing),.fi-vs-full-preview) #sidebar-container,
+ html[data-fi-studio-density="wide"][data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)):is(:not(.fi-office-editing),.fi-vs-full-preview) #sidebar-container{width:190px!important;min-width:190px!important;max-width:190px!important;flex:0 0 190px!important}
+ html[data-fi-studio-nav="right"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)):is(:not(.fi-office-editing),.fi-vs-full-preview) #desktop-nav .nav-link,
+ html[data-fi-studio-density="wide"][data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)):is(:not(.fi-office-editing),.fi-vs-full-preview) #desktop-nav .nav-link{width:100%!important;min-height:42px!important;justify-content:flex-start!important;gap:10px!important;padding:10px!important}
+ html[data-fi-studio-nav="right"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)):is(:not(.fi-office-editing),.fi-vs-full-preview) #desktop-nav .nav-link span,
+ html[data-fi-studio-density="wide"][data-fi-studio][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)):is(:not(.fi-office-editing),.fi-vs-full-preview) #desktop-nav .nav-link span{display:block!important;text-align:left!important;white-space:normal!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)){flex-direction:column!important;min-height:100dvh!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container{position:relative!important;inset:auto!important;transform:none!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:46px!important;max-height:none!important;padding:4px 12px!important;display:flex!important;flex-direction:row!important;gap:8px!important;align-items:center!important;overflow:visible!important;z-index:42!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container > div:first-child{display:flex!important;flex-direction:row!important;flex:1 1 0!important;min-width:0!important;align-items:center!important;gap:8px!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container > div:first-child > div:not(#desktop-nav){display:none!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:0!important;flex:1 1 auto!important;min-width:0!important;max-height:none!important;margin:0!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav .nav-link{display:flex!important;flex:0 0 auto!important;min-height:40px!important;height:auto!important;width:auto!important;min-width:44px!important;max-width:none!important;padding:7px 12px!important;margin:0!important;gap:8px!important;justify-content:center!important;align-items:center!important;transform:none!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav .nav-link[hidden]{display:none!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav .nav-link span{display:block!important;white-space:nowrap!important;font-size:13px!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container>div:last-child{border:0!important;flex:0 0 auto!important;width:auto!important;height:auto!important;display:flex!important;padding:0 8px!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container>div:last-child>span{display:none!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container{order:0!important}
+ html:is([data-fi-studio-nav="top"],[data-fi-studio-nav="tabs"],[data-fi-studio-nav="dock"])[data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #fi-studio-main{order:1!important;height:auto!important}
+ html[data-fi-studio-nav="tabs"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav .nav-link{border-bottom:3px solid transparent!important;border-radius:5px!important}
+ html[data-fi-studio-nav="tabs"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav .nav-link.active{border-bottom-color:var(--sv-highlight)!important}
+ html[data-fi-studio-nav="dock"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #sidebar-container{order:2!important;width:fit-content!important;max-width:95%!important;align-self:center!important;border-radius:18px!important;margin:0 0 8px!important;padding:6px 12px!important;box-shadow:0 8px 26px #0a203340!important}
+ html[data-fi-studio-nav="dock"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #desktop-nav .nav-link span{display:none!important}
+ html[data-fi-studio-density="dense"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card{padding:10px!important;gap:2px!important}
+ html[data-fi-studio-density="dense"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-icon{width:31px!important;height:31px!important}
+ html[data-fi-studio-density="flat"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #page-scroll #home-modules{gap:8px!important}
+ html[data-fi-studio-card="bento"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card:nth-child(1){grid-column:span 2}
+ html[data-fi-studio-card="glass"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #page-scroll{background:radial-gradient(circle at 18% 12%,var(--sv-tint),transparent 42%),radial-gradient(circle at 90% 30%,color-mix(in srgb,var(--sv-accent) 20%,white),transparent 52%),var(--sv-page)!important}
+ html[data-fi-studio-card="glass"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card{border:1px solid #ffffffc9!important;backdrop-filter:blur(9px)}
+ html[data-fi-studio="aqua"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card:not(:disabled){border-left:4px solid var(--sv-accent)!important}
+ html[data-fi-studio="editorial"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card{border-top:3px solid var(--sv-accent)!important}
+ html[data-fi-studio="material"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card{box-shadow:0 5px 16px #25344816!important}
+ html[data-fi-studio="pro"][data-fi-studio] body.dashboard-v7.fi-office-desktop:not(:has(#page-scroll.hidden)) #home-modules .shortcut-card{border-bottom:3px solid var(--sv-accent)!important}
+}
+/* Preserve the original mobile navigation/iframe boot flow. Only PWA homepage grid and styling changed. */
+@media(max-width:1023px){
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #fi-v6-app-grid{display:grid!important;grid-template-columns:repeat(var(--sv-pwaCols,3),minmax(0,1fr))!important}
+ html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #fi-v6-app-grid .fi-v6-app-button{min-width:0!important;overflow-wrap:anywhere!important}
+}
+@media(prefers-reduced-motion:reduce){html[data-fi-studio] body.dashboard-v7 #page-scroll .shortcut-card{transition:none!important;transform:none!important}}
+
+/* Admin editor is always independent from the theme being previewed. */
+#fi-office-editor .fi-vs-tabs{display:flex!important;flex-wrap:wrap!important;gap:5px!important;padding-bottom:8px}
+#fi-office-editor .fi-vs-tabs button{font-size:12px!important;flex:0 0 auto!important;min-height:31px!important;padding:6px 9px!important;border-radius:7px!important}
+#fi-office-editor .fi-office-editor-top{flex-shrink:0}
+#fi-office-editor .fi-office-editor-footer{display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+#fi-office-editor .fi-office-editor-footer>button{flex:1 1 auto!important;min-height:35px!important;white-space:normal!important}
+#fi-office-editor .fi-v2-template-grid,#fi-office-editor .fi-v2-palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 16px}
+#fi-office-editor :is(.fi-v2-template,.fi-v2-palette-grid button){display:flex!important;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #D9E2EA;border-radius:10px;background:#fff;color:#23384b;padding:8px;gap:4px;min-width:0;cursor:pointer}
+#fi-office-editor :is(.fi-v2-template,.fi-v2-palette-grid button,.fi-v2-icon-grid button).selected{border-color:#167D8D;box-shadow:0 0 0 1px #167D8D;background:#F0F9FA}
+#fi-office-editor :is(.fi-v2-template,.fi-v2-palette-grid button) strong{font-size:13px!important;line-height:1.3}
+#fi-office-editor :is(.fi-v2-template,.fi-v2-palette-grid button) small{font-size:11px;color:#566B7A}
+.fi-v2-thumb{height:96px;display:flex;overflow:hidden;border-radius:6px;pointer-events:none;gap:4px}
+.fi-v2-thumb-nav{flex:0 0 15px;background:var(--th-nav);padding:4px;display:flex;flex-direction:column;gap:4px}
+.fi-v2-thumb-nav i{display:block;width:6px;height:6px;border-radius:1px;background:#ffffffa0}
+.fi-v2-thumb[data-nav=right] .fi-v2-thumb-nav{order:2}
+.fi-v2-thumb:is([data-nav=top],[data-nav=tabs],[data-nav=dock]){flex-direction:column;gap:2px}
+.fi-v2-thumb:is([data-nav=top],[data-nav=tabs],[data-nav=dock]) .fi-v2-thumb-nav{height:11px;flex:0 0 11px;flex-direction:row;align-items:center;padding:2px 6px}
+.fi-v2-thumb[data-nav=dock] .fi-v2-thumb-nav{order:2;width:65%;align-self:center;border-radius:5px}
+.fi-v2-thumb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:4px}
+.fi-v2-thumb-header{height:8px;border-radius:2px;background:var(--th-surface);border-bottom:1px solid var(--th-tint)}
+.fi-v2-thumb-hero{height:17px;border-radius:3px;background:linear-gradient(115deg,var(--th-nav) 0 55%,var(--th-accent) 55% 80%,var(--th-tint) 80%)}
+.fi-v2-thumb-grid{display:grid;grid-template-columns:repeat(var(--th-cols),minmax(0,1fr));gap:3px;min-height:26px;flex:1}
+.fi-v2-thumb-grid i{min-height:8px;position:relative;border:1px solid #0000000d}
+.fi-v2-thumb-grid i b{position:absolute;width:4px;height:4px;left:3px;top:3px;border-radius:1px;opacity:.6}
+.fi-v2-thumb-panels{display:flex;height:12px;gap:3px}
+.fi-v2-thumb-panels i{flex:1;background:var(--th-surface);border:1px solid var(--th-tint);border-radius:2px}
+#fi-office-editor .fi-v2-palette-grid button>span{display:flex;border-radius:5px;overflow:hidden;height:30px}
+#fi-office-editor .fi-v2-palette-grid button>span i{flex:1}
+#fi-office-editor .fi-v2-custom-family{display:grid;gap:7px;padding:12px;border:1px solid #CFDDE3;border-radius:11px;background:#F7FBFC}
+#fi-office-editor .fi-v2-custom-family p{font-size:12px;color:#526779}
+#fi-office-editor .fi-v2-custom-family label{display:grid;grid-template-columns:1fr 39px 110px;gap:8px;align-items:center;font-size:13px;color:#253448}
+#fi-office-editor :is(.fi-v2-custom-family input[type=color],#fi-v2-icon-preview input[type=color]){width:38px;height:31px;padding:0;border:0;background:transparent;cursor:pointer}
+#fi-office-editor :is(.fi-v2-custom-family input[data-v2-hex],input[type=search],#fi-v2-preset-name){min-width:0;width:100%;padding:8px;border:1px solid #D2DCE4;border-radius:7px;background:#fff;color:#253448;font-size:13px}
+#fi-office-editor :is(.fi-v2-custom-family button,.fi-v2-history-buttons button,.fi-v2-history-row button,.fi-v2-icon-actions button,.fi-v2-pagination button,.fi-v2-confirm button){border:1px solid #C9DCE3;background:#EBF5F6;color:#123F4D;padding:8px 11px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer}
+#fi-office-editor :is(.fi-v2-custom-family button,[data-v2-icon-apply],#fi-v2-confirm-yes){background:#167D8D!important;color:white!important;border-color:#167D8D!important}
+#fi-office-editor .fi-v2-layout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#fi-office-editor .fi-v2-layout-grid label,#fi-office-editor .fi-v2-dimensions label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#253448}
+#fi-office-editor .fi-v2-layout-grid select{width:100%;background:#fff;border:1px solid #D2DCE4;color:#253448;border-radius:7px;padding:6px;font-size:13px}
+#fi-office-editor .fi-v2-layout-grid input[type=range],#fi-office-editor .fi-v2-dimensions input[type=range]{width:100%;accent-color:#167D8D}
+#fi-office-editor .fi-v2-legacy-settings{margin:10px 0}
+#fi-office-editor .fi-v2-legacy-settings summary{font-size:13px;color:#577081;cursor:pointer}
+#fi-office-editor .fi-v2-role-preview{background:#F7FAFC;border:1px solid #D6E1EA;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;margin:10px 0}
+#fi-office-editor .fi-v2-role-preview small{color:#50677D;font-size:12px;font-weight:600}
+#fi-office-editor .fi-v2-role-stage{display:grid;place-items:center;min-height:78px;padding:10px;background:linear-gradient(45deg,#E9EFF2 25%,transparent 25%,transparent 75%,#E9EFF2 75%),white;background-size:12px 12px;overflow:hidden;border-radius:8px}
+#fi-office-editor .fi-v2-role-sample{min-height:40px;min-width:45px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:9px;font-size:14px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+#fi-office-editor .fi-v2-role-sample svg{width:24px;height:24px}
+#fi-office-editor .fi-v2-dimensions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#fi-office-editor .fi-v2-icon-stage{height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:9px;background:#DFF2F4;gap:5px;font-size:12px;margin-bottom:8px}
+#fi-office-editor .fi-v2-icon-stage svg{width:32px;height:32px}
+#fi-office-editor .fi-v2-icon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#fi-office-editor .fi-v2-icon-grid button{border:1px solid #D9E2EA;display:flex;min-width:0;height:52px;background:#fff;color:#253448;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:7px;padding:3px;cursor:pointer;overflow:hidden}
+#fi-office-editor .fi-v2-icon-grid button svg{width:22px;height:22px;flex:none}
+#fi-office-editor .fi-v2-icon-grid button small{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#fi-office-editor :is(.fi-v2-pagination,.fi-v2-icon-actions,.fi-v2-history-buttons){display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#fi-office-editor .fi-v2-pagination button{flex:1}
+#fi-office-editor .fi-v2-pagination button:disabled{opacity:.4}
+#fi-office-editor .fi-v2-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #E4EAEE;padding:8px 0;font-size:12px}
+#fi-office-editor .fi-v2-history-row span{display:flex;flex-direction:column}
+#fi-office-editor .fi-v2-history-row small{font-size:11px;color:#546976}
+#fi-office-editor .fi-v2-import{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#253448}
+#fi-office-editor .fi-v2-confirm{background:#FFF7E7;border:1px solid #E5C789;padding:12px;margin:0 12px 6px;border-radius:9px;color:#524017;font-size:13px}
+#fi-office-editor .fi-v2-confirm p{margin:4px 0 7px;color:#524017;font-size:12px}
+
+html[data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 #desktop-nav .nav-link.active span{color:inherit!important}

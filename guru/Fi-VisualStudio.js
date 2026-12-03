@@ -54,6 +54,22 @@ role('bodyText','Tulisan kandungan','Tulisan',PAGE+' :is(.status-copy,.summary-c
 role('mutedText','Tulisan sekunder','Tulisan',PAGE+' :is(.muted-caption,.info-placeholder,.schedule-context,.kb-dash-caption,.schedule-subject span)', '#kb-dash-caption','fg,size,weight');
 role('action','Butang tindakan utama','Butang',PAGE+' :is(.fi-office-section-action,.kb-dash-open,.fi-v6-view-link)', '#page-scroll .fi-office-section-action','bg,fg,border,size,weight,radius,shadow',{each:true});
 role('footer','Footer / navigasi bawah','Halaman','.app-footer || #mobile-bottom-nav','.app-footer','bg,fg,border,size');
+
+// V2: additional stable visual targets; no new operational elements.
+role('navLabel','Label navigasi','Navigasi','#sidebar-container #desktop-nav .nav-link:not(.active) span','#desktop-nav .nav-link:not(.active) span','fg,size,weight');
+role('headerAvatar','Avatar pengguna','Header','.fi-office-user-initial || #v4-profile','.fi-office-user-initial','bg,fg,border,radius,shadow,size');
+role('headerCalendar','Ikon kalendar header','Header','.dashboard-main-header #bestari-calendar-trigger','#bestari-calendar-trigger','bg,fg,border,radius,shadow,size');
+role('hero','Banner selamat datang','Banner','#fi-office-hero','#fi-office-hero','bg,border,radius,shadow');
+role('heroTitle','Tajuk banner','Banner','#fi-office-hero h2 || #fi-office-hero h2 em','#fi-office-hero h2','fg,size,weight');
+role('heroCaption','Kandungan banner','Banner','#fi-office-hero :is(p,.fi-office-eyebrow)','#fi-office-hero p','fg,size,weight');
+role('heroBadge','Badge banner','Banner','#fi-office-hero .fi-office-hero-badges span','#fi-office-hero .fi-office-hero-badges span','bg,fg,border,radius,shadow,size');
+role('pwaHero','Banner PWA','PWA','#fi-v6-mobile-home .fi-v6-hero','#fi-v6-mobile-home .fi-v6-hero','bg,border,radius,shadow');
+role('statLabel','Label statistik','Statistik',PAGE+' #right-keberadaan-stats .kb-dashboard-widget-grid>div span', '#right-keberadaan-stats .kb-dashboard-widget-grid>div span','fg,size,weight');
+for(const [i,label] of [[1,'Kelas Sekarang'],[2,'Relief Hari Ini'],[3,'Tugasan'],[4,'Tindakan Saya']]){
+ const x=PAGE+' #home-summary .summary-widget:nth-child('+i+')';
+ role('summary'+i,'Kad · '+label,'Ringkasan individu',x,x,'bg,border,radius,shadow');
+ role('summary'+i+'Title','Tajuk · '+label,'Ringkasan individu',x+' .summary-head h3',x+' .summary-head h3','fg,size,weight');
+}
 const BYID=Object.fromEntries(ROLES.map(r=>[r.id,r]));
 const LOADERS=[
  ['orbit','Orbit','Cincin beredar'],
@@ -151,7 +167,7 @@ function paintPalette(v,host){
 function colorField(k,label,o,v,toneKey){
  const color=o[k],custom=color!=='inherit'&&!/^f[1-5]$/.test(color),choice=custom?'custom':color;
  const preview=resolve(color,v.palette,o[toneKey])||'#FFFFFF';
- return '<div class="fi-vs-color-field"><label>'+label+'</label><div class="fi-vs-inline"><span class="fi-vs-swatch" data-swatch="'+k+'" style="background:'+preview+'"></span><select data-ref="'+k+'">'+opt('inherit','Asal (kekalkan)',choice)+v.palette.map((c,i)=>opt('f'+(i+1),'Warna '+(i+1)+' · '+c,choice)).join('')+opt('custom','HEX sendiri',choice)+'</select></div><div class="fi-vs-inline" data-custom-wrap="'+k+'" '+(custom?'':'hidden')+'><input type="color" data-custom-picker="'+k+'" value="'+(custom?color:'#173B64')+'"><input type="text" maxlength="7" data-custom="'+k+'" value="'+(custom?color:'#173B64')+'" aria-label="Kod warna tersuai"></div><label class="fi-vs-range">Tona <output data-out="'+toneKey+'">'+o[toneKey]+'%</output><input type="range" min="-100" max="100" step="1" data-value="'+toneKey+'" value="'+o[toneKey]+'"></label></div>';
+ return '<div class="fi-vs-color-field"><label>'+label+'</label><div class="fi-vs-inline"><span class="fi-vs-swatch" data-swatch="'+k+'" style="background:'+preview+'"></span><select data-ref="'+k+'">'+opt('inherit','Asal (kekalkan)',choice)+v.palette.map((c,i)=>opt('f'+(i+1),(i===4?'Warna 5 / permukaan':'Warna '+(i+1))+' · '+c,choice)).join('')+opt('custom','HEX sendiri',choice)+'</select></div><div class="fi-vs-inline" data-custom-wrap="'+k+'" '+(custom?'':'hidden')+'><input type="color" data-custom-picker="'+k+'" value="'+(custom?color:'#173B64')+'"><input type="text" maxlength="7" data-custom="'+k+'" value="'+(custom?color:'#173B64')+'" aria-label="Kod warna tersuai"></div><label class="fi-vs-range">Tona <output data-out="'+toneKey+'">'+o[toneKey]+'%</output><input type="range" min="-100" max="100" step="1" data-value="'+toneKey+'" value="'+o[toneKey]+'"></label></div>';
 }
 function rangeField(k,label,min,max,step,val,suffix=''){return '<label class="fi-vs-range">'+label+' <output data-out="'+k+'">'+(val===-1||k==='size'&&val===0?'Asal':val+suffix)+'</output><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" data-value="'+k+'" value="'+val+'"></label>';}
 function selectField(k,label,choices,val){return '<label class="fi-vs-field">'+label+'<select data-value="'+k+'">'+choices.map(([v,l])=>opt(String(v),l,String(val))).join('')+'</select></label>';}
@@ -184,8 +200,8 @@ function createController(doc,{getDraft,changed,status}){
  }
  function renderRole(){
   const vv=v();if(!vv)return;
-  const select=$('fi-vs-role');if(select)select.value=selected;
-  const host=$('fi-vs-element-fields');if(host)host.innerHTML=elementMarkup(BYID[selected],vv);updateContrast();
+  const select=$('fi-vs-role');if(select){if(!Array.from(select.options).some(o=>o.value===selected)){const option=doc.createElement('option');option.value=selected;option.textContent=BYID[selected].label;select.appendChild(option);}select.value=selected;}
+  const host=$('fi-vs-element-fields');if(host){host.innerHTML=elementMarkup(BYID[selected],vv);root.FiStudioV2?.rolePreview(doc,host,BYID[selected],getDraft());}updateContrast();
  }
  function renderPalette(){if(v()&&$('fi-vs-family'))paintPalette(v(),$('fi-vs-family'));}
  function renderLoaders(){
@@ -196,11 +212,13 @@ function createController(doc,{getDraft,changed,status}){
  function selectRole(id){if(!BYID[id])return;selected=id;doc.body.classList.remove('fi-vs-full-preview');showTab('elements');renderRole();scheduleMarkers();}
  function applyField(k,val,rerender=false){
   const vv=v(),r=BYID[selected];if(!vv||!r)return;
+  if(k==='size'&&getDraft()?.studio&&val>0&&val<13)val=13;
   const o=normalizeOverride({...normalizeOverride(vv.overrides[selected],r),[k]:val},r);
   if(hasOverride(o))vv.overrides[selected]=o;else delete vv.overrides[selected];
+  root.FiStudioV2?.propagate(getDraft(),selected,k,o[k]);
   changed();if(rerender)renderRole();else{if(k==='size'&&val!==o.size){val=o.size;$('fi-vs-element-fields').querySelector('[data-value=size]').value=val;}const field=$('fi-vs-element-fields');const out=field.querySelector('[data-out="'+k+'"]');if(out){const suffix=k==='angle'?'°':k==='size'||k==='radius'?'px':'%';out.textContent=k==='radius'&&val===-1||k==='size'&&val===0?'Asal':val+suffix;}
    for(const [c,t] of [['bg','bgTone'],['fg','fgTone'],['border','borderTone'],['end','endTone']]){const sw=field.querySelector('[data-swatch="'+c+'"]');if(sw)sw.style.background=resolve(o[c],vv.palette,o[t])||'#FFFFFF';}
-   updateContrast();}
+   updateContrast();root.FiStudioV2?.rolePreview(doc,$('fi-vs-element-fields'),r,getDraft());}
   status('Pratonton setempat · belum diterbitkan.');
  }
  function placeMarkers(){
@@ -237,7 +255,8 @@ function createController(doc,{getDraft,changed,status}){
  function bind(){
   const shell=$('fi-office-editor');if(!shell)return;
   shell.querySelectorAll('[data-vs-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.vsTab)));
-  $('fi-vs-role').innerHTML=Object.entries(Object.groupBy?Object.groupBy(ROLES,r=>r.group):ROLES.reduce((a,r)=>(a[r.group]??=[],a[r.group].push(r),a),{})).map(([g,rr])=>'<optgroup label="'+esc(g)+'">'+rr.map(r=>opt(r.id,r.label,selected)).join('')+'</optgroup>').join('');
+  const roleOptions=(query='')=>{const q=query.toLowerCase().trim(),list=ROLES.filter(r=>!q||(r.label+' '+r.group+' '+r.id).toLowerCase().includes(q));$('fi-vs-role').innerHTML=Object.entries(list.reduce((a,r)=>(a[r.group]??=[],a[r.group].push(r),a),{})).map(([g,rr])=>'<optgroup label="'+esc(g)+'">'+rr.map(r=>opt(r.id,r.label,selected)).join('')+'</optgroup>').join('');if(list.length&&!list.some(r=>r.id===selected))selectRole(list[0].id);};
+  roleOptions();$('fi-vs-role-search')?.addEventListener('input',e=>roleOptions(e.target.value));
   $('fi-vs-role').addEventListener('change',e=>selectRole(e.target.value));
   $('fi-vs-full').addEventListener('click',()=>{doc.body.classList.add('fi-vs-full-preview');scheduleMarkers();});
   $('fi-vs-full-back').addEventListener('click',()=>{doc.body.classList.remove('fi-vs-full-preview');scheduleMarkers();});
@@ -248,13 +267,15 @@ function createController(doc,{getDraft,changed,status}){
    changed();renderRole();status('Family disemak. Hanya elemen yang merujuk kepada warna ini berubah.');
   });
   const fields=$('fi-vs-element-fields');
-  fields.addEventListener('click',e=>{if(e.target.closest('[data-reset-element]')&&v()){delete v().overrides[selected];changed();renderRole();status('Elemen dikembalikan kepada gaya asal.');}});
+  fields.addEventListener('click',e=>{if(e.target.closest('[data-reset-element]')&&v()){if(!root.FiStudioV2?.resetElement(getDraft(),selected))delete v().overrides[selected];changed();renderRole();status('Elemen dikembalikan kepada gaya template / asal.');}});
   fields.addEventListener('change',e=>{
    if(e.target.dataset.ref){const k=e.target.dataset.ref,sel=e.target.value;applyField(k,sel==='custom'?'#173B64':sel,true);return;}
    if(e.target.dataset.value&&e.target.tagName==='SELECT'){const k=e.target.dataset.value,val=k==='weight'?Number(e.target.value):e.target.value;applyField(k,val,k==='mode');}
   });
   fields.addEventListener('input',e=>{
-   const el=e.target;if(el.dataset.value&&el.type==='range'){applyField(el.dataset.value,Number(el.value));return;}
+   const el=e.target;
+   if(el.dataset.v2Dim){const k=el.dataset.v2Dim,val=Number(el.value);root.FiStudioV2?.updateDimension(getDraft(),selected,k,val);const box=fields.querySelector('.fi-v2-role-sample');if(box){if(k==='h')box.style.minHeight=val?Math.min(val,200)+'px':'';if(k==='w')box.style.width=val?Math.min(val,360)+'px':'';if(k==='p')box.style.padding=val?val+'px':'';}const out=el.parentElement.querySelector('output');if(out)out.textContent=val+' px';changed();status('Saiz elemen dipratonton.');return;}
+   if(el.dataset.value&&el.type==='range'){applyField(el.dataset.value,Number(el.value));return;}
    const k=el.dataset.custom??el.dataset.customPicker;if(!k)return;const value=DS.inputHex(el.value);if(!value){el.setAttribute('aria-invalid','true');return;}el.removeAttribute('aria-invalid');const row=el.closest('.fi-vs-color-field');row.querySelector('[data-custom="'+k+'"]').value=value;row.querySelector('[data-custom-picker="'+k+'"]').value=value;applyField(k,value);
   });
   $('fi-vs-loaders').addEventListener('click',e=>{const b=e.target.closest('[data-load-choice]');if(!b||!v())return;v().loader=b.dataset.loadChoice;changed();renderLoaders();status('Gaya loading dipilih · belum diterbitkan.');});
