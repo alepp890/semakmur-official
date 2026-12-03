@@ -1,0 +1,55 @@
+/* Shared family colours. Legacy published themes and all layout geometry untouched. */
+html[data-fi-family="1"] body.dashboard-v7{background:var(--fi-color-5)!important;color:var(--fi-ink)!important}
+html[data-fi-family="1"] body.dashboard-v7 :is(#sidebar-container.side-bg,.dashboard-main-header,#v4-mobile-head,.fi-v6-hero){background:var(--fi-color-1)!important;color:var(--fi-on-1)!important;border-color:var(--fi-color-4)!important}
+html[data-fi-family="1"] body.dashboard-v7 :is(.dashboard-main-header,#v4-mobile-head,.fi-v6-hero)::before{background:none!important;border-color:transparent!important}
+html[data-fi-family="1"] body.dashboard-v7 :is(.dashboard-main-header,#v4-mobile-head) :is(.dashboard-name,.header-caption,.header-clock,.header-clock strong,.header-clock span,.fi-office-header-brand strong,.fi-office-header-brand small,.fi-office-user-name strong,.fi-office-user-name small,.fi-office-user,.header-icon-button,#v4-header-title,#v4-back,.v4-head-actions button){color:var(--fi-on-1)!important}
+html[data-fi-family="1"] body.dashboard-v7 :is(.dashboard-main-header,#v4-mobile-head) :is(#top-notifications,#bestari-calendar-trigger,#bestari-calendar-trigger svg,.header-icon-button svg,.v4-head-actions svg){color:var(--fi-on-1)!important;stroke:currentColor!important}
+html[data-fi-family="1"] body.dashboard-v7 .dashboard-main-header .bestari-header-search{background:var(--fi-surface)!important;color:var(--fi-ink)!important;border-color:var(--fi-color-4)!important}
+html[data-fi-family="1"] body.dashboard-v7 #desktop-nav .nav-link,
+html[data-fi-family="1"] body.dashboard-v7 #desktop-nav .nav-link :is(svg,i){color:var(--fi-on-1)!important}
+html[data-fi-family="1"] body.dashboard-v7 #desktop-nav .nav-link.active{background:var(--fi-color-2)!important;color:var(--fi-on-2)!important}
+html[data-fi-family="1"] body.dashboard-v7 #desktop-nav .nav-link.active :is(svg,i){color:var(--fi-on-2)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll{background:var(--fi-color-5)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.right-head-icon,.quick-head-icon){background:var(--fi-accent-soft)!important;color:var(--fi-color-2)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.right-head-icon,.quick-head-icon) :is(svg,i){color:var(--fi-color-2)!important;stroke:currentColor!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.right-card,.card-coligo,.daily-schedule-card,.fi-v6-info-card,.class-mini,.fi-v6-app-button){border-color:var(--fi-color-4)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.quicklinks-topline h2,.home-summary-title h2,.right-card-head h2,.soft-title,.fi-v6-home-section h2,.fi-v6-info-card strong){color:var(--fi-ink)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.right-card,.card-coligo,.fi-v6-info-card){background-color:var(--fi-surface)!important;color:var(--fi-ink)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.fi-office-section-action,.kb-dash-open,.fi-v6-view-link){background:var(--fi-color-3)!important;color:var(--fi-on-3)!important;border-color:var(--fi-color-4)!important}
+html[data-fi-family="1"] body.dashboard-v7 :is(.app-footer,#mobile-bottom-nav){background:var(--fi-color-2)!important;color:var(--fi-on-2)!important;border-color:var(--fi-color-4)!important}
+html[data-fi-family="1"] body.dashboard-v7 #mobile-bottom-nav .bottom-btn{background:transparent!important;color:var(--fi-on-2)!important;box-shadow:none!important}
+html[data-fi-family="1"] body.dashboard-v7 #mobile-bottom-nav .bottom-btn :is(i,span){color:inherit!important}
+html[data-fi-family="1"] body.dashboard-v7 #mobile-bottom-nav .bottom-btn.active{background:var(--fi-color-3)!important;color:var(--fi-on-3)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card:nth-child(4n+1){--fi-card-active:var(--fi-card-1);--fi-card-text:var(--fi-on-card-1)}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card:nth-child(4n+2){--fi-card-active:var(--fi-card-2);--fi-card-text:var(--fi-on-card-2)}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card:nth-child(4n+3){--fi-card-active:var(--fi-card-3);--fi-card-text:var(--fi-on-card-3)}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card:nth-child(4n+4){--fi-card-active:var(--fi-card-4);--fi-card-text:var(--fi-on-card-4)}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card :is(.shortcut-title,.shortcut-description,.shortcut-arrow){color:var(--fi-card-text)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card .shortcut-icon{background:var(--fi-surface)!important;color:var(--fi-color-2)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll #home-quicklinks #home-modules .shortcut-card .shortcut-icon :is(svg,i){color:var(--fi-color-2)!important;stroke:currentColor!important}
+@media(max-width:1023px){
+ html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.fi-v6-app-button,.fi-v6-info-card){background:var(--fi-surface)!important;color:var(--fi-ink)!important}
+ html[data-fi-family="1"] body.dashboard-v7 .fi-v6-app-button i{background:var(--fi-color-2)!important;color:var(--fi-on-2)!important}
+ html[data-fi-family="1"] body.dashboard-v7 .fi-v6-app-button:nth-child(3n+1) i{background:var(--fi-color-1)!important;color:var(--fi-on-1)!important}
+ html[data-fi-family="1"] body.dashboard-v7 .fi-v6-app-button:nth-child(3n+2) i{background:var(--fi-color-3)!important;color:var(--fi-on-3)!important}
+ html[data-fi-family="1"] body.dashboard-v7 :is(.fi-v6-profile-card,.fi-v6-profile-text strong,.fi-v6-profile-text small,.fi-v6-profile-text em,.fi-v6-hero-date,.fi-v6-hero-top strong){color:var(--fi-on-1)!important}
+ html[data-fi-family="1"] body.dashboard-v7 .fi-v6-profile-card{background:color-mix(in srgb,var(--fi-color-1) 92%,var(--fi-on-1))!important}
+}
+.fi-family-set{display:grid;gap:8px}.fi-family-row{display:grid;grid-template-columns:34px minmax(0,1fr) 108px;gap:10px;align-items:center;border:1px solid #d5dbe4;border-radius:10px;padding:9px;background:#fff;color:#243146}
+.fi-family-row input[type=color]{width:34px;height:34px;border:0;padding:0;background:none;cursor:pointer}.fi-family-row input[type=text]{width:100%;max-width:108px;padding:8px;border:1px solid #d5dbe4;border-radius:7px;font:inherit;color:#243146;background:white;text-transform:uppercase}.fi-family-row input[aria-invalid=true]{border-color:#b42318!important}.fi-family-row strong{display:block;font-size:13px}.fi-family-row small{display:block;font-size:11px;color:#526277}.fi-family-banner{margin:0 0 10px;color:#526277;font-size:12px;line-height:1.5}.fi-family-warning{color:#9c4916;font-size:12px}
+html[data-fi-family="1"] body.dashboard-v7.fi-office-desktop #page-scroll :is(.fi-office-section-action,.kb-dash-open){background:var(--of-button)!important;color:var(--fi-on-3)!important}
+html[data-fi-family="1"] body.dashboard-v7 #page-scroll .summary-icon :is(svg,i){color:var(--fi-on-2)!important;stroke:currentColor!important}
+html[data-fi-family="1"] body.dashboard-v7 .fi-office-btn-primary{color:var(--fi-on-3)!important}
+@media(max-width:767px){
+ html[data-fi-family="1"] body.dashboard-v7 #page-scroll :is(.fi-v6-info-card,.fi-v6-app-button span){font-size:var(--fi-size-body)!important}
+ html[data-fi-family="1"] body.dashboard-v7 #page-scroll .fi-v6-home-section h2{font-size:var(--fi-size-heading)!important}
+}
+/* The existing mobile launch keeps its state/actions; visually consistent with
+   the neutral theme-start gate. No separate fake loading or data requests. */
+@media(max-width:767px){
+ body.dashboard-v7.dashboard-v5 #v4-launch:not([hidden]){background:#eef3f8!important;color:#253d56!important}
+ body.dashboard-v7.dashboard-v5 #v4-launch .v4-launch-logo{background:#355b83!important;color:#fff!important;border-color:transparent!important;box-shadow:none!important}
+ body.dashboard-v7.dashboard-v5 #v4-launch .v4-launch-track{background:#cedae7!important}
+ body.dashboard-v7.dashboard-v5 #v4-launch .v4-launch-track i{background:#355b83!important}
+ body.dashboard-v7.dashboard-v5 #v4-launch :is(span,small){color:#536b83!important}
+}
