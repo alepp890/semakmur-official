@@ -426,7 +426,8 @@
               <label>Kecualikan kategori staf <input id="dgExcludeCategory" placeholder="Contoh: Guru Besar | GPK Pentadbiran"/></label>
               <p class="dg-help">Senarai ahli boleh berubah. Rekod kumpulan disimpan dalam Sheets; sejarah pindaan direkod berasingan.</p>
               <div class="flex flex-wrap gap-2"><button onclick="dgSave()" class="bg-emerald-700 text-white rounded-xl px-5 py-2.5 text-xs font-bold">Simpan Kumpulan</button>
-                <button onclick="dgNew()" class="border rounded-xl px-5 py-2.5 text-xs font-bold">Kosongkan</button></div>
+                <button onclick="dgNew()" class="border rounded-xl px-5 py-2.5 text-xs font-bold">Kosongkan</button>
+                <button id="dgDeleteBtn" type="button" hidden onclick="dgDelete()" class="ml-auto border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-xl px-5 py-2.5 text-xs font-bold"><i class="fa-solid fa-trash mr-1"></i> Padam Kumpulan</button></div>
             </div>
           </section>
         </div>
@@ -992,6 +993,6 @@
 
   
 
-  <script src="e-ManualPengurusan.js?v=7.3.1-bb0039"></script>
+  <script src="e-ManualPengurusan.js?v=7.3.4-bb0042"></script>
 </body>
 </html>

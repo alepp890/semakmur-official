@@ -431,12 +431,24 @@ async function fiManualRequest(request) {
       const sameScope=before>0&&JSON.stringify(scopedOld.map(manual72aScope).sort())===JSON.stringify(proposed.map(manual72aScope).sort());
       const starts=[...new Set(scopedOld.map(r=>r.Tarikh_Mula_Normal||manual72aDate(r.Tarikh_Mula)))];
       const changed=JSON.stringify(scopedOld.map(r=>JSON.stringify([manual72aScope(r),String(r.Peranan||'').trim(),String(r.Skop_Tugas_Kelas||'').trim()])).sort())!==JSON.stringify(proposed.map(r=>JSON.stringify([manual72aScope(r),String(r.Peranan||'').trim(),String(r.Skop_Tugas_Kelas||'').trim()])).sort());
-      const suggestCorrection=sameScope&&changed&&starts.length===1&&!!starts[0];
-      const initialDate=suggestCorrection?starts[0]:(Number(year)>new Date().getFullYear()?year+'-01-01':manualV3LocalToday_());
+      // BB-0042: before the original start date, a replacement holder of the same planned slot is not a term of service.
+      const slot=r=>JSON.stringify(['Kategori_Pengurusan','JK_Induk','Nama_Jawatankuasa','Peranan','Skop_Tugas_Kelas','Tahun'].map(k=>String(r[k]??'').trim()));
+      const key=r=>JSON.stringify([String(r.ID_Staf??'').trim(),slot(r)]);
+      const removed=scopedOld.filter(r=>!proposed.some(p=>key(p)===key(r)));
+      const added=proposed.filter(r=>!scopedOld.some(p=>key(p)===key(r)));
+      const today=manualV3LocalToday_();
+      const plannedStarts=[...new Set(removed.map(r=>r.Tarikh_Mula_Normal||manual72aDate(r.Tarikh_Mula)))];
+      const plannedDate=removed.length&&plannedStarts.length===1&&plannedStarts[0]>today&&removed.every(r=>{
+        const matches=added.filter(p=>slot(p)===slot(r)&&p.ID_Staf!==r.ID_Staf);
+        return matches.length===1&&!r.Tarikh_Tamat&&removed.filter(x=>slot(x)===slot(matches[0])&&x.ID_Staf!==matches[0].ID_Staf).length===1;
+      })?plannedStarts[0]:'';
+      const suggestCorrection=!plannedDate&&sameScope&&changed&&starts.length===1&&!!starts[0];
+      const initialDate=suggestCorrection?starts[0]:(plannedDate||(Number(year)>Number(today.slice(0,4))?year+'-01-01':today));
       const issues=audit.issues.filter(x=>x.level==='error');
+      const plannedNote=plannedDate?'<p class="text-emerald-700 font-bold mt-2">Pelantikan belum bermula. Pertukaran guru boleh berkuat kuasa pada tarikh asal '+manualV3Escape(plannedDate)+'. Guru lama direkod dalam sejarah.</p>':'';
       const warning=(items.length===0)?'<p class="text-rose-600 font-extrabold mt-3">Semua rekod dalam skop ini akan dikosongkan.</p>':'';
       const response=await Swal.fire({icon:items.length?'question':'warning',title:'Semak Sebelum Simpan',
-        html:`<div class="text-left text-xs space-y-1"><p><strong>Bahagian:</strong> ${manualV3Escape(context)}</p><p><strong>Tahun:</strong> ${manualV3Escape(year)}</p><p><strong>Rekod lama dalam skop:</strong> ${before}</p><p><strong>Rekod baharu:</strong> ${items.length}</p><p><strong>Isu keseluruhan yang perlu semak:</strong> ${audit.issues.length} (${issues.length} kritikal)</p>${warning}<div class="mt-3 border-t pt-3 space-y-2"><label class="block font-bold">Jenis simpanan</label><select id="v72aSaveMode" class="w-full p-2 border rounded-lg"><option value="PENGAGIHAN" ${suggestCorrection?'':'selected'}>Kemaskini Pengagihan</option><option value="PINDAAN_MAKLUMAT" ${suggestCorrection?'selected':''} ${before&&items.length?'':'disabled'}>Pindaan Maklumat / Ejaan</option></select><label class="block font-bold">Tarikh kuat kuasa</label><input id="v4Effective" type="date" value="${initialDate}" class="w-full p-2 border rounded-lg" required/><label class="block font-bold">Sebab perubahan</label><input id="v4Reason" type="text" value="${suggestCorrection?'Pembetulan maklumat / ejaan':'Kemaskini pengagihan'}" class="w-full p-2 border rounded-lg" maxlength="180" /></div><p class="text-slate-500 mt-3">Pindaan maklumat: gunakan tarikh mula asal. Staf, JK dan ID pelantikan kekal; pembetulan direkod dalam sejarah. Jika benar-benar bertukar pelantikan, pilih Kemaskini Pengagihan dan gunakan tarikh selepas tarikh mula asal.</p></div>`,
+        html:`<div class="text-left text-xs space-y-1"><p><strong>Bahagian:</strong> ${manualV3Escape(context)}</p><p><strong>Tahun:</strong> ${manualV3Escape(year)}</p><p><strong>Rekod lama dalam skop:</strong> ${before}</p><p><strong>Rekod baharu:</strong> ${items.length}</p><p><strong>Isu keseluruhan yang perlu semak:</strong> ${audit.issues.length} (${issues.length} kritikal)</p>${warning}${plannedNote}<div class="mt-3 border-t pt-3 space-y-2"><label class="block font-bold">Jenis simpanan</label><select id="v72aSaveMode" class="w-full p-2 border rounded-lg"><option value="PENGAGIHAN" ${suggestCorrection?'':'selected'}>Kemaskini Pengagihan</option><option value="PINDAAN_MAKLUMAT" ${suggestCorrection?'selected':''} ${before&&items.length?'':'disabled'}>Pindaan Maklumat / Ejaan</option></select><label class="block font-bold">Tarikh kuat kuasa</label><input id="v4Effective" type="date" value="${initialDate}" class="w-full p-2 border rounded-lg" required/><label class="block font-bold">Sebab perubahan</label><input id="v4Reason" type="text" value="${suggestCorrection?'Pembetulan maklumat / ejaan':'Kemaskini pengagihan'}" class="w-full p-2 border rounded-lg" maxlength="180" /></div><p class="text-slate-500 mt-3">Pindaan maklumat: gunakan tarikh mula asal. Staf, JK dan ID pelantikan kekal; pembetulan direkod dalam sejarah. Pertukaran guru: pilih Kemaskini Pengagihan. Jika tarikh mula asal masih belum tiba, guru bagi jawatan dan portfolio yang sama boleh ditukar pada tarikh asal (satu padanan unik). Jika pelantikan sudah bermula, pilih tarikh selepas tarikh mula asal.</p></div>`,
         showCancelButton:true,confirmButtonText:items.length?'Sahkan & Simpan':'Ya, Kosongkan Skop',cancelButtonText:'Semak Semula',confirmButtonColor:items.length?'#047857':'#be123c',
         preConfirm:()=>{
           const date=document.getElementById('v4Effective')?.value||'';
@@ -1224,6 +1236,11 @@ async function fiManualRequest(request) {
     function dgRender(){
       const list=document.getElementById('dgGroupList');if(!list)return;
       document.getElementById('dgSetupBtn')?.classList.toggle('hidden',DG_SETUP);
+      const deleteBtn=document.getElementById('dgDeleteBtn');
+      if(deleteBtn){
+        const selected=ALL_DYNAMIC_GROUPS.find(g=>g.ID_Kumpulan===DG_EDIT_ID);
+        deleteBtn.hidden=!DG_SETUP||!selected||/^GRP00[1-6]$/.test(DG_EDIT_ID);
+      }
       document.getElementById('dgSetupNote').textContent=DG_SETUP?
         'Definisi kumpulan disimpan dalam Tetapan_Kumpulan_Dinamik (Google Sheets).':
         'Sheet tetapan belum diwujudkan. Klik Sediakan Tetapan sebelum menyimpan.';
@@ -1300,6 +1317,28 @@ async function fiManualRequest(request) {
         ALL_DYNAMIC_GROUPS=list.data||[];DG_SETUP=!!list.setup;dgEdit(r.id);dgSyncDropdownGroups();populateDropdownGuru();
         Swal.fire('Berjaya','Kumpulan disimpan. Gunakan Pratonton Keahlian untuk menguji.','success');
       }catch(e){Swal.fire('Gagal Simpan',String(e.message||e),'error');}finally{hideLoader();}
+    };
+    window.dgDelete=async function(){
+      const group=ALL_DYNAMIC_GROUPS.find(g=>g.ID_Kumpulan===DG_EDIT_ID);
+      if(!DG_SETUP||!group||/^GRP00[1-6]$/.test(group.ID_Kumpulan)){Swal.fire('Tidak boleh padam','Pilih kumpulan ciptaan sendiri yang sudah disimpan.','warning');return;}
+      const id=String(group.ID_Kumpulan),timestamp=DG_EXPECTED_TS;
+      const confirm=await Swal.fire({title:'Padam kumpulan?',text:group.Nama_Kumpulan+' ('+id+') akan dikeluarkan daripada senarai jika belum mempunyai pelantikan, sejarah atau rujukan lain. Definisi asal disimpan dalam log.',icon:'warning',showCancelButton:true,confirmButtonText:'Ya, Padam',cancelButtonText:'Batal',confirmButtonColor:'#be123c'});
+      if(!confirm.isConfirmed||DG_EDIT_ID!==id)return;
+      const button=document.getElementById('dgDeleteBtn');if(button)button.disabled=true;
+      showLoader('Memadam tetapan kumpulan…');
+      let deleted=false;
+      try{
+        const r=await postToBackend({action:'fiDynamicDelete',data:{ID_Kumpulan:id,Expected_Timestamp:timestamp,confirmed:true}});
+        if(!r?.success)throw Error(r?.error||'Gagal padam.');
+        deleted=true;
+        ALL_DYNAMIC_GROUPS=ALL_DYNAMIC_GROUPS.filter(g=>g.ID_Kumpulan!==id);
+        dgNew();dgSyncDropdownGroups();populateDropdownGuru();
+        const list=await postToBackend({action:'fiDynamicList',data:{}});
+        if(!list?.success)throw Error(list?.error||'Gagal menyegarkan senarai.');
+        ALL_DYNAMIC_GROUPS=list.data||[];DG_SETUP=!!list.setup;dgRender();populateDropdownGuru();
+        Swal.fire(r.warning?'Padam selesai dengan catatan':'Berjaya',r.warning||r.message||'Kumpulan dipadam.',r.warning?'warning':'success');
+      }catch(e){Swal.fire(deleted?'Kumpulan dipadam — muat semula paparan':'Tidak dapat padam',String(e.message||e),'warning');}
+      finally{if(button)button.disabled=false;hideLoader();}
     };
     window.dgPreview=async function(){
       if(!DG_EDIT_ID){Swal.fire('Pilih kumpulan','Simpan atau pilih kumpulan dahulu.','info');return;}
@@ -2597,7 +2636,7 @@ async function fiManualRequest(request) {
         hideLoader();
 
         if (res && res.success) {
-          Swal.fire('Berjaya Saved', `Rekod Pengurusan Sekolah Sesi ${tahunAktif} telah dikemas kini!`, 'success');
+          Swal.fire('Berjaya', res.message||`Rekod Pengurusan Sekolah Sesi ${tahunAktif} telah dikemas kini!`, 'success');
           fetchMasterStafData(); 
         } else {
           Swal.fire('Ralat', res.error || 'Gagal menyimpan rekod.', 'error');
