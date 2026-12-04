@@ -613,10 +613,10 @@ async function fiManualRequest(request) {
 
       document.getElementById('txtIndukCategoryTitle').innerText = `JK Induk ${katName}`;
       
-      const gb = ALL_STAF.find(s => s.Kategori_Staf === 'Guru Besar');
-      const gpk1 = ALL_STAF.find(s => s.Kategori_Staf === 'GPK Pentadbiran');
-      const gpkHem = ALL_STAF.find(s => s.Kategori_Staf === 'GPK Hal Ehwal Murid');
-      const gpkKoko = ALL_STAF.find(s => s.Kategori_Staf === 'GPK Ko Kurikulum');
+      const gb = v5AdminByCategory('Guru Besar');
+      const gpk1 = v5AdminByCategory('GPK Pentadbiran');
+      const gpkHem = v5AdminByCategory('GPK Hal Ehwal Murid');
+      const gpkKoko = v5AdminByCategory('GPK Ko Kurikulum');
 
       const nameGb = gb ? `${gb.Nama_Penuh} (Guru Besar)` : 'Guru Besar';
       const nameGpk1 = gpk1 ? `${gpk1.Nama_Penuh} (GPK Pentadbiran)` : 'GPK Pentadbiran';
@@ -849,163 +849,54 @@ async function fiManualRequest(request) {
       populatePentadbiranNaibDropdowns();
     }
 
-    function openSubJkDetail(katName, namaJk) {
-      activeCategoryInduk = katName;
-      activeSubJkName = namaJk;
+    // BB-0039: automatic hierarchy is a display derived from official staff categories.
+    // It is never created as a new appointment by saving the dynamic rows.
+    function manual731AutoRole(title){
+      return /^(pengerusi|naib pengerusi(?:\s*[123])?)$/i.test(String(title||'').trim());
+    }
+    function manual731ExistingRolePayload(r,year){
+      return {kategori_pengurusan:r.Kategori_Pengurusan,jk_induk:r.JK_Induk,nama_jawatankuasa:r.Nama_Jawatankuasa,peranan:r.Peranan,skop_tugas_kelas:r.Skop_Tugas_Kelas||'',id_staf:r.ID_Staf,tahun:year,status:'Aktif'};
+    }
+    function manual731SubUnit(j,cat){
+      return ['Kurikulum','Hal Ehwal Murid','Kokurikulum'].includes(j?.Unit_Penyelia)?j.Unit_Penyelia:(cat==='Pentadbiran'?'Kurikulum':cat);
+    }
+    function openSubJkDetail(katName,namaJk){
+      activeCategoryInduk=katName;activeSubJkName=namaJk;
       showView('viewSubJkDetail');
-
-      document.getElementById('txtSubJkDetailTitle').innerText = `${namaJk}`;
-
-      const jkMaster = ALL_JAWATANKUASA.find(j => String(j.Nama_Jawatankuasa || j.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase());
-      const roleText = jkMaster ? (jkMaster.Peranan || jkMaster.peranan || 'Penyelaras') : 'Penyelaras';
-
-      document.getElementById('lblSubPenyelarasTitle').innerText = `${roleText}:`;
-      document.getElementById('lblSubSetiausahaTitle').innerText = (roleText === 'Ketua Panitia') ? 'Setiausaha Panitia:' : 'Setiausaha:';
-      document.getElementById('lblSubAjkTitle').innerText = (roleText === 'Ketua Panitia') ? 'Senarai AJK Panitia & Portfolio Tugas Khas' : 'Senarai Ahli Jawatankuasa (AJK) & Portfolio Tugas Khas';
-
-      const gb = ALL_STAF.find(s => s.Kategori_Staf === 'Guru Besar');
-      const gpk1 = ALL_STAF.find(s => s.Kategori_Staf === 'GPK Pentadbiran');
-      const gpkHem = ALL_STAF.find(s => s.Kategori_Staf === 'GPK Hal Ehwal Murid');
-      const gpkKoko = ALL_STAF.find(s => s.Kategori_Staf === 'GPK Ko Kurikulum');
-
-      document.getElementById('subMapPengerusi').innerText = gb ? `${gb.Nama_Penuh} (Guru Besar)` : 'Guru Besar';
-
-      const wrapper1 = document.getElementById('wrapperNaib1');
-      const wrapper2 = document.getElementById('wrapperNaib2');
-      const wrapper3 = document.getElementById('wrapperNaib3');
-
-      if (katName === 'Pentadbiran') {
-        wrapper1.innerHTML = `<select id="selSubNaib1" onchange="filterPentadbiranNaibDropdowns()" class="w-full p-2 bg-white border border-rose-300 rounded-xl font-bold text-slate-800 focus:outline-none text-xs"></select>`;
-        wrapper2.innerHTML = `<select id="selSubNaib2" onchange="filterPentadbiranNaibDropdowns()" class="w-full p-2 bg-white border border-rose-300 rounded-xl font-bold text-slate-800 focus:outline-none text-xs"></select>`;
-        wrapper3.innerHTML = `<select id="selSubNaib3" onchange="filterPentadbiranNaibDropdowns()" class="w-full p-2 bg-white border border-rose-300 rounded-xl font-bold text-slate-800 focus:outline-none text-xs"></select>`;
-
-        const np1Rec = ALL_PERANAN.find(p => String(p.Tahun || '') === manualV3Year() && 
-          String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-          (String(p.Peranan || p.peranan || '').toLowerCase() === 'naib pengerusi 1' || String(p.Peranan || p.peranan || '').toLowerCase() === 'naib pengerusi') &&
-          String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-        );
-        const np2Rec = ALL_PERANAN.find(p => String(p.Tahun || '') === manualV3Year() && 
-          String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-          String(p.Peranan || p.peranan || '').toLowerCase() === 'naib pengerusi 2' &&
-          String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-        );
-        const np3Rec = ALL_PERANAN.find(p => String(p.Tahun || '') === manualV3Year() && 
-          String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-          String(p.Peranan || p.peranan || '').toLowerCase() === 'naib pengerusi 3' &&
-          String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-        );
-
-        const v1 = np1Rec ? (np1Rec.ID_Staf || np1Rec.id_staf) : '';
-        const v2 = np2Rec ? (np2Rec.ID_Staf || np2Rec.id_staf) : '';
-        const v3 = np3Rec ? (np3Rec.ID_Staf || np3Rec.id_staf) : '';
-
-        const supervisor=String(jkMaster?.Unit_Penyelia||'Pentadbiran');
-        const recommended=v4FindSupervisor(supervisor);
-        populatePentadbiranNaibDropdowns(v1||recommended, v2, v3);
-      } else {
-        let nameN1 = '', nameN2 = '', nameN3 = '';
-        if (katName === 'Kurikulum') {
-          nameN1 = gpk1 ? `${gpk1.Nama_Penuh} (GPK Pentadbiran)` : 'GPK Pentadbiran';
-          nameN2 = gpkHem ? `${gpkHem.Nama_Penuh} (GPK HEM)` : 'GPK Hal Ehwal Murid';
-          nameN3 = gpkKoko ? `${gpkKoko.Nama_Penuh} (GPK Koko)` : 'GPK Kokurikulum';
-        } else if (katName === 'Hal Ehwal Murid') {
-          nameN1 = gpkHem ? `${gpkHem.Nama_Penuh} (GPK HEM)` : 'GPK Hal Ehwal Murid';
-          nameN2 = gpk1 ? `${gpk1.Nama_Penuh} (GPK Pentadbiran)` : 'GPK Pentadbiran';
-          nameN3 = gpkKoko ? `${gpkKoko.Nama_Penuh} (GPK Koko)` : 'GPK Kokurikulum';
-        } else if (katName === 'Kokurikulum') {
-          nameN1 = gpkKoko ? `${gpkKoko.Nama_Penuh} (GPK Koko)` : 'GPK Kokurikulum';
-          nameN2 = gpk1 ? `${gpk1.Nama_Penuh} (GPK Pentadbiran)` : 'GPK Pentadbiran';
-          nameN3 = gpkHem ? `${gpkHem.Nama_Penuh} (GPK HEM)` : 'GPK Hal Ehwal Murid';
-        }
-
-        wrapper1.innerHTML = `<span class="font-extrabold text-slate-800 flex-1">${nameN1}</span>`;
-        wrapper2.innerHTML = `<span class="font-extrabold text-slate-800 flex-1">${nameN2}</span>`;
-        wrapper3.innerHTML = `<span class="font-extrabold text-slate-800 flex-1">${nameN3}</span>`;
-      }
-
-      // Penyelaras + Tugas Khas
-      const penyelarasRec = ALL_PERANAN.find(p => String(p.Tahun || '') === manualV3Year() && 
-        String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-        String(p.Peranan || p.peranan || '').trim().toLowerCase() === String(roleText).trim().toLowerCase() &&
-        String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-      );
-
-      document.getElementById('selSubPenyelaras').value = penyelarasRec ? (penyelarasRec.ID_Staf || penyelarasRec.id_staf) : '';
-      document.getElementById('inpSubPenyelarasTugasKhas').value = penyelarasRec ? (penyelarasRec.Skop_Tugas_Kelas || penyelarasRec.skop_tugas_kelas || '') : '';
-
-      // Setiausaha + Tugas Khas
-      const suRec = ALL_PERANAN.find(p => String(p.Tahun || '') === manualV3Year() && 
-        String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-        String(p.Peranan || p.peranan || '').toLowerCase().includes('setiausaha') &&
-        !String(p.Peranan || p.peranan || '').toLowerCase().includes('naib') &&
-        String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-      );
-
-      document.getElementById('selSubSetiausaha').value = suRec ? (suRec.ID_Staf || suRec.id_staf) : '';
-      document.getElementById('inpSubSetiausahaTugasKhas').value = suRec ? (suRec.Skop_Tugas_Kelas || suRec.skop_tugas_kelas || '') : '';
-
-      // Tampilkan Pegawai Khas Dinamik
-      const customOfficers = ALL_PERANAN.filter(p => String(p.Tahun || '') === manualV3Year() && 
-        String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-        !['setiausaha', 'setiausaha panitia', 'ajk', 'ajk panitia', 'naib pengerusi', 'naib pengerusi 1', 'naib pengerusi 2', 'naib pengerusi 3', String(roleText).trim().toLowerCase()].includes(String(p.Peranan || p.peranan || '').trim().toLowerCase()) &&
-        String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-      );
-
-      const containerPegawai = document.getElementById('containerCustomOfficers');
-      containerPegawai.innerHTML = '';
-
-      if (customOfficers.length > 0) {
-        customOfficers.forEach(off => {
-          tambahBarisPegawaiKhas(off.Peranan || off.peranan, off.ID_Staf || off.id_staf);
-        });
-      }
-
-      // Senarai AJK + Tugas Khas
-      const ajkList = ALL_PERANAN.filter(p => String(p.Tahun || '') === manualV3Year() && 
-        String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim().toLowerCase() === namaJk.toLowerCase() &&
-        String(p.Peranan || p.peranan || '').toLowerCase().includes('ajk') &&
-        String(p.Status || 'Aktif').toLowerCase() === 'aktif'
-      );
-
-      const containerAjk = document.getElementById('containerAjkRows');
-      containerAjk.innerHTML = '';
-
-      if (ajkList.length > 0) {
-        ajkList.forEach(ajk => {
-          tambahBarisAjk(ajk.ID_Staf || ajk.id_staf, ajk.Skop_Tugas_Kelas || ajk.skop_tugas_kelas || '');
-        });
-      } else {
-        tambahBarisAjk();
-      }
+      document.getElementById('txtSubJkDetailTitle').innerText=namaJk;
+      const jk=ALL_JAWATANKUASA.find(j=>j.Nama_Jawatankuasa===namaJk);
+      const lead=v5AdminByCategory('Guru Besar');
+      document.getElementById('subMapPengerusi').textContent=lead?lead.Nama_Penuh+' (Guru Besar)':'Guru Besar — Belum dilantik';
+      const labels=v5SupervisorLabels(manual731SubUnit(jk,katName));
+      labels.forEach((entry,i)=>{
+        document.getElementById('wrapperNaib'+(i+1)).innerHTML='<span class="font-bold text-slate-800">'+manualV3Escape(entry.name)+' ('+manualV3Escape(entry.cat)+')</span>';
+      });
+      const officers=document.getElementById('containerCustomOfficers'),members=document.getElementById('containerAjkRows');
+      officers.replaceChildren();members.replaceChildren();
+      const rows=v5RowsForJk(namaJk);
+      rows.filter(r=>!manual731AutoRole(r.Peranan)&&!/^ajk/i.test(r.Peranan)).forEach(r=>tambahBarisPegawaiKhas(r.Peranan,r.ID_Staf,r.Skop_Tugas_Kelas||'',r));
+      rows.filter(r=>/^ajk/i.test(r.Peranan)).forEach(r=>{
+        tambahBarisAjk(r.ID_Staf,r.Skop_Tugas_Kelas||'');
+        if(members.lastElementChild)members.lastElementChild._manual731Original=r;
+      });
+      // Empty editor: do not impose a coordinator/secretary slot or create any automatic record.
+      v5SetSubEditMode(false);
     }
 
-    function tambahBarisPegawaiKhas(namaJawatan = '', selectedId = '') {
-      const container = document.getElementById('containerCustomOfficers');
-      if (!container) return;
-
-      const activeGuruOnly = ALL_STAF.filter(s => s.Kategori_Staf !== 'AKP' && (s.Status || 'Aktif').trim().toLowerCase() === 'aktif');
-      const sortedGuru = sortStafList(activeGuruOnly);
-
-      let options = '<option value="">-- Pilih Guru / Kumpulan --</option>';
-      sortedGuru.forEach(g => {
-        options += `<option value="${g.ID_Staf}" ${g.ID_Staf === selectedId ? 'selected' : ''}>${g.Nama_Penuh} (${g.Kategori_Staf})</option>`;
-      });
-
-      const rowId = 'officerRow_' + new Date().getTime() + Math.floor(Math.random() * 100);
-
-      const div = document.createElement('div');
-      div.id = rowId;
-      div.className = "flex items-center gap-2 pt-1";
-      div.innerHTML = `
-        <input type="text" data-officer-title="true" value="${namaJawatan}" placeholder="Gelaran Jawatan (e.g. Naib SU / Bendahari)" class="w-40 p-2 border border-slate-300 rounded-xl font-bold text-xs text-slate-800 focus:outline-none">
-        <select data-officer-select="true" class="select-guru-opt flex-1 p-2 bg-white border border-slate-300 rounded-xl font-bold text-xs text-slate-800 focus:outline-none">
-          ${options}
-        </select>
-        <button onclick="padamBarisAjk('${rowId}')" class="px-2.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl transition shrink-0">
-          <i class="fa-solid fa-trash"></i>
-        </button>
-      `;
-      container.appendChild(div);
+    function tambahBarisPegawaiKhas(namaJawatan='',selectedId='',portfolio='',original=null){
+      const box=document.getElementById('containerCustomOfficers');if(!box)return;
+      const teachers=sortStafList(ALL_STAF.filter(s=>s.Kategori_Staf!=='AKP'&&String(s.Status||'Aktif').trim().toLowerCase()==='aktif'));
+      const choices=teachers.map(g=>({id:String(g.ID_Staf),name:g.Nama_Penuh+' ('+g.Kategori_Staf+')'}));
+      SPECIAL_GROUPS.forEach(g=>{const id=String(g.ID_Staf||'');if(id&&!choices.some(x=>x.id===id))choices.push({id,name:g.Nama_Penuh||g.Nama_Kumpulan||id});});
+      if(selectedId&&!choices.some(x=>x.id===String(selectedId)))choices.push({id:String(selectedId),name:manualV3StaffName(selectedId)+' (rekod sedia ada)'});
+      const row=document.createElement('div');
+      row.id='officerRow_'+Date.now()+Math.floor(Math.random()*10000);row._manual731Original=original;
+      row.className='flex flex-wrap items-center gap-2 pt-1';
+      row.innerHTML=`<input type="text" data-officer-title="true" maxlength="120" value="${manualV3Escape(namaJawatan)}" placeholder="Gelaran jawatan (cth. Penyelaras / Setiausaha)" class="w-48 p-2 border border-slate-300 rounded-xl font-bold text-xs text-slate-800">
+        <select data-officer-select="true" class="flex-1 min-w-[160px] p-2 bg-white border border-slate-300 rounded-xl font-bold text-xs"><option value="">-- Pilih Guru / Kumpulan --</option>${choices.map(g=>`<option value="${manualV3Escape(g.id)}" ${g.id===String(selectedId)?'selected':''}>${manualV3Escape(g.name)}</option>`).join('')}</select>
+        <input type="text" data-officer-portfolio="true" maxlength="250" value="${manualV3Escape(portfolio)}" placeholder="Portfolio / Tugas Khas (pilihan)" class="flex-1 min-w-[140px] p-2 border border-slate-300 rounded-xl text-xs">
+        <button type="button" onclick="padamBarisAjk('${row.id}');markManualV3Dirty()" class="px-2.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl" aria-label="Buang jawatan"><i class="fa-solid fa-trash"></i></button>`;
+      box.appendChild(row);
     }
 
     // V6.2: AJK — pilih sumber dahulu, bukan satu dropdown campur berpuluh-puluh item.
@@ -1140,163 +1031,45 @@ async function fiManualRequest(request) {
 
     function padamBarisAjk(rowId) {
       const el = document.getElementById(rowId);
-      if (el) el.remove();
+      if(el){const sub=!!el.closest('#viewSubJkDetail');el.remove();if(sub)markManualV3Dirty();}
     }
 
-    async function simpanDetailSubJk() {
-      const penyelarasVal = document.getElementById('selSubPenyelaras').value;
-      const penyelarasTugasKhas = document.getElementById('inpSubPenyelarasTugasKhas').value.trim();
-
-      const suVal = document.getElementById('selSubSetiausaha').value;
-      const suTugasKhas = document.getElementById('inpSubSetiausahaTugasKhas').value.trim();
-
-      const tahunAktif = document.getElementById('selTahunAktif')?.value || '2026';
-
-      const jkMaster = ALL_JAWATANKUASA.find(j => String(j.Nama_Jawatankuasa || j.nama_jawatankuasa || '').trim().toLowerCase() === activeSubJkName.toLowerCase());
-      const roleText = jkMaster ? (jkMaster.Peranan || jkMaster.peranan || 'Penyelaras') : 'Penyelaras';
-      const roleSuText = (roleText === 'Ketua Panitia') ? 'Setiausaha Panitia' : 'Setiausaha';
-      const roleAjkText = (roleText === 'Ketua Panitia') ? 'AJK Panitia' : 'AJK';
-
-      let payloadBatch = [];
-
-      // Simpan Naib Pengerusi 1, 2, 3 jika Kategori Pentadbiran
-      if (activeCategoryInduk === 'Pentadbiran') {
-        const np1 = document.getElementById('selSubNaib1')?.value;
-        const np2 = document.getElementById('selSubNaib2')?.value;
-        const np3 = document.getElementById('selSubNaib3')?.value;
-
-        if (np1) {
-          payloadBatch.push({
-            kategori_pengurusan: activeCategoryInduk,
-            jk_induk: `JK Induk ${activeCategoryInduk}`,
-            nama_jawatankuasa: activeSubJkName,
-            peranan: 'Naib Pengerusi 1',
-            skop_tugas_kelas: activeSubJkName,
-            id_staf: np1,
-            tahun: tahunAktif,
-            status: 'Aktif'
-          });
-        }
-        if (np2) {
-          payloadBatch.push({
-            kategori_pengurusan: activeCategoryInduk,
-            jk_induk: `JK Induk ${activeCategoryInduk}`,
-            nama_jawatankuasa: activeSubJkName,
-            peranan: 'Naib Pengerusi 2',
-            skop_tugas_kelas: activeSubJkName,
-            id_staf: np2,
-            tahun: tahunAktif,
-            status: 'Aktif'
-          });
-        }
-        if (np3) {
-          payloadBatch.push({
-            kategori_pengurusan: activeCategoryInduk,
-            jk_induk: `JK Induk ${activeCategoryInduk}`,
-            nama_jawatankuasa: activeSubJkName,
-            peranan: 'Naib Pengerusi 3',
-            skop_tugas_kelas: activeSubJkName,
-            id_staf: np3,
-            tahun: tahunAktif,
-            status: 'Aktif'
-          });
-        }
+    async function simpanDetailSubJk(){
+      const year=manualV3Year(),cat=activeCategoryInduk,name=activeSubJkName;
+      if(MANUAL73_LOADED_YEAR!==year){Swal.fire('Sesi belum dimuatkan','Muat semula dahulu.','warning');return;}
+      const jk=ALL_JAWATANKUASA.find(j=>j.Nama_Jawatankuasa===name);
+      if(!jk)return;
+      const old=v5RowsForJk(name),batch=old.filter(r=>manual731AutoRole(r.Peranan)).map(r=>manual731ExistingRolePayload(r,year));
+      const scopes=[name],seen=new Set(),leaders=new Set(),members=new Set();
+      function record(title,staff,portfolio,prev){
+        if(prev&&String(prev.Peranan)===title&&String(prev.ID_Staf)===staff&&String(prev.Skop_Tugas_Kelas||'')===portfolio)return manual731ExistingRolePayload(prev,year);
+        return {kategori_pengurusan:prev?.Kategori_Pengurusan||cat,jk_induk:prev?.JK_Induk||'JK Induk '+cat,nama_jawatankuasa:name,peranan:title,skop_tugas_kelas:portfolio,id_staf:staff,tahun:year,status:'Aktif'};
       }
-
-      // Simpan Penyelaras / KP
-      if (penyelarasVal) {
-        payloadBatch.push({
-          kategori_pengurusan: activeCategoryInduk,
-          jk_induk: `JK Induk ${activeCategoryInduk}`,
-          nama_jawatankuasa: activeSubJkName,
-          peranan: roleText,
-          skop_tugas_kelas: penyelarasTugasKhas,
-          id_staf: penyelarasVal,
-          tahun: tahunAktif,
-          status: 'Aktif'
-        });
+      for(const row of document.querySelectorAll('#containerCustomOfficers > div')){
+        const title=row.querySelector('[data-officer-title]').value.trim(),staff=row.querySelector('[data-officer-select]').value,portfolio=row.querySelector('[data-officer-portfolio]').value.trim();
+        if(!title&&!staff&&!portfolio)continue;
+        if(!title||!staff){Swal.fire('Butiran belum lengkap','Isi gelaran jawatan dan pilih guru, atau buang baris yang tidak digunakan.','warning');return;}
+        if(manual731AutoRole(title)||/^ajk/i.test(title)){Swal.fire('Jawatan tidak sah','Pengerusi dan Naib Pengerusi adalah automatik. Gunakan bahagian AJK untuk ahli.','warning');return;}
+        if(title.length>120||portfolio.length>250||/^[=+@-]|[<>\x00-\x1f]/.test(title)||/^[=+@-]|[<>\x00-\x1f]/.test(portfolio)){Swal.fire('Butiran tidak sah','Semak gelaran atau portfolio.','warning');return;}
+        const key=[title,staff,portfolio].map(x=>x.toLowerCase()).join('|');if(seen.has(key)){Swal.fire('Jawatan berulang','Semak pelantikan yang berganda.','warning');return;}seen.add(key);
+        if(/penyelaras|ketua panitia/i.test(title))leaders.add(staff);
+        batch.push(record(title,staff,portfolio,row._manual731Original));
       }
-
-      // Simpan Setiausaha
-      if (suVal) {
-        payloadBatch.push({
-          kategori_pengurusan: activeCategoryInduk,
-          jk_induk: `JK Induk ${activeCategoryInduk}`,
-          nama_jawatankuasa: activeSubJkName,
-          peranan: roleSuText,
-          skop_tugas_kelas: suTugasKhas,
-          id_staf: suVal,
-          tahun: tahunAktif,
-          status: 'Aktif'
-        });
+      for(const row of document.querySelectorAll('#containerAjkRows > div')){
+        const staff=row.querySelector('[data-ajk-select]')?.value||'',portfolio=row.querySelector('[data-ajk-tugas-khas]')?.value.trim()||'';
+        if(!staff&&!portfolio)continue;
+        if(!staff||members.has(staff)||leaders.has(staff)){Swal.fire('Semak AJK','Pilih guru/kumpulan yang sah; jangan gandakan ahli atau pilih penyelaras sebagai AJK.','warning');return;}
+        members.add(staff);
+        const prev=row._manual731Original,title=prev?.Peranan||(String(jk.Peranan||'')==='Ketua Panitia'?'AJK Panitia':'AJK');
+        batch.push(record(title,staff,portfolio,prev));
       }
-
-      // Simpan Pegawai Khas Dinamik
-      const customOfficerRows = document.querySelectorAll('#containerCustomOfficers > div');
-      customOfficerRows.forEach(row => {
-        const titleInp = row.querySelector('input[data-officer-title="true"]');
-        const selInp = row.querySelector('select[data-officer-select="true"]');
-        
-        if (titleInp && selInp && titleInp.value.trim() && selInp.value) {
-          payloadBatch.push({
-            kategori_pengurusan: activeCategoryInduk,
-            jk_induk: `JK Induk ${activeCategoryInduk}`,
-            nama_jawatankuasa: activeSubJkName,
-            peranan: titleInp.value.trim(),
-            skop_tugas_kelas: '',
-            id_staf: selInp.value,
-            tahun: tahunAktif,
-            status: 'Aktif'
-          });
-        }
-      });
-
-      // Simpan AJK & Tugas Khas masing-masing
-      const ajkRows = document.querySelectorAll('#containerAjkRows > div');
-      ajkRows.forEach(row => {
-        const selInp = row.querySelector('select[data-ajk-select="true"]');
-        const tugasInp = row.querySelector('input[data-ajk-tugas-khas="true"]');
-        
-        if (selInp && selInp.value) {
-          payloadBatch.push({
-            kategori_pengurusan: activeCategoryInduk,
-            jk_induk: `JK Induk ${activeCategoryInduk}`,
-            nama_jawatankuasa: activeSubJkName,
-            peranan: roleAjkText,
-            skop_tugas_kelas: (tugasInp ? tugasInp.value.trim() : ''),
-            id_staf: selInp.value,
-            tahun: tahunAktif,
-            status: 'Aktif'
-          });
-        }
-      });
-
-      const scopes = [activeSubJkName];
-      if (!await manualV3ConfirmSave(scopes,payloadBatch,activeSubJkName)) return;
-      const payload = {
-        action: 'savePerananStafV2',
-        target_year: tahunAktif,
-        allow_empty: payloadBatch.length === 0,
-        effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,
-        expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,
-        scopes_to_clear: scopes,
-        data: payloadBatch
-      };
-      showLoader(`Menyimpan jawatankuasa ${activeSubJkName}...`);
-
-      try {
-        const res = await postToBackend(payload);
-        hideLoader();
-        if (res && res.success) {
-          Swal.fire('Berjaya Saved', `Jawatankuasa ${activeSubJkName} berjaya dikemaskini!`, 'success');
-          await v5RefreshSubAfterSave(activeCategoryInduk,activeSubJkName);
-        } else {
-          Swal.fire('Ralat', res.error || 'Gagal menyimpan.', 'error');
-        }
-      } catch (err) {
-        hideLoader();
-        manualV3ShowSaveError(err);
-      }
+      if(!await manualV3ConfirmSave(scopes,batch,name))return;
+      if(year!==manualV3Year()||name!==activeSubJkName)return;
+      const payload={action:'savePerananStafV2',target_year:year,manual73_committee:true,allow_empty:!batch.length,
+        effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,scopes_to_clear:scopes,data:batch};
+      showLoader('Menyimpan jawatankuasa '+name+'…');
+      try{const res=await postToBackend(payload);hideLoader();if(!res?.success)throw Error(res?.error||'Gagal menyimpan.');clearManualV3Dirty();await v5RefreshSubAfterSave(cat,name);Swal.fire('Berjaya',res.message||'Jawatankuasa berjaya dikemas kini.','success');}
+      catch(e){hideLoader();manualV3ShowSaveError(e);}
     }
 
     function hydrateStateFromPerananData() {
@@ -2158,12 +1931,35 @@ async function fiManualRequest(request) {
     }
 
     function onCategoryChangeInModal() {
-      const kat=document.getElementById('jk_Kategori_Pengurusan').value;
-      document.getElementById('jk_JK_Induk').value='JK Induk '+kat;
-      const old=document.getElementById('jk_Peranan_Select')?.value||'';
-      const box=document.getElementById('boxPerananCheckboxes');
-      box.innerHTML='<input id="jk_Peranan_Select" type="text" maxlength="120" placeholder="Jawatan utama (pilihan)" class="w-full p-2 border rounded-xl bg-white font-bold text-xs"><p class="text-[10px] text-slate-500 mt-1">Label jawatan utama untuk senarai JK sahaja. Semua pelantikan dibuat dalam Edit Jawatan.</p>';
-      document.getElementById('jk_Peranan_Select').value=old;
+      const kat = document.getElementById('jk_Kategori_Pengurusan').value;
+      document.getElementById('jk_JK_Induk').value = `JK Induk ${kat}`;
+
+      const box = document.getElementById('boxPerananCheckboxes');
+      if (kat === 'Kurikulum') {
+        box.innerHTML = `
+          <select id="jk_Peranan_Select" class="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold text-slate-800 focus:outline-none text-xs">
+            <option value="Penyelaras">Penyelaras</option>
+            <option value="Ketua Panitia">Ketua Panitia</option>
+          </select>
+          <p class="text-[10px] text-slate-400 mt-1 italic">* Setiausaha & AJK akan diwujudkan secara automatik dalam jawatankuasa ini.</p>
+        `;
+      } else if (kat === 'Kokurikulum') {
+        box.innerHTML = `
+          <select id="jk_Peranan_Select" class="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold text-slate-800 focus:outline-none text-xs">
+            <option value="Penyelaras">Penyelaras</option>
+            <option value="Ketua Jurulatih">Ketua Jurulatih</option>
+            <option value="Penolong Jurulatih">Penolong Jurulatih</option>
+            <option value="Ketua Rumah Sukan">Ketua Rumah Sukan</option>
+            <option value="Penolong Rumah Sukan">Penolong Rumah Sukan</option>
+          </select>
+          <p class="text-[10px] text-slate-400 mt-1 italic">* Jawatan utama boleh dipilih mengikut jenis JK. Setiausaha, AJK dan jawatan tambahan diurus dalam JK.</p>
+        `;
+      } else {
+        box.innerHTML = `
+          <input type="text" id="jk_Peranan_Select" value="Penyelaras" readonly class="w-full p-2 border border-slate-300 rounded-xl bg-slate-200 font-bold text-slate-700 text-xs focus:outline-none">
+          <p class="text-[10px] text-slate-400 mt-1 italic">* Jawatan pimpinan dikunci kepada Penyelaras untuk unit ini.</p>
+        `;
+      }
     }
 
     function openModalJawatankuasa() {
@@ -2174,7 +1970,7 @@ async function fiManualRequest(request) {
       document.getElementById('jk_Seksyen_Baharu').value = '';
       document.getElementById('jk_ID_Tugasan').dataset.isNew='true';
       
-      onCategoryChangeInModal();document.getElementById('jk_Peranan_Select').value='';v4FillSeksyen();v66CrossFormInit('');
+      onCategoryChangeInModal();v4FillSeksyen();v66CrossFormInit('');
       document.getElementById('jk_Susunan').value=ALL_JAWATANKUASA.length+1;document.getElementById('jk_Unit_Penyelia').value='Pentadbiran';
       document.getElementById('modal-jawatankuasa').classList.remove('hidden');
     }
@@ -2201,7 +1997,7 @@ async function fiManualRequest(request) {
 
       const el = document.getElementById('jk_Peranan_Select');
       if(el){
-        const original=String(item.Peranan||item.peranan||'');
+        const original=String(item.Peranan||item.peranan||'Penyelaras');
         // Jangan timpa peranan lama jika belum termasuk pilihan jawatan baharu.
         if(el.tagName==='SELECT'&&![...el.options].some(opt=>opt.value===original)){
           const savedOption=document.createElement('option');savedOption.value=original;savedOption.textContent=original+' (sedia ada)';el.appendChild(savedOption);
@@ -3060,15 +2856,25 @@ window.openIndukOverview=function(cat){v5OldOpenInduk(cat);window.v4SetIndukEdit
 window.v4SetIndukEditMode=function(edit){const ids=['selSetiausahaInduk','containerIndukCustomOfficers','v4AddIndukOfficer','v4SaveIndukBtn','v5CancelIndukBtn'];ids.forEach(id=>document.getElementById(id)?.classList.toggle('hidden',!edit));document.getElementById('v4EditIndukBtn')?.classList.toggle('hidden',edit);const su=document.getElementById('v5IndukSuRead'),off=document.getElementById('v5IndukOfficersRead');if(su)su.classList.toggle('hidden',edit);if(off)off.classList.toggle('hidden',edit);document.getElementById('v4IndukReadOnly')?.classList.add('hidden');if(!edit){const records=v5RowsForJk('JK Induk '+activeCategoryInduk);const suRow=records.find(r=>v5RoleLabel(r)==='Setiausaha');if(su)su.textContent=suRow?manualV3StaffName(suRow.ID_Staf):'Belum Diisi';const extra=records.filter(r=>r.Peranan!=='Setiausaha');if(off)off.innerHTML=extra.map(r=>v5PlainRole(r.Peranan,manualV3StaffName(r.ID_Staf))).join('');}};
 window.v5CancelInduk=function(){openIndukOverview(activeCategoryInduk);};
 // Isu #6 — naib JK kecil diambil secara automatik dan mod view bersih.
-const v5OldOpenSub=window.openSubJkDetail;
-window.openSubJkDetail=function(cat,name){v5OldOpenSub(cat,name);const j=v5CurrentJk(),unit=['Kurikulum','Hal Ehwal Murid','Kokurikulum'].includes(j?.Unit_Penyelia)?j.Unit_Penyelia:(cat==='Pentadbiran'?'Kurikulum':cat);const labels=v5SupervisorLabels(unit);[1,2,3].forEach((n,i)=>{const wrap=document.getElementById('wrapperNaib'+n);if(wrap)wrap.innerHTML=`<span class="font-bold text-xs text-slate-800">${v5E(labels[i].name)} (${v5E(labels[i].cat)})</span>`;});v5SetSubEditMode(false);};
-window.v5SetSubEditMode=function(edit){const root=document.querySelector('#viewSubJkDetail > div');if(!root)return;const parts=[...root.children].slice(1);parts.forEach(el=>{if(el.id!=='v5SubSummary')el.classList.toggle('hidden',!edit);});let summary=document.getElementById('v5SubSummary');if(!summary){summary=document.createElement('div');summary.id='v5SubSummary';root.insertBefore(summary,root.children[1]);}summary.classList.toggle('hidden',edit);const save=root.querySelector('button[onclick="simpanDetailSubJk()"]');if(save)save.classList.toggle('hidden',!edit);const editbtn=document.getElementById('v5SubEditBtn'),cancel=document.getElementById('v5SubCancelBtn');if(editbtn)editbtn.classList.toggle('hidden',edit);if(cancel)cancel.classList.toggle('hidden',!edit);if(!edit){const j=v5CurrentJk(),unit=j?.Unit_Penyelia||'Kurikulum',rows=v5RowsForJk(activeSubJkName),role=j?.Peranan||'Penyelaras',lead=v5AdminByCategory('Guru Besar');const seen=new Set();let html=v5PlainRole('Pengerusi',lead?.Nama_Penuh||'Belum Diisi');v5SupervisorNames(unit).forEach((name,i)=>html+=v5PlainRole('Naib Pengerusi '+(i+1),name));const ordered=rows.filter(r=>!/^naib pengerusi/i.test(r.Peranan)).sort((a,b)=>{const rank=x=>x.Peranan===role?0:/^setiausaha/i.test(x.Peranan)?1:/^ajk/i.test(x.Peranan)?3:2;return rank(a)-rank(b);});ordered.forEach(r=>{const k=r.Peranan+'|'+r.ID_Staf;if(seen.has(k))return;seen.add(k);const tugas=String(r.Skop_Tugas_Kelas||r.skop_tugas_kelas||'').trim();
-  // Naib pengerusi lama boleh menyimpan nama JK sebagai skop; jangan gandakan tajuk JK.
-  const portfolio=tugas.toLowerCase()===String(activeSubJkName||'').trim().toLowerCase()?'':tugas;
-  html+=v5PlainRole(r.Peranan,manualV3StaffName(r.ID_Staf),'',portfolio);});summary.innerHTML=`<div class="bg-slate-50 rounded-xl border p-4">${html}</div>`;}};
-window.v5CancelSub=function(){openSubJkDetail(activeCategoryInduk,activeSubJkName);};
-const v5OldSaveSub=window.simpanDetailSubJk;
-window.simpanDetailSubJk=async function(){const lead=document.getElementById('selSubPenyelaras')?.value,ajk=[...document.querySelectorAll('#containerAjkRows select[data-ajk-select="true"]')].map(s=>s.value).filter(Boolean);if(lead&&ajk.includes(lead)){Swal.fire('Pengagihan bertindih','Penyelaras tidak boleh menjadi AJK dalam jawatankuasa yang sama.','warning');return;}if(new Set(ajk).size!==ajk.length){Swal.fire('AJK berulang','Seorang guru hanya boleh dimasukkan sekali sebagai AJK bagi jawatankuasa yang sama.','warning');return;}await v5OldSaveSub();};
+window.v5SetSubEditMode=function(edit){
+ const root=document.querySelector('#viewSubJkDetail > div');if(!root)return;
+ [...root.children].slice(1).forEach(el=>{if(el.id!=='v5SubSummary')el.classList.toggle('hidden',!edit);});
+ let summary=document.getElementById('v5SubSummary');if(!summary){summary=document.createElement('div');summary.id='v5SubSummary';root.insertBefore(summary,root.children[1]);}
+ summary.classList.toggle('hidden',edit);
+ root.querySelector('button[onclick="simpanDetailSubJk()"]')?.classList.toggle('hidden',!edit);
+ document.getElementById('v5SubEditBtn')?.classList.toggle('hidden',edit);
+ document.getElementById('v5SubCancelBtn')?.classList.toggle('hidden',!edit);
+ if(!edit){
+  const lead=v5AdminByCategory('Guru Besar'),unit=manual731SubUnit(v5CurrentJk(),activeCategoryInduk);
+  let html=v5PlainRole('Pengerusi',lead?.Nama_Penuh||'Belum Diisi');
+  v5SupervisorNames(unit).forEach((name,i)=>html+=v5PlainRole('Naib Pengerusi '+(i+1),name));
+  const rows=v5RowsForJk(activeSubJkName).filter(r=>!manual731AutoRole(r.Peranan));
+  if(!rows.length)html+='<p class="text-slate-400 italic pt-2">Belum ada jawatan tambahan bagi sesi '+manualV3Escape(manualV3Year())+'.</p>';
+  rows.forEach(r=>html+=v5PlainRole(r.Peranan,manualV3StaffName(r.ID_Staf),'',String(r.Skop_Tugas_Kelas||'')===activeSubJkName?'':r.Skop_Tugas_Kelas));
+  summary.innerHTML='<div class="bg-slate-50 rounded-xl border p-4">'+html+'</div>';
+ }
+};
+window.v5CancelSub=function(){clearManualV3Dirty();openSubJkDetail(activeCategoryInduk,activeSubJkName);};
 // V6.6 — Pengurusan paparan silang: satu JK rasmi, banyak paparan induk, tiada pelantikan baharu.
 let V66_LINKS=[];
 let V66_FORM_LINKS=[];
@@ -3153,7 +2959,7 @@ function v66IndukEntries(cat){
 // V6.5: Induk boleh mengedit label paparan tanpa mengubah nama rasmi jawatankuasa.
 let V65_LABELS=[];
 function v65AutoLabel_(j){
- const role=String(j.Peranan||'').trim();
+ const role=String(j.Peranan||'Penyelaras').trim();
  let name=String(j.Nama_Jawatankuasa||'').trim().replace(/^(Jawatankuasa|JK)\s+/i,'');
  if(/^ketua\s+panitia/i.test(role))name=name.replace(/^(Panitia|Pantitia)\s+/i,'');
  return (role+' '+name).replace(/\s+/g,' ').trim();
@@ -3255,7 +3061,7 @@ window.simpanSetiausahaInduk=async function(){if(!document.getElementById('selSe
 window.v5RefreshSubAfterSave=async function(cat,name){await fetchMasterStafData();openSubJkDetail(cat,name);};
 window.v5RefreshIndukAfterSave=async function(cat){await fetchMasterStafData();openIndukOverview(cat);};
 // Dropdown JK kecil: Penyelaras dan AJK tidak boleh dipilih berulang dalam JK sama.
-window.v5FilterAjkChoices=function(){const lead=document.getElementById('selSubPenyelaras')?.value||'',selected=new Set();document.querySelectorAll('#containerAjkRows select[data-ajk-select="true"]').forEach(sel=>{if(lead&&sel.value===lead)sel.value='';if(sel.value&&selected.has(sel.value))sel.value='';if(sel.value)selected.add(sel.value);});document.querySelectorAll('#containerAjkRows select[data-ajk-select="true"]').forEach(sel=>{[...sel.options].forEach(o=>{o.disabled=!!o.value&&(o.value===lead||(o.value!==sel.value&&selected.has(o.value)));});});};
+window.v5FilterAjkChoices=function(){/* Kekalkan pilihan lama; pengesahan dibuat sebelum simpan. */};
 const v5OldAddAjk=window.tambahBarisAjk;
 window.tambahBarisAjk=function(...args){const r=v5OldAddAjk(...args);v5FilterAjkChoices();return r;};
 document.addEventListener('change',e=>{if(e.target?.id==='selSubPenyelaras'||e.target?.matches('select[data-ajk-select="true"]'))v5FilterAjkChoices();});
@@ -4001,16 +3807,29 @@ window.v65PrintBlankJk=function(){
   const makeCard=(item)=>{
     let rows=[];
     if(item.type==='induk'){
-      rows=manual73Rows(item.name).map(r=>({label:r.Peranan,name:''}));
+      const order=supervisors[item.unit]||supervisors.Pentadbiran;
+      rows=[{label:'Pengerusi (Guru Besar)',name:administrator('Guru Besar')},
+        ...order.map((cat,i)=>({label:'Naib Pengerusi '+(i+1),name:administrator(cat)})),
+        {label:'Setiausaha',name:''},
+        {label:'Naib Setiausaha',name:''}];
+      if(item.unit==='Kokurikulum'){
+        rows.push({label:'Jawatan Tambahan 1',name:''},{label:'Jawatan Tambahan 2',name:''});
+      }
+      // Penuhkan ruang borang induk juga, tanpa mencipta pelantikan sebenar.
+      for(let i=1;rows.length<10;i++)rows.push({label:'AJK '+i,name:''});
     }else{
-      rows=manual73Rows(item.name).map(r=>({label:r.Peranan,name:''}));
+      const mainRole=String(item.j.Peranan||'Penyelaras').trim()||'Penyelaras';
+      let secondRole='';
+      if(item.unit==='Kokurikulum'){
+        if(mainRole==='Ketua Jurulatih')secondRole='Penolong Jurulatih';
+        if(mainRole==='Ketua Rumah Sukan')secondRole='Penolong Rumah Sukan';
+      }
+      rows=[{label:mainRole,name:''}];
+      if(secondRole)rows.push({label:secondRole,name:''});
+      rows.push({label:'Setiausaha',name:''});
+      for(let i=1;rows.length<10;i++)rows.push({label:'AJK '+i,name:''});
     }
-    if(!rows.length&&item.j?.Peranan)rows.push({label:item.j.Peranan,name:''});
-    for(let i=1;rows.length<10;i++)rows.push({label:'Jawatan '+i,name:''});
-    // Blank nomination form never imports names from another year or current staff categories.
-    // Existing blank form has ten writing slots; larger real lists stay available in the full manual print.
-    rows=rows.slice(0,10);
-    const title='BORANG CADANGAN PELANTIKAN — KOSONG';
+    const title=item.type==='induk'?'BORANG JK INDUK — PENTADBIRAN AUTOMATIK':'BORANG CADANGAN PELANTIKAN — KOSONG';
     const info=item.type==='induk'?'JK Induk '+item.unit:String(item.j.Seksyen||'Belum dikelaskan')+' · '+String(item.j.ID_Tugasan||'');
     const body=rows.map((row,index)=>`<tr><td class="num">${index+1}</td><td class="role">${esc(row.label)}</td><td class="teacher">${row.name?`<strong>${esc(row.name)}</strong>`:'&nbsp;'}</td></tr>`).join('');
     return `<section class="jk"><div class="jkhead"><div class="over">${title} • SESI ${esc(year)}</div><div class="jkname">${esc(item.name)}</div><div class="meta">${esc(info)}</div></div><table><thead><tr><th class="num">Bil.</th><th class="role">Jawatan</th><th>Nama Guru / Staf</th></tr></thead><tbody>${body}</tbody></table><div class="signature">Disemak oleh: ____________________________ <span>Tarikh: ______________</span></div></section>`;
@@ -4078,17 +3897,12 @@ window.v65PrintBlankJk=function(){
 const v67PreviousOpenInduk=window.openIndukOverview;
 window.openIndukOverview=function(unit){
   v67PreviousOpenInduk(unit);
-  const root=document.getElementById('containerIndukCustomOfficers');
-  if(!root)return;
-  const existing=manualV3CurrentRoles().find(r=>
-    String(r.Nama_Jawatankuasa||'').trim()==='JK Induk '+unit &&
-    String(r.Peranan||'').trim().toLowerCase()==='setiausaha');
-  // Pulihkan Setiausaha lama di senarai dinamik supaya tidak hilang ketika simpan semula.
-  if(existing){
-    tambahBarisPegawaiInduk('Setiausaha',String(existing.ID_Staf||''));
-    const last=root.lastElementChild;
-    if(last)root.insertBefore(last,root.firstChild);
-  }
+  const root=document.getElementById('containerIndukCustomOfficers');if(!root)return;
+  root.replaceChildren();
+  v5RowsForJk('JK Induk '+unit).filter(r=>!manual731AutoRole(r.Peranan)).forEach(r=>{
+    tambahBarisPegawaiInduk(r.Peranan,String(r.ID_Staf||''));
+    const row=root.lastElementChild;if(row){row._manual731Original=r;const select=row.querySelector('[data-induk-officer-select]');if(select&&r.ID_Staf&&select.value!==String(r.ID_Staf)){select.add(new Option(manualV3StaffName(r.ID_Staf)+' (rekod sedia ada)',String(r.ID_Staf)));select.value=String(r.ID_Staf);}}
+  });
   window.v4SetIndukEditMode(false);
 };
 window.v4SetIndukEditMode=function(edit){
@@ -4102,7 +3916,7 @@ window.v4SetIndukEditMode=function(edit){
   if(!edit){
     const out=document.getElementById('v5IndukOfficersRead');
     const rows=v5RowsForJk('JK Induk '+activeCategoryInduk)
-      .filter(r=>!/^pengerusi$|^naib pengerusi/i.test(String(r.Peranan||'')))
+      .filter(r=>!manual731AutoRole(r.Peranan))
       .sort((a,b)=>(String(a.Peranan).toLowerCase()==='setiausaha'?-1:0)-(String(b.Peranan).toLowerCase()==='setiausaha'?-1:0));
     if(out)out.innerHTML=rows.length?rows.map(r=>v5PlainRole(r.Peranan,manualV3StaffName(r.ID_Staf))).join(''):
       '<p class="text-xs text-slate-400 italic">Belum ada pelantikan jawatan induk. Klik Edit Jawatan → Tambah Jawatan.</p>';
@@ -4111,7 +3925,7 @@ window.v4SetIndukEditMode=function(edit){
 window.simpanSetiausahaInduk=async function(){
   const year=document.getElementById('selTahunAktif')?.value||'2026';
   const jk='JK Induk '+activeCategoryInduk;
-  const batch=[];
+  const batch=v5RowsForJk(jk).filter(r=>manual731AutoRole(r.Peranan)).map(r=>manual731ExistingRolePayload(r,year));
   const usedTitles=new Set();
   for(const row of document.querySelectorAll('#containerIndukCustomOfficers > div')){
     const title=String(row.querySelector('input[data-induk-officer-title="true"]')?.value||'').trim();
@@ -4119,11 +3933,13 @@ window.simpanSetiausahaInduk=async function(){
     if(!title&&!id)continue;
     if(!title||!id){Swal.fire('Butiran belum lengkap','Isi jawatan dan pilih guru, atau padam baris yang tidak digunakan.','warning');return;}
     if(/^[=+@-]|[<>\x00-\x1f]/.test(title)||title.length>120){Swal.fire('Jawatan tidak sah','Gunakan nama jawatan biasa (maksimum 120 aksara).','warning');return;}
+    if(manual731AutoRole(title)){Swal.fire('Jawatan automatik','Pengerusi dan Naib Pengerusi tidak perlu dilantik semula.','warning');return;}
     const key=title.toLowerCase();
     if(usedTitles.has(key)){Swal.fire('Jawatan berulang','Setiap jenis jawatan induk hanya boleh diwujudkan sekali.','warning');return;}
     usedTitles.add(key);
-    batch.push({kategori_pengurusan:activeCategoryInduk,jk_induk:jk,nama_jawatankuasa:jk,
-      peranan:title,skop_tugas_kelas:jk,id_staf:id,tahun:year,status:'Aktif'});
+    const prior=row._manual731Original;
+    if(prior&&prior.Peranan===title&&String(prior.ID_Staf)===id)batch.push(manual731ExistingRolePayload(prior,year));
+    else batch.push({kategori_pengurusan:activeCategoryInduk,jk_induk:jk,nama_jawatankuasa:jk,peranan:title,skop_tugas_kelas:prior?.Skop_Tugas_Kelas||jk,id_staf:id,tahun:year,status:'Aktif'});
   }
   const scopes=[jk];
   if(!await manualV3ConfirmSave(scopes,batch,jk))return;
@@ -4655,120 +4471,7 @@ window.mv62PreviewExit=async function(){
 })();
 
 
-// BB-0038 / V7.3: all roles are records, not predetermined form fields.
-// Names are resolved by ID only after a selected-year appointment is found.
-function manual73Rows(name,year=manualV3Year()){
- return ALL_PERANAN.filter(r=>String(r.Tahun||'')===String(year)&&String(r.Status||'Aktif').toLowerCase()==='aktif'&&String(r.Nama_Jawatankuasa||'')===name);
-}
-function manual73ParentRows(cat,year=manualV3Year()){
- return manual73Rows('JK Induk '+cat,year).filter(r=>/^pengerusi\b|^naib pengerusi\b/i.test(String(r.Peranan||'').trim()));
-}
-function manual73Container(kind){return document.getElementById(kind==='induk'?'containerIndukCustomOfficers':'containerCustomOfficers');}
-function manual73RenderRows(rows){
- return rows.length?rows.map(r=>v5PlainRole(r.Peranan,manualV3StaffName(r.ID_Staf),'',r.Skop_Tugas_Kelas===r.Nama_Jawatankuasa?'':r.Skop_Tugas_Kelas)).join(''):'<p class="text-slate-500 italic">Belum ada pelantikan bagi sesi '+manualV3Escape(manualV3Year())+'. Klik Edit Jawatan untuk menambah.</p>';
-}
-function manual73Choices(source,kind){
- const year=manualV3Year();
- if(source==='kumpulan')return v62AjkOptions('kumpulan').filter(o=>{
-  const group=ALL_DYNAMIC_GROUPS.find(g=>String(g.ID_Kumpulan)===o.id);
-  return !group||String(group.Sesi)==='SEMUA'||String(group.Sesi)===year;
- });
- if(source==='penyelaras')return v62AjkOptions('penyelaras');
- return sortStafList(ALL_STAF.filter(s=>String(s.Status||'Aktif').toLowerCase()==='aktif')).map(s=>({id:String(s.ID_Staf),label:s.Nama_Penuh+' ('+s.Kategori_Staf+')',portfolio:''}));
-}
-function manual73RefreshRoleChoices(row,selected){
- const source=row.querySelector('[data-m73-source]').value,kind=row.dataset.m73Kind;
- const sel=row.querySelector('[data-m73-staff]'),current=selected===undefined?sel.value:String(selected||'');
- const q=String(row.querySelector('[data-m73-search]').value||'').trim().toLowerCase();
- const choices=manual73Choices(source,kind).filter(o=>!q||String(o.label).toLowerCase().includes(q)||String(o.id).toLowerCase().includes(q)||String(o.id)===current);
- sel.replaceChildren(new Option('-- Pilih guru / kumpulan --',''));
- for(const o of choices){const opt=new Option(o.label,o.id);opt.dataset.portfolio=o.portfolio||'';sel.add(opt);}
- if(current&&!choices.some(o=>String(o.id)===current))sel.add(new Option(manualV3StaffName(current)+' (rekod sedia ada)',current));
- sel.value=current;
-}
-function manual73AddRole(kind,rec={},loading=false){
- const box=manual73Container(kind);if(!box)return;
- const row=document.createElement('div');row.dataset.m73Kind=kind;
- row.className='border border-slate-200 rounded-xl bg-white p-3 space-y-2 text-xs';
- row.innerHTML=`<div class="flex flex-wrap gap-2 items-center">
- <input data-m73-title aria-label="Nama jawatan" placeholder="Nama jawatan" maxlength="120" class="flex-1 min-w-[160px] border rounded-xl p-2 font-bold">
- <select data-m73-source aria-label="Sumber pelantikan" class="border rounded-xl p-2"><option value="guru">Guru / staf individu</option><option value="kumpulan">Kumpulan</option><option value="penyelaras">Penyelaras JK lain</option></select>
- <input data-m73-search type="search" aria-label="Carian guru" placeholder="Cari nama / jawatankuasa" class="flex-1 border rounded-xl p-2">
- <button type="button" data-m73-remove class="bg-rose-50 text-rose-600 rounded-lg px-3 py-2" aria-label="Buang jawatan">Buang</button></div>
- <div class="flex flex-wrap gap-2"><select data-m73-staff aria-label="Pilih staf / kumpulan" class="flex-[2] min-w-[200px] border rounded-xl p-2 font-semibold"></select>
- <input data-m73-portfolio aria-label="Portfolio tugas khas" maxlength="250" placeholder="Portfolio / tugas khas (pilihan)" class="flex-1 min-w-[170px] border rounded-xl p-2"></div>`;
- row.querySelector('[data-m73-title]').value=String(rec.Peranan||'');
- row.querySelector('[data-m73-portfolio]').value=String(rec.Skop_Tugas_Kelas||'');
- const source=row.querySelector('[data-m73-source]');
- if(ALL_DYNAMIC_GROUPS.some(g=>String(g.ID_Kumpulan)===String(rec.ID_Staf))||/^GRP/i.test(String(rec.ID_Staf||'')))source.value='kumpulan';
- box.appendChild(row);manual73RefreshRoleChoices(row,rec.ID_Staf);
- row.addEventListener('input',e=>{if(e.target.matches('[data-m73-search]'))manual73RefreshRoleChoices(row);else markManualV3Dirty();});
- source.addEventListener('change',()=>{row.querySelector('[data-m73-search]').value='';manual73RefreshRoleChoices(row,'');markManualV3Dirty();});
- row.querySelector('[data-m73-staff]').addEventListener('change',e=>{if(source.value==='penyelaras'&&e.target.selectedOptions[0]?.dataset.portfolio)row.querySelector('[data-m73-portfolio]').value=e.target.selectedOptions[0].dataset.portfolio;markManualV3Dirty();});
- row.querySelector('[data-m73-remove]').onclick=()=>{row.remove();markManualV3Dirty();};
- if(!loading)markManualV3Dirty();
-}
-function manual73LoadEditor(kind,name){const box=manual73Container(kind);if(!box)return;box.replaceChildren();manual73Rows(name).forEach(r=>manual73AddRole(kind,r,true));}
-window.openIndukOverview=function(cat){
- activeCategoryInduk=cat;activeSubJkName='';showView('viewIndukOverview');
- document.getElementById('txtIndukCategoryTitle').textContent='JK Induk '+cat;
- manual73LoadEditor('induk','JK Induk '+cat);renderMappingSubJkList(cat);window.v4SetIndukEditMode(false);
-};
-window.v4SetIndukEditMode=function(edit){
- for(const id of ['containerIndukCustomOfficers','v4AddIndukOfficer','v4SaveIndukBtn','v5CancelIndukBtn'])document.getElementById(id)?.classList.toggle('hidden',!edit);
- document.getElementById('v4EditIndukBtn')?.classList.toggle('hidden',edit);
- const out=document.getElementById('v5IndukOfficersRead');if(out){out.classList.toggle('hidden',edit);if(!edit)out.innerHTML=manual73RenderRows(manual73Rows('JK Induk '+activeCategoryInduk));}
-};
-window.openSubJkDetail=function(cat,name){
- const j=ALL_JAWATANKUASA.find(x=>x.Nama_Jawatankuasa===name&&x.Kategori_Pengurusan===cat);
- if(!j||MANUAL73_LOADED_YEAR!==manualV3Year()){Swal.fire('JK tidak ditemui','Jawatankuasa tidak wujud dalam sesi '+manualV3Year()+'.','info');return;}
- activeCategoryInduk=cat;activeSubJkName=name;showView('viewSubJkDetail');
- document.getElementById('txtSubJkDetailTitle').textContent=name;
- const ref=document.getElementById('manual73ParentReference'),rows=manual73ParentRows(cat);
- ref.innerHTML='<p class="font-bold mb-2">Rujukan pimpinan JK Induk · '+manualV3Escape(manualV3Year())+'</p>'+(rows.length?manual73RenderRows(rows)+'<p class="text-slate-500 mt-2">Rujukan sahaja; bukan pelantikan JK kecil. Salin secara pilihan ketika edit.</p>':'<p class="text-slate-500">Belum ada pimpinan yang dilantik dalam JK Induk sesi ini. Tiada nama diambil daripada sesi lain.</p>');
- manual73LoadEditor('sub',name);window.v5SetSubEditMode(false);
-};
-window.v5SetSubEditMode=function(edit){
- document.getElementById('manual73SubEditor')?.classList.toggle('hidden',!edit);
- const out=document.getElementById('manual73SubRead');if(out){out.classList.toggle('hidden',edit);if(!edit)out.innerHTML=manual73RenderRows(manual73Rows(activeSubJkName));}
- document.getElementById('v5SubEditBtn')?.classList.toggle('hidden',edit);
- document.getElementById('v5SubCancelBtn')?.classList.toggle('hidden',!edit);
- document.querySelector('#viewSubJkDetail button[onclick="simpanDetailSubJk()"]')?.classList.toggle('hidden',!edit);
-};
-window.v5CancelSub=function(){clearManualV3Dirty();openSubJkDetail(activeCategoryInduk,activeSubJkName);};
-window.v5CancelInduk=function(){clearManualV3Dirty();openIndukOverview(activeCategoryInduk);};
-function manual73CopyParent(){
- const rows=manual73ParentRows(activeCategoryInduk),box=manual73Container('sub');
- if(!rows.length){Swal.fire('Belum ada pimpinan','Isi JK Induk bagi sesi '+manualV3Year()+' dahulu.','info');return;}
- const titles=new Set([...box.children].map(r=>r.querySelector('[data-m73-title]').value.trim().toLowerCase()).filter(Boolean));
- for(const r of rows)if(!titles.has(String(r.Peranan||'').trim().toLowerCase()))manual73AddRole('sub',{Peranan:r.Peranan,ID_Staf:r.ID_Staf});
-}
-async function manual73SaveRoles(kind){
- const year=manualV3Year(),cat=activeCategoryInduk,jk='JK Induk '+cat,name=kind==='induk'?jk:activeSubJkName;
- if(MANUAL73_LOADED_YEAR!==year){Swal.fire('Sesi belum dimuatkan','Muat semula sesi dahulu.','warning');return;}
- const batch=[],seen=new Set(),oldRows=manual73Rows(name);
- for(const row of manual73Container(kind).children){
-  const title=row.querySelector('[data-m73-title]').value.trim(),staff=row.querySelector('[data-m73-staff]').value,portfolio=row.querySelector('[data-m73-portfolio]').value.trim();
-  if(!title&&!staff&&!portfolio)continue;
-  if(!title||!staff||title.length>120||/^[=+@-]|[<>\x00-\x1f]/.test(title)||portfolio.length>250||/^[=+@-]|[<>\x00-\x1f]/.test(portfolio)){
-   Swal.fire('Butiran tidak lengkap / tidak sah','Isi nama jawatan dan pilih staf, atau buang baris yang tidak digunakan.','warning');return;
-  }
-  const key=[title,staff,portfolio].map(v=>v.toLowerCase()).join('|');
-  if(seen.has(key)){Swal.fire('Pelantikan berganda','Semak baris jawatan yang berulang.','warning');return;}seen.add(key);
-  // Preserve legacy category/parent exactly for existing rows to avoid accidental reassignment.
-  const old=oldRows.find(r=>String(r.ID_Staf)===staff&&r.Peranan===title&&String(r.Skop_Tugas_Kelas||'')===portfolio);
-  batch.push({kategori_pengurusan:old?.Kategori_Pengurusan||cat,jk_induk:old?.JK_Induk||jk,nama_jawatankuasa:name,peranan:title,skop_tugas_kelas:portfolio,id_staf:staff,tahun:year,status:'Aktif'});
- }
- const scopes=[name];
- if(!await manualV3ConfirmSave(scopes,batch,name+' · '+year))return;
- if(year!==manualV3Year()||name!==(kind==='induk'?'JK Induk '+activeCategoryInduk:activeSubJkName))return;
- showLoader('Menyimpan jawatan sesi '+year+'…');
- try{
-  const r=await postToBackend({action:'savePerananStafV2',target_year:year,manual73_committee:true,allow_empty:!batch.length,effective_date:MANUAL_V4_EFFECTIVE_DATE,change_reason:MANUAL_V4_REASON,expected_scope_ids:manualV3ScopeIds(scopes),expected_scope_revisions:MANUAL72A_EXPECTED_REVISIONS,save_mode:MANUAL72A_SAVE_MODE,scopes_to_clear:scopes,data:batch});
-  if(!r?.success)throw Error(r?.error||'Gagal menyimpan jawatan.');
-  clearManualV3Dirty();if(await fetchMasterStafData()){if(kind==='induk')openIndukOverview(cat);else openSubJkDetail(cat,name);}
-  hideLoader();Swal.fire('Berjaya',r.message,'success');
- }catch(e){hideLoader();manualV3ShowSaveError(e);}
-}
-window.simpanDetailSubJk=()=>manual73SaveRoles('sub');
-window.simpanSetiausahaInduk=()=>manual73SaveRoles('induk');
+
+// BB-0039: prevent an unsaved subcommittee edit being mistaken for another session.
+document.addEventListener('input',e=>{if(e.target.closest?.('#viewSubJkDetail')&&e.target.matches('input,select')&&!e.target.matches('[data-ajk-search]'))markManualV3Dirty();});
+document.addEventListener('change',e=>{if(e.target.closest?.('#viewSubJkDetail')&&e.target.matches('input,select'))markManualV3Dirty();});
