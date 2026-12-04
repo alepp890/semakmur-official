@@ -371,7 +371,7 @@
             <div class="dg-form">
               <label>Nama kumpulan <input id="dgName" maxlength="110" placeholder="Contoh: Semua Guru Kelas"/></label>
               <div class="dg-two">
-                <label>Sesi <select id="dgSesi"><option value="SEMUA">Semua Sesi</option><option value="2026">2026</option><option value="2027">2027</option></select></label>
+                <label>Sesi <select id="dgSesi" onchange="dgJkSessionChange()"><option value="SEMUA">Semua Sesi</option><option value="2026">2026</option><option value="2027">2027</option></select></label>
                 <label>Status <select id="dgStatus"><option>Aktif</option><option>Tidak Aktif</option></select></label>
               </div>
               <label>Sumber keahlian
@@ -380,6 +380,7 @@
                   <option value="KATEGORI_STAF">Kategori staf</option>
                   <option value="PERANAN">Pelantikan / Peranan_Staf</option>
                   <option value="JAWATANKUASA">Ahli jawatankuasa</option>
+                  <option value="JAWATAN_JK">Jawatan Mengikut Jawatankuasa</option>
                   <option value="JADUAL_SUBJEK">Guru mata pelajaran (jadual waktu)</option>
                   <option value="GABUNGAN">Gabungan kumpulan</option>
                   <option value="MANUAL">Pilihan ahli manual</option>
@@ -390,6 +391,32 @@
                 <datalist id="dgConditionHints"></datalist>
                 <span class="dg-help">Untuk beberapa pilihan, pisahkan dengan tanda |. Contoh: Guru Akademik | Guru BNK.</span>
               </label>
+              <div id="dgJkFilter" class="dg-schedule-filter hidden" onchange="dgJkChange(event)">
+                <div class="dg-source-badge"><span class="dg-dot"></span><strong>Pelantikan rasmi · Peranan_Staf</strong></div>
+                <p class="dg-help">Pilih beberapa JK dan beberapa jawatan. Guru mestilah memegang salah satu jawatan dipilih dalam salah satu JK dipilih pada rekod pelantikan yang sama. Nama guru berganda dikira sekali.</p>
+                <fieldset>
+                  <legend>Jawatankuasa</legend>
+                  <details class="dg-pick" open>
+                    <summary id="dgJkCommitteeSummary">Pilih jawatankuasa</summary>
+                    <input id="dgJkCommitteeSearch" type="search" placeholder="Cari jawatankuasa / kategori..." oninput="dgJkRender()" aria-label="Cari jawatankuasa"/>
+                    <div id="dgJkCommitteeChoices" class="dg-checklist"></div>
+                  </details>
+                </fieldset>
+                <fieldset>
+                  <legend>Jawatan (boleh pilih lebih daripada satu)</legend>
+                  <details class="dg-pick" open>
+                    <summary id="dgJkRoleSummary">Pilih jawatan</summary>
+                    <input id="dgJkRoleSearch" type="search" placeholder="Cari jawatan..." oninput="dgJkRender()" aria-label="Cari jawatan"/>
+                    <div id="dgJkRoleChoices" class="dg-checklist"></div>
+                  </details>
+                  <div class="flex flex-wrap gap-2 mt-2 items-center">
+                    <input id="dgJkRoleCustom" maxlength="120" placeholder="Nama jawatan tepat (jika belum dilantik)" aria-label="Nama jawatan baharu" class="flex-1"/>
+                    <button type="button" onclick="dgJkAddRole()" class="border rounded-xl px-3 py-2 text-xs font-bold">+ Tambah pilihan jawatan</button>
+                  </div>
+                  <p class="dg-help">Gelaran mestilah tepat seperti dalam pelantikan. Contoh: Penyelaras dan Setiausaha ialah dua pilihan berasingan.</p>
+                </fieldset>
+                <p id="dgJkNote" class="dg-help" aria-live="polite"></p>
+              </div>
               <div id="dgScheduleFilter" class="dg-schedule-filter hidden" onchange="dgScheduleChange(event)">
                 <div class="dg-source-badge"><span class="dg-dot"></span><strong>Jadual Waktu Rasmi · Timetable Core</strong></div>
                 <p class="dg-help">Keahlian dikira semula mengikut versi jadual yang berkuat kuasa pada tarikh rujukan. Termasuk guru utama dan guru pasangan. Kosongkan pilihan tambah atau kecualikan staf di bawah untuk keahlian automatik sepenuhnya.</p>
@@ -993,6 +1020,6 @@
 
   
 
-  <script src="e-ManualPengurusan.js?v=7.3.4-bb0042"></script>
+  <script src="e-ManualPengurusan.js?v=7.3.5-bb0043"></script>
 </body>
 </html>

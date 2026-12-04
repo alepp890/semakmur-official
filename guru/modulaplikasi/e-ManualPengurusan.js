@@ -119,6 +119,7 @@ async function fiManualRequest(request) {
     let DG_EXPECTED_TS = '';
     let DG_CATALOG={schema:0,core:false,subjects:[],classes:[]};
     let DG_TT={subjects:new Set(),years:new Set(),classes:new Set(),allSubjects:false,legacyWarning:''};
+    let DG_JK={ids:new Set(),roles:new Map(),warning:''};
     let MANUAL_V4_EFFECTIVE_DATE = '';
     let MANUAL_V4_REASON = '';
     let MANUAL72A_SAVE_MODE = 'PENGAGIHAN';
@@ -1213,6 +1214,82 @@ async function fiManualRequest(request) {
       if(DG_TT.years.size&&(DG_CATALOG.classes||[]).some(x=>DG_TT.classes.has(x.id)&&!DG_TT.years.has(x.year)))throw Error('Kelas khusus mesti berada dalam tahun yang dipilih.');
       return JSON.stringify({v:2,subjects:DG_TT.allSubjects?['*']:[...DG_TT.subjects].sort(),years:[...DG_TT.years].sort((a,b)=>a-b),classes:[...DG_TT.classes].sort()});
     }
+    // BB-0043: structured multi-select on the session-specific committee catalog.
+    function dgJkNorm(v){return String(v??'').trim().toLowerCase();}
+    function dgJkInit(raw=''){
+      DG_JK={ids:new Set(),roles:new Map(),warning:''};
+      for(const id of ['dgJkCommitteeSearch','dgJkRoleSearch','dgJkRoleCustom']){
+        const el=document.getElementById(id);if(el)el.value='';
+      }
+      if(!raw)return;
+      try{
+        const f=JSON.parse(raw);
+        if(f.v!==1||!Array.isArray(f.committeeIds)||!Array.isArray(f.roles))throw Error('format');
+        DG_JK.ids=new Set(f.committeeIds.map(x=>String(x).trim().toUpperCase()).filter(Boolean));
+        for(const title of f.roles){if(typeof title!=='string'||!title.trim())throw Error('jawatan');DG_JK.roles.set(dgJkNorm(title),title.trim());}
+      }catch(e){DG_JK={ids:new Set(),roles:new Map(),warning:'Penapis tidak dapat dibaca. Pilih semula JK dan jawatan sebelum menyimpan.'};}
+    }
+    function dgJkCatalog(){
+      const map=new Map(),counts=new Map(),names=new Map();
+      for(const j of ALL_JAWATANKUASA){
+        const id=String(j.ID_Tugasan??'').trim().toUpperCase(),name=String(j.Nama_Jawatankuasa??'').trim();
+        if(!/^TGS[A-Z0-9_-]{1,24}$/i.test(id)||!name)continue;
+        counts.set(id,(counts.get(id)||0)+1);names.set(dgJkNorm(name),(names.get(dgJkNorm(name))||0)+1);
+        if(!map.has(id))map.set(id,{id,name,category:String(j.Kategori_Pengurusan??'').trim(),primary:String(j.Peranan??'').trim()});
+      }
+      return [...map.values()].map(j=>({...j,ambiguous:counts.get(j.id)!==1||names.get(dgJkNorm(j.name))!==1})).sort((a,b)=>a.category.localeCompare(b.category,'ms')||a.name.localeCompare(b.name,'ms'));
+    }
+    function dgJkCheckbox(kind,value,title,checked,sub=''){
+      return '<label class="dg-check"><input type="checkbox" data-dg-jk-filter="'+dgEsc(kind)+'" value="'+dgEsc(value)+'" '+(checked?'checked':'')+'><span>'+dgEsc(title)+(sub?'<small>'+dgEsc(sub)+'</small>':'')+'</span></label>';
+    }
+    function dgJkRender(){
+      const el=id=>document.getElementById(id);
+      if(!el('dgJkFilter')||el('dgSource')?.value!=='JAWATAN_JK')return;
+      const year=manualV3Year(),session=el('dgSesi')?.value||year,mismatch=session!=='SEMUA'&&session!==year;
+      const catalog=dgJkCatalog(),byId=new Map(catalog.map(j=>[j.id,j])),selected=[...DG_JK.ids];
+      const chosen=new Set(selected.filter(id=>byId.has(id)&&!byId.get(id).ambiguous).map(id=>dgJkNorm(byId.get(id).name)));
+      const cq=dgJkNorm(el('dgJkCommitteeSearch')?.value),rq=dgJkNorm(el('dgJkRoleSearch')?.value);
+      const unknown=selected.filter(id=>!byId.has(id)||byId.get(id).ambiguous);
+      const choices=catalog.filter(j=>!cq||dgJkNorm(j.name+' '+j.category+' '+j.id).includes(cq)||DG_JK.ids.has(j.id));
+      el('dgJkCommitteeChoices').innerHTML=mismatch?'<p class="dg-help">Tukar Sesi Sekolah di header kepada '+dgEsc(session)+' untuk memilih JK sesi itu.</p>':choices.filter(j=>!j.ambiguous).map(j=>dgJkCheckbox('committee',j.id,j.name,DG_JK.ids.has(j.id),j.category+' · '+j.id)).concat(unknown.map(id=>dgJkCheckbox('committee',id,id+' (rujukan tidak sah dalam sesi ini)',true))).join('')||'<p class="dg-help">Tiada jawatankuasa yang sepadan.</p>';
+      const titles=new Map();
+      const add=(v)=>{const title=String(v??'').trim(),key=dgJkNorm(title);if(key&&!titles.has(key))titles.set(key,title);};
+      for(const j of catalog)if(chosen.has(dgJkNorm(j.name)))add(j.primary);
+      // Read role labels from real assignments in the current session, including historical titles.
+      for(const r of ALL_PERANAN)if(String(r.Tahun)===year&&chosen.has(dgJkNorm(r.Nama_Jawatankuasa)))add(r.Peranan);
+      for(const [key,title] of DG_JK.roles)if(!titles.has(key))titles.set(key,title);
+      const titlesSorted=[...titles.entries()].sort((a,b)=>a[1].localeCompare(b[1],'ms'));
+      el('dgJkRoleChoices').innerHTML=titlesSorted.filter(([k,v])=>!rq||k.includes(rq)||DG_JK.roles.has(k)).map(([key,title])=>dgJkCheckbox('role',title,title,DG_JK.roles.has(key))).join('')||'<p class="dg-help">Pilih JK dahulu atau tambah nama jawatan tepat jika belum ada pelantikan.</p>';
+      el('dgJkCommitteeSummary').textContent=selected.length?selected.length+' jawatankuasa dipilih':'Pilih jawatankuasa';
+      el('dgJkRoleSummary').textContent=DG_JK.roles.size?DG_JK.roles.size+' jawatan dipilih':'Pilih jawatan';
+      el('dgJkNote').textContent=mismatch?'Sesi borang tidak sepadan dengan katalog '+year+'. Tukar sesi sekolah dahulu.':DG_JK.warning||(unknown.length?'Ada pilihan JK tidak ditemui atau tidak unik dalam sesi '+year+'. Semak/pilih semula sebelum menyimpan.':session==='SEMUA'?'Pilihan menggunakan ID JK sesi '+year+'; hanya ID yang wujud dalam setiap sesi akan dipadankan.':'Sumber sesi '+year+' · tanpa jadual waktu.');
+    }
+    window.dgJkSessionChange=function(){dgJkRender();};
+    window.dgJkChange=function(event){
+      const target=event.target,kind=target?.dataset?.dgJkFilter;if(!kind)return;
+      if(kind==='committee'){
+        const id=String(target.value).trim().toUpperCase();
+        if(target.checked)DG_JK.ids.add(id);else DG_JK.ids.delete(id);
+      }else if(kind==='role'){
+        const title=String(target.value).trim(),key=dgJkNorm(title);
+        if(target.checked)DG_JK.roles.set(key,title);else DG_JK.roles.delete(key);
+      }
+      DG_JK.warning='';dgJkRender();
+    };
+    window.dgJkAddRole=function(){
+      const input=document.getElementById('dgJkRoleCustom'),title=String(input?.value||'').trim();
+      if(!title||title.length>120||title==='*'||/^[=+@-]|[<>\x00-\x1f]/.test(title)){Swal.fire('Nama jawatan tidak sah','Isi gelaran jawatan tepat, maksimum 120 aksara.','warning');return;}
+      DG_JK.roles.set(dgJkNorm(title),title);input.value='';DG_JK.warning='';dgJkRender();
+    };
+    function dgJkValue(){
+      const year=manualV3Year(),session=document.getElementById('dgSesi')?.value||year;
+      if(session!=='SEMUA'&&session!==year)throw Error('Tukar Sesi Sekolah di header kepada '+session+' dahulu.');
+      if(!DG_JK.ids.size||!DG_JK.roles.size)throw Error('Pilih sekurang-kurangnya satu jawatankuasa dan satu jawatan.');
+      if(DG_JK.ids.size>250||DG_JK.roles.size>150)throw Error('Terlalu banyak pilihan jawatankuasa atau jawatan.');
+      const valid=new Set(dgJkCatalog().filter(x=>!x.ambiguous).map(x=>x.id));
+      if([...DG_JK.ids].some(id=>!valid.has(id)))throw Error('Ada ID jawatankuasa tidak sah dalam sesi '+year+'. Pilih semula.');
+      return JSON.stringify({v:1,committeeIds:[...DG_JK.ids].sort(),roles:[...DG_JK.roles.values()].sort((a,b)=>a.localeCompare(b,'ms'))});
+    }
     function dgSyncDropdownGroups(){
       SPECIAL_GROUPS.splice(0,SPECIAL_GROUPS.length,...ALL_DYNAMIC_GROUPS
         .filter(g=>String(g.Status||'').toLowerCase()==='aktif' && (g.Sesi==='SEMUA'||String(g.Sesi)===manualV3Year()))
@@ -1249,7 +1326,7 @@ async function fiManualRequest(request) {
       list.innerHTML=all.length?all.map(g=>`<button type="button" class="dg-list-item ${g.ID_Kumpulan===DG_EDIT_ID?'dg-selected':''}" onclick="dgEdit('${dgEsc(g.ID_Kumpulan)}')">
         <span class="font-bold">${dgEsc(g.Nama_Kumpulan)}</span><span class="dg-itemmeta">${dgEsc(g.ID_Kumpulan)} · ${dgEsc(g.Jenis_Sumber)} · ${dgEsc(g.Status)}</span></button>`).join(''):
         '<p class="text-xs text-slate-500">Tiada kumpulan untuk sesi ini.</p>';
-      dgOptions();
+      dgOptions();dgJkRender();
       const date=document.getElementById('dgPreviewDate'), year=manualV3Year();
       if(date && (!date.value || date.value.slice(0,4)!==year)){
         const today=new Date(),local=new Date(today.getTime()+8*60*60*1000).toISOString().slice(0,10);
@@ -1257,7 +1334,7 @@ async function fiManualRequest(request) {
       }
     }
     window.dgNew=function(){
-      DG_EDIT_ID='';DG_EXPECTED_TS='';dgScheduleInit();
+      DG_EDIT_ID='';DG_EXPECTED_TS='';dgScheduleInit();dgJkInit();
       for(const k of ['Name','Condition','Start','End','ExcludeCategory'])document.getElementById('dg'+k).value='';
       document.getElementById('dgSesi').value=manualV3Year();
       document.getElementById('dgStatus').value='Aktif';document.getElementById('dgSource').value='SEMUA_GURU';
@@ -1268,8 +1345,8 @@ async function fiManualRequest(request) {
     };
     window.dgEdit=function(id){
       const g=ALL_DYNAMIC_GROUPS.find(x=>x.ID_Kumpulan===id);if(!g)return;
-      DG_EDIT_ID=id;DG_EXPECTED_TS=String(g.Timestamp_Kemaskini||'');dgScheduleInit(g.Jenis_Sumber==='JADUAL_SUBJEK'?g.Nilai_Syarat:'');
-      const m={Name:g.Nama_Kumpulan,Condition:g.Nilai_Syarat,Start:g.Tarikh_Mula,End:g.Tarikh_Tamat,ExcludeCategory:g.Kecuali_Kategori,
+      DG_EDIT_ID=id;DG_EXPECTED_TS=String(g.Timestamp_Kemaskini||'');dgScheduleInit(g.Jenis_Sumber==='JADUAL_SUBJEK'?g.Nilai_Syarat:'');dgJkInit(g.Jenis_Sumber==='JAWATAN_JK'?g.Nilai_Syarat:'');
+      const m={Name:g.Nama_Kumpulan,Condition:g.Jenis_Sumber==='JAWATAN_JK'?'':g.Nilai_Syarat,Start:g.Tarikh_Mula,End:g.Tarikh_Tamat,ExcludeCategory:g.Kecuali_Kategori,
         Sesi:g.Sesi,Status:g.Status,Source:g.Jenis_Sumber};
       Object.entries(m).forEach(([k,v])=>{const el=document.getElementById('dg'+k);if(el)el.value=String(v||'');});
       dgOptions();dgSetSelected('dgRefs',g.Kumpulan_Rujukan);dgSetSelected('dgExcludeRefs',g.Kumpulan_Dikecualikan);
@@ -1281,9 +1358,11 @@ async function fiManualRequest(request) {
       const kind=document.getElementById('dgSource')?.value||'';
       const condition=document.getElementById('dgCondition');const wrap=document.getElementById('dgConditionWrap');
       if(!condition||!wrap)return;
-      wrap.classList.toggle('hidden',['SEMUA_GURU','GABUNGAN','MANUAL','JADUAL_SUBJEK'].includes(kind));
+      wrap.classList.toggle('hidden',['SEMUA_GURU','GABUNGAN','MANUAL','JADUAL_SUBJEK','JAWATAN_JK'].includes(kind));
       document.getElementById('dgScheduleFilter')?.classList.toggle('hidden',kind!=='JADUAL_SUBJEK');
       if(kind==='JADUAL_SUBJEK')dgScheduleRender();
+      document.getElementById('dgJkFilter')?.classList.toggle('hidden',kind!=='JAWATAN_JK');
+      if(kind==='JAWATAN_JK')dgJkRender();
       const hints=document.getElementById('dgConditionHints');
       let values=[];
       if(kind==='KATEGORI_STAF')values=[...new Set(ALL_STAF.map(x=>x.Kategori_Staf).filter(Boolean))];
@@ -1308,6 +1387,7 @@ async function fiManualRequest(request) {
         Tambah_ID_Staf:dgSelected(document.getElementById('dgManualAdd')).join('|'),
         Kecuali_ID_Staf:dgSelected(document.getElementById('dgManualExclude')).join('|'),Kecuali_Kategori:get('ExcludeCategory')};
       if(data.Jenis_Sumber==='JADUAL_SUBJEK'){try{data.Nilai_Syarat=dgScheduleValue();}catch(e){Swal.fire('Penapis diperlukan',String(e.message||e),'warning');return;}}
+      if(data.Jenis_Sumber==='JAWATAN_JK'){try{data.Nilai_Syarat=dgJkValue();data.Reference_Sesi=manualV3Year();}catch(e){Swal.fire('Penapis diperlukan',String(e.message||e),'warning');return;}}
       if(!data.Nama_Kumpulan){Swal.fire('Nama diperlukan','Sila isi nama kumpulan.','warning');return;}
       const confirm=await Swal.fire({title:'Simpan kumpulan dinamik?',text:'Perubahan definisi akan mempengaruhi senarai ahli semasa apabila modul lain menggunakan kumpulan ini.',showCancelButton:true,icon:'warning',confirmButtonText:'Simpan',cancelButtonText:'Batal'});
       if(!confirm.isConfirmed)return;
