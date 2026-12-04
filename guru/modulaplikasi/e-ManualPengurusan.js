@@ -439,17 +439,27 @@ async function fiManualRequest(request) {
       const added=proposed.filter(r=>!scopedOld.some(p=>key(p)===key(r)));
       const today=manualV3LocalToday_();
       const plannedStarts=[...new Set(removed.map(r=>r.Tarikh_Mula_Normal||manual72aDate(r.Tarikh_Mula)))];
-      const plannedDate=removed.length&&plannedStarts.length===1&&plannedStarts[0]>today&&removed.every(r=>{
-        const matches=added.filter(p=>slot(p)===slot(r)&&p.ID_Staf!==r.ID_Staf);
-        return matches.length===1&&!r.Tarikh_Tamat&&removed.filter(x=>slot(x)===slot(matches[0])&&x.ID_Staf!==matches[0].ID_Staf).length===1;
-      })?plannedStarts[0]:'';
+      // BB-0044: pure removal is also safe on the original future start date.
+      const futureMatches=[];
+      if(removed.length&&plannedStarts.length===1&&plannedStarts[0]>today&&removed.every(r=>!r.Tarikh_Tamat)){
+        for(const r of removed){
+          const matches=added.filter(p=>slot(p)===slot(r)&&p.ID_Staf!==r.ID_Staf);
+          if(matches.length===1&&removed.filter(x=>slot(x)===slot(matches[0])&&x.ID_Staf!==matches[0].ID_Staf).length===1)
+            futureMatches.push({old:r,rec:matches[0]});
+        }
+      }
+      const unmatchedAdd=added.filter(r=>!futureMatches.some(x=>x.rec===r));
+      const unmatchedRemoved=removed.filter(r=>!futureMatches.some(x=>x.old===r));
+      const plannedDate=removed.length&&plannedStarts.length===1&&plannedStarts[0]>today&&removed.every(r=>!r.Tarikh_Tamat)
+        &&unmatchedRemoved.every(r=>!unmatchedAdd.some(p=>p.Nama_Jawatankuasa===r.Nama_Jawatankuasa&&String(p.Tahun)===String(r.Tahun)))?plannedStarts[0]:'';
+      const plannedRemoval=plannedDate&&unmatchedRemoved.length>0;
       const suggestCorrection=!plannedDate&&sameScope&&changed&&starts.length===1&&!!starts[0];
       const initialDate=suggestCorrection?starts[0]:(plannedDate||(Number(year)>Number(today.slice(0,4))?year+'-01-01':today));
       const issues=audit.issues.filter(x=>x.level==='error');
-      const plannedNote=plannedDate?'<p class="text-emerald-700 font-bold mt-2">Pelantikan belum bermula. Pertukaran guru boleh berkuat kuasa pada tarikh asal '+manualV3Escape(plannedDate)+'. Guru lama direkod dalam sejarah.</p>':'';
+      const plannedNote=plannedRemoval?'<p class="text-emerald-700 font-bold mt-2">Pelantikan belum bermula. '+unmatchedRemoved.length+' pelantikan akan dibatalkan pada tarikh asal '+manualV3Escape(plannedDate)+'. Rekod asal disimpan sebagai Tidak Aktif tanpa tarikh tamat. '+(futureMatches.length?'Pertukaran guru yang sepadan juga akan disimpan.':'')+'</p>':plannedDate?'<p class="text-emerald-700 font-bold mt-2">Pelantikan belum bermula. Pertukaran guru boleh berkuat kuasa pada tarikh asal '+manualV3Escape(plannedDate)+'. Guru lama direkod dalam sejarah.</p>':'';
       const warning=(items.length===0)?'<p class="text-rose-600 font-extrabold mt-3">Semua rekod dalam skop ini akan dikosongkan.</p>':'';
       const response=await Swal.fire({icon:items.length?'question':'warning',title:'Semak Sebelum Simpan',
-        html:`<div class="text-left text-xs space-y-1"><p><strong>Bahagian:</strong> ${manualV3Escape(context)}</p><p><strong>Tahun:</strong> ${manualV3Escape(year)}</p><p><strong>Rekod lama dalam skop:</strong> ${before}</p><p><strong>Rekod baharu:</strong> ${items.length}</p><p><strong>Isu keseluruhan yang perlu semak:</strong> ${audit.issues.length} (${issues.length} kritikal)</p>${warning}${plannedNote}<div class="mt-3 border-t pt-3 space-y-2"><label class="block font-bold">Jenis simpanan</label><select id="v72aSaveMode" class="w-full p-2 border rounded-lg"><option value="PENGAGIHAN" ${suggestCorrection?'':'selected'}>Kemaskini Pengagihan</option><option value="PINDAAN_MAKLUMAT" ${suggestCorrection?'selected':''} ${before&&items.length?'':'disabled'}>Pindaan Maklumat / Ejaan</option></select><label class="block font-bold">Tarikh kuat kuasa</label><input id="v4Effective" type="date" value="${initialDate}" class="w-full p-2 border rounded-lg" required/><label class="block font-bold">Sebab perubahan</label><input id="v4Reason" type="text" value="${suggestCorrection?'Pembetulan maklumat / ejaan':'Kemaskini pengagihan'}" class="w-full p-2 border rounded-lg" maxlength="180" /></div><p class="text-slate-500 mt-3">Pindaan maklumat: gunakan tarikh mula asal. Staf, JK dan ID pelantikan kekal; pembetulan direkod dalam sejarah. Pertukaran guru: pilih Kemaskini Pengagihan. Jika tarikh mula asal masih belum tiba, guru bagi jawatan dan portfolio yang sama boleh ditukar pada tarikh asal (satu padanan unik). Jika pelantikan sudah bermula, pilih tarikh selepas tarikh mula asal.</p></div>`,
+        html:`<div class="text-left text-xs space-y-1"><p><strong>Bahagian:</strong> ${manualV3Escape(context)}</p><p><strong>Tahun:</strong> ${manualV3Escape(year)}</p><p><strong>Rekod lama dalam skop:</strong> ${before}</p><p><strong>Rekod baharu:</strong> ${items.length}</p><p><strong>Isu keseluruhan yang perlu semak:</strong> ${audit.issues.length} (${issues.length} kritikal)</p>${warning}${plannedNote}<div class="mt-3 border-t pt-3 space-y-2"><label class="block font-bold">Jenis simpanan</label><select id="v72aSaveMode" class="w-full p-2 border rounded-lg"><option value="PENGAGIHAN" ${suggestCorrection?'':'selected'}>Kemaskini Pengagihan</option><option value="PINDAAN_MAKLUMAT" ${suggestCorrection?'selected':''} ${before&&items.length?'':'disabled'}>Pindaan Maklumat / Ejaan</option></select><label class="block font-bold">Tarikh kuat kuasa</label><input id="v4Effective" type="date" value="${initialDate}" class="w-full p-2 border rounded-lg" required/><label class="block font-bold">Sebab perubahan</label><input id="v4Reason" type="text" value="${suggestCorrection?'Pembetulan maklumat / ejaan':'Kemaskini pengagihan'}" class="w-full p-2 border rounded-lg" maxlength="180" /></div><p class="text-slate-500 mt-3">Pindaan maklumat: gunakan tarikh mula asal. Staf, JK dan ID pelantikan kekal; pembetulan direkod dalam sejarah. Pertukaran guru: pilih Kemaskini Pengagihan. Jika tarikh mula asal masih belum tiba, guru bagi jawatan dan portfolio yang sama boleh ditukar pada tarikh asal (satu padanan unik). Untuk buang AJK yang belum mula, pilih Kemaskini Pengagihan pada tarikh mula asal; rekod dibatalkan, bukan dipadam kekal. Jika pelantikan sudah bermula, pilih tarikh selepas tarikh mula asal.</p></div>`,
         showCancelButton:true,confirmButtonText:items.length?'Sahkan & Simpan':'Ya, Kosongkan Skop',cancelButtonText:'Semak Semula',confirmButtonColor:items.length?'#047857':'#be123c',
         preConfirm:()=>{
           const date=document.getElementById('v4Effective')?.value||'';
@@ -488,6 +498,8 @@ async function fiManualRequest(request) {
       });
       const vacancies=[];const seen=new Set();
       roles.forEach(r=>{
+        // A cancelled planned appointment has never created an occupied post.
+        if(String(r.Status||'').toLowerCase()==='tidak aktif'&&!r.Tarikh_Tamat&&String(r.Sebab_Perubahan||'').startsWith('Pembatalan sebelum kuat kuasa: '))return;
         const st=byId.get(String(r.ID_Staf||''));
         const end=String(r.Tarikh_Tamat||'').slice(0,10),endStaff=String(st?.Tarikh_Keluar||'').slice(0,10);
         const retired=String(r.Status||'Aktif').toLowerCase()!=='aktif'||String(st?.Status||'Aktif').toLowerCase()!=='aktif';
