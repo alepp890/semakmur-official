@@ -919,34 +919,55 @@ async function fiManualRequest(request) {
       if(typeof v5FilterAjkChoices==='function')v5FilterAjkChoices();
     }
 
-    // V6.2: AJK — pilih sumber dahulu, bukan satu dropdown campur berpuluh-puluh item.
-    // Sumber "Penyelaras JK Lain" ialah pilihan pantas (snapshot), BUKAN hubungan
-    // dinamik: penukaran penyelaras JK sumber kelak tidak menukar rekod AJK ini.
+    // BB-0053: pilihan jawatan JK lain ialah snapshot, bukan pautan dinamik.
+    // Salin ID penyandang dan cadangan portfolio; sekatan ID BB-0052 kekal.
+    function v62AjkRoleMode(mode) {
+      return ['penyelaras','setiausaha','ajk'].includes(mode);
+    }
+    function v62AjkRoleMatches(mode,title) {
+      const role=String(title||'').trim().replace(/\s+/g,' ');
+      if (mode==='penyelaras') return /^(penyelaras|ketua panitia)(\b|$)/i.test(role);
+      if (mode==='setiausaha') return /^(?:(?:naib|penolong)\s+)?(?:setia\s*usaha|s\.?\s*u\.?)(?=\s|$)/i.test(role);
+      if (mode==='ajk') return /^(?:ajk|ahli\s+jawatankuasa)(\b|$)/i.test(role);
+      return false;
+    }
     function v62AjkOptions(mode) {
       if (mode === 'kumpulan') return SPECIAL_GROUPS.map(g => ({
         id: String(g.ID_Staf || ''),
         label: String(g.Nama_Penuh || g.Nama_Kumpulan || ''),
         portfolio: ''
       })).filter(x => x.id);
-      if (mode === 'penyelaras') {
+      if (v62AjkRoleMode(mode)) {
         const seen = new Set();
+        const current=String(activeSubJkName||'').trim().toLowerCase();
+        // Katalog sesi digunakan untuk SU/AJK, termasuk JK Induk. Sumber
+        // penyelaras lama dikekalkan untuk keserasian pelantikan sedia ada.
+        const committees=new Set([
+          ...ALL_JAWATANKUASA.map(j=>j.Nama_Jawatankuasa),
+          ...['Pentadbiran','Kurikulum','Hal Ehwal Murid','Kokurikulum'].map(c=>'JK Induk '+c)
+        ].map(x=>String(x||'').trim().toLowerCase()));
         return manualV3CurrentRoles()
-          .filter(r => /^(penyelaras|ketua panitia)(\b|\s|$)/i.test(String(r.Peranan || '')) &&
-            String(r.Nama_Jawatankuasa || '').trim().toLowerCase() !== String(activeSubJkName).trim().toLowerCase())
+          .filter(r => {
+            const jk=String(r.Nama_Jawatankuasa||'').trim().toLowerCase();
+            return jk&&jk!==current&&v62AjkRoleMatches(mode,r.Peranan)&&(mode==='penyelaras'||committees.has(jk));
+          })
           .map(r => {
             const id = String(r.ID_Staf || '').trim();
             const guru = ALL_STAF.find(s => String(s.ID_Staf) === id && String(s.Status || 'Aktif').toLowerCase() === 'aktif');
+            const group = mode==='penyelaras'?null:SPECIAL_GROUPS.find(g=>String(g.ID_Staf)===id);
+            const holder=guru||group;
+            if(!id||!holder)return null;
             const jk = String(r.Nama_Jawatankuasa || '').trim();
-            const role = String(r.Peranan || 'Penyelaras').trim();
+            const role = String(r.Peranan || '').trim();
             const cleanJk = jk.replace(/^Jawatankuasa\s+/i, '').replace(/^JK\s+/i, '');
             return {
               id: id,
-              label: `${role} ${cleanJk} — ${guru?.Nama_Penuh || ''}`,
+              label: `${role} ${cleanJk} — ${holder.Nama_Penuh || holder.Nama_Kumpulan || id}`,
               portfolio: `${role} ${cleanJk}`.trim(),
               key: id + '|' + jk + '|' + role
             };
           })
-          .filter(x => x.id && x.label && ALL_STAF.some(s => String(s.ID_Staf) === x.id && String(s.Status || 'Aktif').toLowerCase() === 'aktif'))
+          .filter(Boolean)
           .filter(x => { if (seen.has(x.key)) return false; seen.add(x.key); return true; })
           .sort((a,b)=>a.label.localeCompare(b.label,'ms'));
       }
@@ -984,8 +1005,8 @@ async function fiManualRequest(request) {
       // Selepas render pertama, pilihan sebenar sentiasa diambil daripada select.
       delete row.dataset.selectedId;
       const hint = row.querySelector('[data-ajk-help]');
-      if (hint) hint.textContent = mode === 'penyelaras'
-        ? 'Mengambil penyelaras/ketua panitia yang telah dilantik untuk sesi ini. Pilihan disalin sebagai AJK, bukan hubungan automatik.'
+      if (hint) hint.textContent = v62AjkRoleMode(mode)
+        ? 'Mengambil '+({penyelaras:'penyelaras/ketua panitia',setiausaha:'setiausaha/SU',ajk:'AJK'}[mode])+' JK lain yang aktif bagi sesi ini. Pilihan disalin sebagai AJK, bukan hubungan automatik.' 
         : mode === 'kumpulan' ? 'Pilih satu kumpulan dinamik yang berdaftar.'
         : 'Taip sebahagian nama untuk tapis senarai guru.';
     }
@@ -1007,7 +1028,7 @@ async function fiManualRequest(request) {
     function v62AjkSelected(el) {
       const row = el.closest('[data-ajk-row]');
       if (!row) return;
-      if (row.querySelector('[data-ajk-source]')?.value === 'penyelaras' && el.value) {
+      if (v62AjkRoleMode(row.querySelector('[data-ajk-source]')?.value) && el.value) {
         const task = row.querySelector('[data-ajk-tugas-khas="true"]');
         const suggested = el.selectedOptions[0]?.dataset?.portfolio || '';
         if (task && suggested) task.value = suggested;
@@ -1028,10 +1049,12 @@ async function fiManualRequest(request) {
       div.innerHTML = `
         <div class="flex flex-wrap gap-2 items-center">
           <select data-ajk-source="true" onchange="v62AjkSourceChanged(this)"
-            aria-label="Sumber pilihan AJK" class="w-[160px] max-w-full p-2 bg-white border border-slate-300 rounded-xl font-bold text-xs text-slate-800">
+            aria-label="Sumber pilihan AJK" class="w-[200px] max-w-full p-2 bg-white border border-slate-300 rounded-xl font-bold text-xs text-slate-800">
             <option value="guru" ${!group?'selected':''}>Guru Individu</option>
             <option value="kumpulan" ${group?'selected':''}>Kumpulan</option>
             <option value="penyelaras">Penyelaras JK Lain</option>
+            <option value="setiausaha">Setiausaha JK Lain</option>
+            <option value="ajk">AJK JK Lain</option>
           </select>
           <input data-ajk-search="true" type="search" oninput="v62AjkRefreshOptions(this.closest('[data-ajk-row]'))"
             placeholder="Cari nama / jawatankuasa…" aria-label="Cari pilihan AJK"
@@ -4101,14 +4124,6 @@ function v6HtmlBlocks(rec){
   return `<p class="para">${v6Esc(b.teks||'').replace(/\n/g,'<br/>')}</p>`;
  }).join('');
 }
-function v6PtForPrint(rules,role,committee,year){
- const name=String(role||'').trim().toLowerCase(),jk=String(committee||'').trim().toLowerCase();
- const matches=rules.filter(t=>t.Status==='Aktif'&&(String(t.Sesi)==='SEMUA'||String(t.Sesi)===year)&&
-  (t.Nama_Jawatankuasa==='*'||String(t.Nama_Jawatankuasa).toLowerCase()===jk)&&
-  (t.Kaedah_Padanan==='AWALAN'?name.startsWith(String(t.Peranan).toLowerCase()):name===String(t.Peranan).toLowerCase()));
- matches.sort((a,b)=>{const s=x=>(x.Sesi==='SEMUA'?0:10)+(x.Nama_Jawatankuasa==='*'?0:5)+(x.Kaedah_Padanan==='AWALAN'?0:3)+String(x.Peranan).length/100;return s(b)-s(a);});
- return matches.length?String(matches[0].Mata_Merit):'—';
-}
 window.v4PrintManualBook=async function(){
  const year=manualV3Year();const w=window.open('','_blank');
  if(!w){Swal.fire('Popup disekat','Benarkan popup bagi laman ini untuk mencetak buku.','warning');return;}
@@ -4117,8 +4132,7 @@ window.v4PrintManualBook=async function(){
   const records=(ALL_BUKU||[]).filter(r=>String(r.Tahun)===year&&r.Status==='Lengkap').sort((a,b)=>Number(a.Susunan||99)-Number(b.Susunan||99));
   const assetIds=[...new Set(records.flatMap(rec=>v6BookBlocks(rec).filter(b=>b.assetId).map(b=>b.assetId)))];
   await v6FetchImages(assetIds);
-  const merit=await postToBackend({action:'manualV6MeritRead',data:{}});
-  const meritRules=merit.success?merit.data||[]:[];
+  if(manualV3Year()!==year)throw Error('Sesi sekolah telah berubah. Sila cetak semula.');
   const rows=manualV3CurrentRoles(),staff=sortStafList(ALL_STAF.filter(s=>String(s.Status||'Aktif').toLowerCase()==='aktif'));
   const sections=[];const add=(title,chapter,content,klass='')=>sections.push({title,chapter,content,klass});
   const text=(s)=>v6Esc(s);const table=(headers,data)=>`<table><thead><tr>${headers.map(x=>'<th>'+text(x)+'</th>').join('')}</tr></thead><tbody>${data.map(row=>'<tr>'+row.map(x=>'<td>'+text(x)+'</td>').join('')+'</tr>').join('')}</tbody></table>`;
@@ -4129,21 +4143,37 @@ window.v4PrintManualBook=async function(){
   add('Isi Kandungan','Isi Kandungan',`<div class="toc">${[...new Set(chapters)].map((c,i)=>`<div><b>${i+1}.</b> ${text(c)}</div>`).join('')}</div><p class="hint">Isi kandungan disusun mengikut bahagian. Nombor halaman sebenar boleh diaktifkan dalam pilihan cetakan pelayar.</p>`,'tocpage');
   records.filter(r=>r.Slug!=='muka_depan').forEach(r=>add(r.Tajuk,r.Tajuk,v6HtmlBlocks(r)));
   add('Direktori Staf','Direktori Staf',table(['Bil.','Nama Staf','Kategori'],staff.map((s,i)=>[i+1,s.Nama_Penuh,s.Kategori_Staf])));
-  const v6PrintName=id=>{const group=ALL_DYNAMIC_GROUPS.find(g=>String(g.ID_Kumpulan)===String(id));return group?group.Nama_Kumpulan+' (kumpulan dinamik)':manualV3StaffName(id);};
+  const v6PrintName=id=>{const group=ALL_DYNAMIC_GROUPS.find(g=>String(g.ID_Kumpulan)===String(id));return group?group.Nama_Kumpulan:manualV3StaffName(id);};
   ['Pentadbiran','Kurikulum','Hal Ehwal Murid','Kokurikulum'].forEach(cat=>{
-    const jks=v4SortedJK(cat);
-    if(!v66IndukEntries(cat).length)return;
-    // BB-0051: wakil pertama JK kecil, sama seperti paparan induk dan label khusus.
-    const ringkasan=v66IndukEntries(cat).map(entry=>{
-      const {label,holder}=v7313IndukEntry_(entry,rows,v6PrintName);
-      return [label+(entry.cross?' [Rujukan: '+entry.j.Kategori_Pengurusan+']':''),holder||'Belum Diisi'];
-    });
-    add('Wakil Jawatankuasa dalam JK Induk '+cat,'Jawatankuasa & Pelantikan',table(['Jawatan / Label Paparan','Nama Penyandang'],ringkasan));
+    const jks=v4SortedJK(cat),entries=v66IndukEntries(cat);
+    const induk='JK Induk '+cat;
+    // Hierarki automatik sama seperti paparan JK; jangan guna rekod auto lama.
+    // Jawatan manual ditarik hanya daripada pelantikan rasmi sesi yang dipilih.
+    const leadership=[
+      ['Pengerusi',v5AdminByCategory('Guru Besar')?.Nama_Penuh||'Belum Diisi',''],
+      ...v5SupervisorNames(cat).map((name,i)=>['Naib Pengerusi '+(i+1),name,'']),
+      ...rows.filter(r=>r.Nama_Jawatankuasa===induk&&!manual731AutoRole(r.Peranan))
+        .sort((a,b)=>(String(a.Peranan).toLowerCase()==='setiausaha'?-1:0)-(String(b.Peranan).toLowerCase()==='setiausaha'?-1:0))
+        .map(r=>[r.Peranan,v6PrintName(r.ID_Staf),r.Skop_Tugas_Kelas])
+    ];
+    // Nama dan susunan seksyen mengikut paparan induk sedia ada, termasuk rujukan silang.
+    const names=[...new Set([...v66Sections(cat).map(s=>s.Nama_Seksyen),...entries.map(e=>e.section)])];
+    const grouped=names.map(sec=>{
+      const members=entries.filter(e=>e.section===sec);
+      if(!members.length)return '';
+      const ringkasan=members.map(entry=>{
+        const {label,holder}=v7313IndukEntry_(entry,rows,v6PrintName);
+        return [label+(entry.cross?' [Rujukan: '+entry.j.Kategori_Pengurusan+']':''),holder||'Belum Diisi'];
+      });
+      return `<div class="keep-block"><h3 class="induk-section-title">${text(sec)}</h3>${table(['Jawatan / Label Paparan','Nama Penyandang'],ringkasan)}</div>`;
+    }).join('');
+    add(induk,'Jawatankuasa & Pelantikan',
+      `<div class="keep-block">${table(['Jawatan / Peranan','Nama Penyandang','Skop Tugas'],leadership)}</div>${grouped}`,'indukpage');
     jks.forEach(j=>{
       const assigned=rows.filter(x=>x.Nama_Jawatankuasa===j.Nama_Jawatankuasa);
       const content=`<div class="meta">${text(cat)} · ${text(j.Seksyen||cat)}</div>`+
-        table(['Bil.','Jawatan / Peranan','Nama / Kumpulan','Skop Tugas','Merit*'],assigned.map((r,i)=>[i+1,r.Peranan,v6PrintName(r.ID_Staf),r.Skop_Tugas_Kelas,v6PtForPrint(meritRules,r.Peranan,r.Nama_Jawatankuasa,year)]));
-      add(j.Nama_Jawatankuasa,'Jawatankuasa & Pelantikan',content);
+        (assigned.length?table(['Bil.','Jawatan / Peranan','Nama / Kumpulan','Skop Tugas'],assigned.map((r,i)=>[i+1,r.Peranan,v6PrintName(r.ID_Staf),r.Skop_Tugas_Kelas])):'<p class="hint">Belum ada pelantikan bagi sesi ini.</p>');
+      add(j.Nama_Jawatankuasa,'Jawatankuasa & Pelantikan',content,'jk-block');
     });
   });
   const kelas=ALL_LOKASI.filter(l=>String(l.Kategori||'').toLowerCase()==='kelas'&&String(l.Status||'Aktif').toLowerCase()==='aktif');
@@ -4154,17 +4184,30 @@ window.v4PrintManualBook=async function(){
    *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;background:#e5e7eb;font-size:10pt}
    .tools{background:#212a36;color:#fff;padding:12px 24px;position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:10px}
    button{border:0;border-radius:9px;padding:10px 17px;background:#be123c;color:white;font-weight:700;cursor:pointer}
-   .section{background:white;width:210mm;min-height:230mm;padding:18mm 16mm;margin:14px auto;box-shadow:0 4px 24px #0002;break-before:page;page-break-before:always}
-   .section:first-of-type{break-before:auto;page-break-before:auto}.section-head{border-bottom:2px solid #334155;padding-bottom:6mm;margin-bottom:7mm}
+   .section{background:white;width:210mm;padding:12mm 16mm;margin:10px auto;box-shadow:0 4px 24px #0002}
+   .coverpage{min-height:230mm;padding:18mm 16mm}.section-head{border-bottom:2px solid #334155;padding-bottom:6mm;margin-bottom:7mm}
    .section-head .school{font-size:8pt;color:#64748b;letter-spacing:.08em}.section-head h2{font-size:16pt;margin:6px 0 0;color:#24384b}
-   .meta{font-size:9pt;color:#64748b;margin-bottom:10px}.para{line-height:1.6;white-space:normal;margin:0 0 11px}h3{font-size:12pt;color:#1d3555;margin:18px 0 8px}
+   .induk-section-title{background:#e8edf2;color:#24384b;border-left:3px solid #334155;padding:6px 8px;margin:8px 0 0;font-size:10pt}.meta{font-size:9pt;color:#64748b;margin-bottom:10px}.para{line-height:1.6;white-space:normal;margin:0 0 11px}h3{font-size:12pt;color:#1d3555;margin:18px 0 8px}
    figure{margin:16px auto 20px;text-align:center;break-inside:avoid;page-break-inside:avoid}figure img{max-width:100%;max-height:220mm;width:auto;height:auto;object-fit:contain}figcaption{font-size:9pt;color:#64748b;margin-top:5px}
    table{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:1.4;margin:10px 0 16px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #d6dbe1;padding:6px;vertical-align:top;overflow-wrap:anywhere}th{background:#e8edf2;color:#24384b;text-align:left}p,li{overflow-wrap:anywhere}ul{padding-left:20px}li{margin:4px 0}
    .cover{text-align:center;padding-top:23mm}.cover .logo{max-height:42mm;max-width:42mm;object-fit:contain}.cover h1{font-size:27pt;line-height:1.25;margin:22mm 0 14mm;color:#24384b}.cover .year{padding:12px;background:#24384b;color:white;font-size:15pt;border-radius:10px;max-width:110mm;margin:0 auto 15mm}.cover .eyebrow{font-size:13pt;font-weight:bold;margin-top:8mm}
    .toc div{border-bottom:1px dotted #94a3b8;padding:8px 0}.toc b{display:inline-block;width:26px}.hint,.warn{font-size:9pt;color:#64748b}.warn{color:#9a3412}.rule{border:0;border-top:1px solid #cbd5e1;margin:16px 0}
    @page{size:A4 portrait;margin:15mm 14mm}
-   @media print{html,body{background:white;margin:0}.tools{display:none!important}.section{width:auto;min-height:0;padding:0;margin:0;box-shadow:none}.section:first-of-type{break-before:auto}.section-head{margin-top:0}a{color:inherit;text-decoration:none}thead{display:table-header-group}tr,figure{break-inside:avoid}}
-   </style></head><body><div class="tools"><div><b>Pratonton Buku Manual ${text(year)}</b> <small>· Kandungan panjang akan bersambung ke halaman seterusnya</small></div><button onclick="window.print()">Cetak / Simpan PDF</button></div>${sections.map(p=>`<section class="section ${p.klass}"><div class="section-head"><div class="school">SK SEGAMBUT MAKMUR · BUKU MANUAL ${text(year)}</div>${p.klass==='coverpage'?'':`<h2>${text(p.title)}</h2>`}</div>${p.content}</section>`).join('')}</body></html>`;
+   @media print{
+    html,body{background:white;margin:0}.tools{display:none!important}
+    .section{width:auto;min-height:0;padding:0;margin:0 0 5mm;box-shadow:none;break-before:auto;page-break-before:auto}
+    .section:last-child{margin-bottom:0}
+    .coverpage{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}
+    .section.jk-block,.keep-block{break-inside:avoid;page-break-inside:avoid}
+    .section-head{margin-top:0;padding-bottom:2.5mm;margin-bottom:3mm;break-after:avoid;page-break-after:avoid}
+    .induk-section-title,h3,.meta{break-after:avoid;page-break-after:avoid}
+    .meta{margin-bottom:4px}
+    table{margin:5px 0 8px}thead{display:table-header-group;break-after:avoid;page-break-after:avoid}
+    tr,figure{break-inside:avoid;page-break-inside:avoid}
+    p,li{orphans:2;widows:2}
+    a{color:inherit;text-decoration:none}
+   }
+   </style></head><body><div class="tools"><div><b>Pratonton Buku Manual ${text(year)}</b> <small>· Susunan padat · Blok JK dikekalkan jika muat satu halaman</small></div><button onclick="window.print()">Cetak / Simpan PDF</button></div>${sections.map(p=>`<section class="section ${p.klass}"><div class="section-head"><div class="school">SK SEGAMBUT MAKMUR · BUKU MANUAL ${text(year)}</div>${p.klass==='coverpage'?'':`<h2>${text(p.title)}</h2>`}</div>${p.content}</section>`).join('')}</body></html>`;
   w.document.open();w.document.write(html);w.document.close();
  }catch(ex){w.document.open();w.document.write('<!doctype html><html lang="ms"><meta charset="utf-8"><body style="font-family:Arial;padding:30px"><h2>Cetakan gagal disediakan</h2><p>'+v6Esc(ex.message||ex)+'</p></body></html>');w.document.close();Swal.fire('Ralat Cetakan',String(ex.message||ex),'error');}
 };
