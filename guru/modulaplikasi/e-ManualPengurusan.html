@@ -189,16 +189,16 @@
           <div class="flex flex-wrap justify-between gap-3 items-center">
             <h3 class="font-bold text-sm">Carian semua peranan staf</h3>
             <div class="flex gap-2 flex-wrap">
-              <input id="auditSearchInput" oninput="renderAuditPerananV3()" placeholder="Cari nama guru, JK, tugas atau kelas…" class="border border-slate-300 rounded-xl p-2 text-xs w-64 max-w-full"/>
+              <input id="auditSearchInput" oninput="renderAuditPerananV3()" placeholder="Cari nama samaran, ID, JK atau tugas…" class="border border-slate-300 rounded-xl p-2 text-xs w-64 max-w-full"/>
               <select id="auditCategoryFilter" onchange="renderAuditPerananV3()" class="border border-slate-300 rounded-xl p-2 text-xs"><option value="">Semua kategori</option><option>Kurikulum</option><option>Hal Ehwal Murid</option><option>Kokurikulum</option></select>
             </div>
           </div>
-          <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100 text-slate-700"><tr><th class="p-3">Staf</th><th class="p-3">Jawatankuasa</th><th class="p-3">Peranan</th><th class="p-3">Skop / Kelas</th><th class="p-3">Status</th></tr></thead><tbody id="auditPerananRows"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100 text-slate-700"><tr><th class="p-3">Nama samaran</th><th class="p-3">Jawatankuasa</th><th class="p-3">Peranan</th><th class="p-3">Skop / Kelas</th><th class="p-3">Status</th></tr></thead><tbody id="auditPerananRows"></tbody></table></div>
           <p id="auditResultCount" class="text-xs text-slate-500"></p>
         </section>
         <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
           <div><h3 class="font-bold text-sm">Taburan Beban Tugasan Guru</h3><p class="text-xs text-slate-500 mt-1">Bilangan pengagihan mengikut staf bagi sesi dipilih. Digunakan untuk pertimbangan pentadbir, bukan penilaian prestasi.</p></div>
-          <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100"><tr><th class="p-3">Guru</th><th class="p-3">Jumlah peranan</th><th class="p-3">Taburan jawatankuasa</th></tr></thead><tbody id="auditWorkloadRows"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-100"><tr><th class="p-3">Nama samaran</th><th class="p-3">Jumlah peranan</th><th class="p-3">Taburan jawatankuasa</th></tr></thead><tbody id="auditWorkloadRows"></tbody></table></div>
         </section>
         <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
           <div class="flex justify-between items-center"><h3 class="font-bold text-sm">Riwayat Simpanan</h3><button onclick="loadManualV3History()" class="bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs rounded-xl font-semibold">Lihat riwayat</button></div>
@@ -249,12 +249,12 @@
           </div>
           <div class="flex flex-wrap items-end gap-3">
             <label class="text-xs font-bold">Unit<select id="v737StatsUnit" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="">Keseluruhan sekolah</option></select></label>
-            <label class="text-xs font-bold">Paparan<select id="v739StatsView" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="hierarchy">Hierarki jawatan</option><option value="unit">Pecahan 4 unit</option></select></label>
+            <label class="text-xs font-bold">Paparan<select id="v739StatsView" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="hierarchy">Ringkasan jawatan</option><option value="section">Semak seksyen</option><option value="unit">Pecahan 4 unit</option></select></label>
             <label id="v739StatsSortWrap" class="text-xs font-bold">Susun mengikut<select id="v739StatsSort" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="JK_TOTAL">Jumlah JK (tanpa tugas khas)</option></select></label>
-            <label id="v739StatsFilterWrap" class="text-xs font-bold">Semak pengagihan<select id="v739StatsFilter" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="all">Semua guru</option><option value="both">Pegang Ketua dan SU</option><option value="same">Ketua dan SU dalam JK sama</option></select></label>
+            <label id="v739StatsFilterWrap" class="text-xs font-bold">Semak pengagihan<select id="v739StatsFilter" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="all">Semua guru</option><option value="zero">Tiada pengisian</option><option value="both">Pegang Ketua dan SU</option><option value="same">Ketua dan SU dalam JK sama</option></select></label>
             <label class="text-xs font-bold">Tarikh rujukan ahli kumpulan<input id="v737StatsDate" type="date" class="v6-input block mt-2" onchange="v737StatsInvalidate()" /></label>
             <button id="v737StatsRefresh" type="button" class="v6-button-main" onclick="v737StatsLoad()"><i class="fa-solid fa-calculator"></i> Kira Statistik</button>
-            <label class="text-xs font-bold flex-1">Cari guru<input type="search" id="v737StatsSearch" class="v6-input block mt-2 w-full" placeholder="Nama, ID atau kategori guru" oninput="v737StatsRender()"/></label>
+            <label class="text-xs font-bold flex-1">Cari guru<input type="search" id="v737StatsSearch" class="v6-input block mt-2 w-full" placeholder="Nama samaran, ID atau kategori guru" oninput="v737StatsRender()"/></label>
           </div>
           <p class="v6-note">Kiraan ialah jumlah pengisian sebenar bagi setiap guru aktif (termasuk GB/GPK); bukan tahap kepentingan jawatan. Tarikh rujukan digunakan untuk menyemak ahli kumpulan, bukan untuk menyembunyikan pengisian sesi akan datang.</p>
           <div id="v737StatsResult" aria-live="polite">Klik Kira Statistik untuk melihat keputusan.</div>
@@ -287,7 +287,7 @@
         <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
           <h3 class="font-extrabold text-base">Analisis Keadilan Pelantikan — Sesi <span class="lblTahunSpan">2027</span></h3>
           <div class="flex items-end flex-wrap gap-3"><label class="text-xs font-bold">Tarikh Rujukan<input id="v6MeritDate" type="date" class="v6-input block mt-2" /></label><button type="button" onclick="v6MeritPreview()" class="v6-button-main"><i class="fa-solid fa-calculator"></i> Kira & Semak Mata</button></div>
-          <div id="v6MeritReport"><p class="v6-note">Pilih tarikh dan klik Kira & Semak Mata untuk melihat kedudukan guru mengikut beban pelantikan.</p></div>
+          <details class="v6-note"><summary class="cursor-pointer font-bold">Cadangan mata mengikut hierarki (rujukan sahaja)</summary><p class="mt-2">Induk 10 · Penyelaras/Ketua JK kecil 8 · Setiausaha/Penolong 7 · AJK 3 · Tugas Khas 5 · Lain-lain 3. Sahkan melalui Tetapan Baharu; tiada peraturan merit diubah secara automatik.</p></details><div id="v6MeritReport"><p class="v6-note">Pilih tarikh dan klik Kira & Semak Mata untuk melihat kedudukan guru mengikut beban pelantikan.</p></div>
         </section>
       </div>
 
@@ -1042,6 +1042,6 @@
 
   
 
-  <script src="e-ManualPengurusan.js?v=7.3.9-bb0047"></script>
+  <script src="e-ManualPengurusan.js?v=7.3.11-bb0049"></script>
 </body>
 </html>
