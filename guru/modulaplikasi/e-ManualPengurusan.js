@@ -196,6 +196,7 @@ async function fiManualRequest(request) {
           else{renderSidebarMenu('category',activeCategoryInduk);openIndukOverview(activeCategoryInduk);}
         }else if(!document.getElementById('viewV4Order')?.classList.contains('hidden'))v4DrawOrder();
         else if(!document.getElementById('viewStatistikJawatan')?.classList.contains('hidden'))v737OpenStats();
+        else if(!document.getElementById('viewMeritPelantikan')?.classList.contains('hidden'))v6OpenMerit();
       }finally{sel.disabled=false;}
 
     }
@@ -3642,6 +3643,7 @@ window.v737OpenStats=function(evt=null){
  const year=manualV3Year(),date=v737StatsEl('v737StatsDate');
  date.min=year+'-01-01';date.max=year+'-12-31';date.value=v737StatsDate(year);
  v737StatsEl('v737StatsSearch').value='';v737StatsEl('v737StatsUnit').value='';
+ for(const [id,val] of [['v739StatsView','hierarchy'],['v739StatsSort','JK_TOTAL'],['v739StatsFilter','all']]){const el=v737StatsEl(id);if(el)el.value=val;}
  return v737StatsLoad();
 };
 window.v737StatsInvalidate=function(){
@@ -3659,12 +3661,12 @@ window.v737StatsLoad=async function(){
    const r=await postToBackend({action:'manualV6MeritPreview',data:{mode:'STATISTIK_JAWATAN',sesi:year,tarikh:date}});
    if(request!==V737_STATS_REQ||manualV3Year()!==year||v737StatsEl('v737StatsDate').value!==date)return;
    if(!r?.success)throw Error(r?.error||'Statistik gagal dikira.');
-   if(r.statsSchema!==1||r.sesi!==year||r.tarikh!==date||!Array.isArray(r.ranking))throw Error('Backend BB-0045 belum diterbitkan atau keputusan tidak sepadan. Deploy versi baharu dan muat semula.');
+   if(r.statsSchema!==1||r.hierarchySchema!==1||!Array.isArray(r.hierarchyClasses)||r.sesi!==year||r.tarikh!==date||!Array.isArray(r.ranking))throw Error('Backend BB-0047 belum diterbitkan atau keputusan tidak sepadan. Deploy versi baharu dan muat semula.');
    V737_STATS=r;
    const selector=v737StatsEl('v737StatsUnit'),selected=selector.value;
    selector.innerHTML='<option value="">Keseluruhan sekolah</option>'+r.units.map(u=>'<option value="'+v6Esc(u)+'">'+v6Esc(u)+'</option>').join('');
    selector.value=r.units.includes(selected)?selected:'';
-   v737StatsRender();
+   v739SyncStatsControls_(r);v737StatsRender();
  }catch(e){if(request===V737_STATS_REQ&&manualV3Year()===year)box.textContent='Gagal mengira statistik: '+String(e.message||e);}
  finally{if(request===V737_STATS_REQ)refresh.disabled=false;}
 };
@@ -3674,10 +3676,79 @@ function v737StatsRank(r,unit){
  let prev=null,rank=0;
  return sorted.map((g,i)=>{const n=cnt(g);if(prev!==n)rank=i+1;prev=n;return {...g,rank,n};});
 }
+
+// BB-0047 — count the equivalent committee levels separately from special duties.
+function v739HierarchyRows_(r,unit,sort='total'){
+ const normalize=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
+ const rows=r.ranking.map(g=>{
+   const duties=g.peranan.filter(d=>!unit||d.unit===unit);
+   const counts=Object.fromEntries(r.hierarchyClasses.map(c=>[c.id,0]));
+   const committees=new Map();
+   for(const d of duties){
+     const category=Object.prototype.hasOwnProperty.call(counts,d.kelasJawatan)?d.kelasJawatan:'LAIN';
+     counts[category]++;
+     if(category!=='KETUA'&&category!=='SU')continue;
+     const key=JSON.stringify([normalize(d.unit),normalize(d.jawatankuasa)]);
+     const jk=committees.get(key)||{unit:d.unit,nama:d.jawatankuasa,ketua:false,su:false};
+     if(category==='KETUA')jk.ketua=true;else jk.su=true;committees.set(key,jk);
+   }
+   const overlap=[...committees.values()].filter(j=>j.ketua&&j.su);
+   const both=counts.KETUA>0&&counts.SU>0;
+   const jkTotal=duties.length-counts.KHAS;
+   const n=sort==='PIMPINAN'?counts.KETUA+counts.SU:sort==='JK_TOTAL'?jkTotal:sort==='total'?duties.length:(counts[sort]||0);
+   return {...g,duties,counts,overlap,both,n,jkTotal,total:duties.length};
+ }).sort((a,b)=>b.n-a.n||a.Nama_Penuh.localeCompare(b.Nama_Penuh,'ms')||a.ID_Staf.localeCompare(b.ID_Staf));
+ let prev=null,rank=0;
+ return rows.map((g,i)=>{if(g.n!==prev)rank=i+1;prev=g.n;return {...g,rank};});
+}
+function v739StatsHierarchyView_(){return v737StatsEl('v739StatsView')?.value==='hierarchy';}
+function v739StatsSort_(){return v737StatsEl('v739StatsSort')?.value||'total';}
+function v739SyncStatsControls_(r){
+ const sort=v737StatsEl('v739StatsSort');
+ if(!sort)return;
+ const prev=sort.value;
+ sort.innerHTML='<option value="JK_TOTAL">Jumlah JK (tanpa tugas khas)</option><option value="total">Jumlah semua jawatan</option><option value="PIMPINAN">Penyelaras + SU JK kecil</option>'+
+   r.hierarchyClasses.map(c=>'<option value="'+v6Esc(c.id)+'">'+v6Esc(c.label)+'</option>').join('');
+ sort.value=['JK_TOTAL','total','PIMPINAN',...r.hierarchyClasses.map(c=>c.id)].includes(prev)?prev:'JK_TOTAL';
+}
+function v739HierarchyRender_(r,unit,complete,query){
+ const E=v6Esc,sort=v739StatsSort_(),filter=v737StatsEl('v739StatsFilter')?.value||'all';
+ const all=v739HierarchyRows_(r,unit,sort);
+ const gName=g=>[g.Nama_Penuh,g.ID_Staf,g.Kategori_Staf].some(x=>String(x||'').toLowerCase().includes(query));
+ const rows=all.filter(g=>(!query||gName(g))&&(filter==='all'||(filter==='both'&&g.both)||(filter==='same'&&g.overlap.length)));
+ const number=(n,lower=!complete)=>(lower?'≥ ':'')+String(n);
+ const both=all.filter(g=>g.both).length,same=all.filter(g=>g.overlap.length).length;
+ const sortName=sort==='PIMPINAN'?'Penyelaras + SU JK kecil':sort==='JK_TOTAL'?'Jumlah JK (tanpa tugas khas)':sort==='total'?'Jumlah semua jawatan':r.hierarchyClasses.find(c=>c.id===sort)?.label||'Jumlah';
+ const max=all[0]?.n||0,top=max?all.filter(g=>g.n===max).map(g=>g.Nama_Penuh):[];
+ const cards=r.hierarchyClasses.map(c=>{
+   const total=all.reduce((n,g)=>n+g.counts[c.id],0),teachers=all.filter(g=>g.counts[c.id]>0).length;
+   return '<div class="rounded-xl border border-slate-200 p-3 '+(sort===c.id?'bg-teal-50':'bg-slate-50')+'"><p class="text-xs font-bold text-slate-500">'+E(c.group)+'</p><b class="text-xs">'+E(c.label)+'</b><p class="font-extrabold text-xl mt-1">'+number(total)+'</p><small>'+number(teachers)+' guru</small></div>';
+ }).join('');
+ const details=g=>g.duties.length?'<details class="text-xs"><summary class="cursor-pointer text-teal-700 font-bold">Lihat '+g.total+' jawatan</summary><ul class="space-y-1 mt-2">'+g.duties.map(d=>'<li class="border-b border-slate-100 pb-1"><b>'+E(d.jawatan)+'</b> · '+E(d.jawatankuasa)+'<br><span class="text-slate-500">'+E(d.unit)+(d.portfolio?' · '+E(d.portfolio):'')+(d.kumpulan?.length?' · '+E(d.kumpulan.join(', ')):'')+'</span></li>').join('')+'</ul></details>':'<span class="text-xs text-slate-500">Tiada jawatan</span>';
+ const tableRows=rows.map(g=>{
+   const alerts=(g.overlap.length?'<div class="text-rose-700 font-bold text-xs">Ketua & SU dalam JK sama: '+g.overlap.map(x=>E(x.nama)+' ('+E(x.unit)+')').join('; ')+'</div>':g.both?'<div class="text-amber-700 font-bold text-xs">Pegang kedua-dua peranan</div>':'');
+   return '<tr><td><b>'+(complete?g.rank:'—')+'</b></td><td><b>'+E(g.Nama_Penuh)+'</b><br><span class="text-xs text-slate-500">'+E(g.Kategori_Staf)+' · '+E(g.ID_Staf)+'</span>'+alerts+'</td>'+
+    r.hierarchyClasses.map(c=>'<td class="text-center '+(sort===c.id?'bg-teal-50 font-extrabold ':'')+(g.counts[c.id]?'font-bold':'text-slate-400')+'">'+number(g.counts[c.id])+'</td>').join('')+
+    '<td class="text-center font-bold '+(sort==='PIMPINAN'?'bg-teal-50':'')+'">'+number(g.counts.KETUA+g.counts.SU)+'</td><td class="text-center font-extrabold '+(sort==='JK_TOTAL'?'bg-teal-50':'')+'">'+number(g.jkTotal)+'</td><td class="text-center font-extrabold '+(sort==='total'?'bg-teal-50':'')+'">'+number(g.total)+'</td><td>'+details(g)+'</td></tr>';
+ }).join('');
+ const groupHeads=[];for(const c of r.hierarchyClasses){const last=groupHeads.at(-1);if(last&&last.group===c.group)last.n++;else groupHeads.push({group:c.group,n:1});}
+ const head1='<tr><th rowspan="2">Ked.</th><th rowspan="2">Nama guru</th>'+groupHeads.map(c=>'<th class="text-center" colspan="'+c.n+'">'+E(c.group)+'</th>').join('')+'<th rowspan="2" class="text-center">Ketua + SU</th><th rowspan="2" class="text-center">Jumlah JK</th><th rowspan="2" class="text-center">Jumlah semua</th><th rowspan="2">Butiran</th></tr>';
+ const head2='<tr>'+r.hierarchyClasses.map(c=>'<th class="text-center">'+E(c.short)+'</th>').join('')+'</tr>';
+ const other=all.flatMap(g=>g.duties.filter(d=>d.kelasJawatan==='LAIN').map(d=>d.jawatan));
+ return '<section class="border-t pt-4 space-y-3"><div><h3 class="font-extrabold">Pecahan hierarki jawatan — '+E(unit||'Semua unit')+'</h3><p class="text-xs text-slate-500">Jumlah pengisian bagi setiap peringkat, bukan mata merit. Ketua + SU ialah subtotal JK kecil, bukan pengisian tambahan. Jumlah JK tidak memasukkan tugas khas.</p></div>'+
+ '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">'+cards+'</div>'+
+ '<div class="grid grid-cols-1 lg:grid-cols-3 gap-2"><div class="border rounded-xl p-3 bg-teal-50"><b>'+E(sortName)+' · tertinggi</b><p class="font-extrabold text-xl">'+number(max)+'</p><small>'+E(top.join(', ')||'Tiada pengisian')+'</small></div><div class="border rounded-xl p-3 bg-amber-50"><b>Guru memegang kedua-dua Ketua & SU</b><p class="font-extrabold text-xl">'+number(both)+'</p><small>Merentasi JK dalam skop dipilih</small></div><div class="border rounded-xl p-3 bg-rose-50"><b>Guru Ketua & SU dalam JK yang sama</b><p class="font-extrabold text-xl">'+number(same)+'</p><small>Semak agihan, bukan sekatan automatik</small></div></div>'+
+ '<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold">Senarai guru — '+E(sortName)+'</h3><span class="text-xs text-slate-500">'+rows.length+' daripada '+all.length+' guru · tertinggi ke terendah</span></div>'+
+ '<div class="overflow-x-auto"><table class="v6-table"><thead>'+head1+head2+'</thead><tbody>'+(tableRows||'<tr><td colspan="'+(r.hierarchyClasses.length+6)+'">Tiada guru sepadan.</td></tr>')+'</tbody></table></div>'+
+ (other.length?'<p class="v6-note">Gelaran lain yang tidak sepadan dengan hierarki: '+E([...new Set(other)].sort((a,b)=>a.localeCompare(b,'ms')).join(', '))+'. Dikira dalam jumlah, tanpa meneka peringkat.</p>':'')+
+ '<p class="v6-note">Penyelaras setara dengan Ketua Panitia, Ketua Jurulatih dan Ketua Rumah Sukan. Setiausaha setara dengan SU Panitia, Penolong Jurulatih dan Penolong Rumah Sukan. Tugas khas diasingkan daripada JK kecil. Untuk e-RPH/pencerapan, jawatan dikira pada pegawai penyemak/pencerap.</p></section>';
+}
+
 window.v737StatsRender=function(){
  const r=V737_STATS,box=v737StatsEl('v737StatsResult');if(!r||r.sesi!==manualV3Year()||r.tarikh!==v737StatsEl('v737StatsDate').value)return;
  const unit=v737StatsEl('v737StatsUnit').value,query=v737StatsEl('v737StatsSearch').value.trim().toLowerCase(),E=v6Esc;
- const summary=r.unitSummary.find(x=>x.unit===unit),complete=summary?summary.lengkap:r.lengkap,all=v737StatsRank(r,unit);
+ const summary=r.unitSummary.find(x=>x.unit===unit),complete=summary?summary.lengkap:r.lengkap,all=v737StatsRank(r,unit),hierarchyView=v739StatsHierarchyView_();
+ for(const id of ['v739StatsSortWrap','v739StatsFilterWrap']){const el=v737StatsEl(id);if(el)el.classList.toggle('hidden',!hierarchyView);}
  const filtered=all.filter(g=>!query||[g.Nama_Penuh,g.ID_Staf,g.Kategori_Staf].some(x=>String(x||'').toLowerCase().includes(query)));
  const total=all.reduce((n,g)=>n+g.n,0),max=all[0]?.n||0,zero=all.filter(g=>g.n===0).length,top=max?all.filter(g=>g.n===max):[];
  const tile=(name,value,detail='')=>'<div class="rounded-xl border border-slate-200 bg-slate-50 p-4"><p class="text-xs font-bold text-slate-600">'+E(name)+'</p><p class="text-2xl font-extrabold text-slate-900 mt-1">'+E(value)+'</p>'+(detail?'<p class="text-xs text-slate-600 mt-2">'+E(detail)+'</p>':'')+'</div>';
@@ -3695,7 +3766,7 @@ window.v737StatsRender=function(){
  '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">'+tile('Jumlah guru aktif',all.length)+tile('Jumlah pengisian',count(total,!complete))+tile(complete?'Bilangan tertinggi':'Tertinggi disahkan setakat ini',count(max,!complete),top.map(g=>g.Nama_Penuh).join(', '))+tile(complete?'Guru tanpa jawatan':'Guru dengan 0 jawatan disahkan',zero)+'</div>'+
  '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">'+units+'</div>'+
  (pending?'<div class="v6-alert"><b>Pengisian belum dapat disahkan ('+r.pending.length+')</b><p class="text-xs mt-1">Angka ≥ ialah bilangan minimum yang telah disahkan. Kedudukan bagi unit terjejas dan keseluruhan belum muktamad. Semak sumber kumpulan atau tarikh rujukan.</p><details class="mt-2"><summary class="cursor-pointer font-bold">Lihat sebab dan jawatan terjejas</summary><ul class="mt-2 list-disc pl-5">'+pending+'</ul></details></div>':'')+
- '<section><div class="flex items-center justify-between gap-2 flex-wrap mb-2"><h3 class="font-extrabold">Senarai guru — '+E(unit||'keseluruhan')+'</h3><span class="text-xs text-slate-500">'+filtered.length+' daripada '+all.length+' guru · tertinggi ke terendah'+(query?' · carian hanya menapis senarai':'')+'</span></div><div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Kedudukan</th><th>Nama guru</th>'+r.units.map(u=>'<th class="text-center">'+E(u)+'</th>').join('')+'<th class="text-center">Jumlah</th><th>Butiran pengisian</th></tr></thead><tbody>'+(rows||'<tr><td colspan="'+(r.units.length+4)+'">Tiada guru sepadan.</td></tr>')+'</tbody></table></div></section>'+
+ (hierarchyView?v739HierarchyRender_(r,unit,complete,query):'<section><div class="flex items-center justify-between gap-2 flex-wrap mb-2"><h3 class="font-extrabold">Senarai guru — '+E(unit||'keseluruhan')+'</h3><span class="text-xs text-slate-500">'+filtered.length+' daripada '+all.length+' guru · tertinggi ke terendah'+(query?' · carian hanya menapis senarai':'')+'</span></div><div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Kedudukan</th><th>Nama guru</th>'+r.units.map(u=>'<th class="text-center">'+E(u)+'</th>').join('')+'<th class="text-center">Jumlah</th><th>Butiran pengisian</th></tr></thead><tbody>'+(rows||'<tr><td colspan="'+(r.units.length+4)+'">Tiada guru sepadan.</td></tr>')+'</tbody></table></div></section>')+
  '<section class="border-t pt-4"><h3 class="font-extrabold mb-2">Pecahan mengikut nama jawatan dalam unit</h3><div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Unit</th><th>Jawatan</th><th>Bil. guru unik</th><th>Bil. pengisian</th></tr></thead><tbody>'+(roleRows||'<tr><td colspan="4">Tiada pengisian yang disahkan.</td></tr>')+'</tbody></table></div></section>'+
  '<details class="text-xs text-slate-600"><summary class="font-bold cursor-pointer">Kaedah kiraan dan catatan</summary><p class="mt-2">Satu guru + satu unit, JK, jawatan dan portfolio = satu pengisian. Pertindihan individu/kumpulan dikira sekali. Termasuk pelantikan aktif masa hadapan dalam sesi; tidak termasuk pelantikan tamat atau batal, AKP dan baris hierarki automatik tanpa rekod. Angka bukan merit.</p><p>Rujukan ahli kumpulan: '+E(r.tarikh)+' (dilaras ke tempoh pelantikan jika perlu). '+r.duplicate+' pertindihan digabung; '+r.nonTeacher+' pengisian bukan guru dan '+r.inactive+' pengisian staf tidak aktif dikecualikan; '+r.emptyGroups+' rekod kumpulan tanpa ahli.</p>'+(notes?'<ul class="list-disc pl-5 mt-2">'+notes+'</ul>':'')+'</details></div>';
  v737StatsEl('v737StatsCsv').disabled=false;
@@ -3704,8 +3775,9 @@ window.v737StatsCsv=function(){
  const r=V737_STATS;if(!r||r.sesi!==manualV3Year()||r.tarikh!==v737StatsEl('v737StatsDate').value)return;
  const unit=v737StatsEl('v737StatsUnit').value,complete=unit?r.unitSummary.find(s=>s.unit===unit).lengkap:r.lengkap;
  const cell=x=>{let s=String(x??'');if(/^[=+@\-\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
- const header=['Sesi','Tarikh rujukan kumpulan','Susunan','Status kiraan','Kedudukan','ID Staf','Nama Guru','Kategori',...r.units,'Jumlah','Butiran'];
- const csv=[header,...v737StatsRank(r,unit).map(g=>[r.sesi,r.tarikh,unit||'Keseluruhan',r.lengkap?'Lengkap':'Sementara - kiraan minimum',complete?g.rank:'',g.ID_Staf,g.Nama_Penuh,g.Kategori_Staf,...r.units.map(u=>g.units[u]),g.jumlah,g.peranan.map(x=>[x.unit,x.jawatankuasa,x.jawatan,x.portfolio].filter(Boolean).join(' / ')).join(' | ')])].map(row=>row.map(cell).join(',')).join('\r\n');
+ const sort=v739StatsHierarchyView_()?v739StatsSort_():'total',ranked=v739HierarchyRows_(r,unit,sort);
+ const header=['Sesi','Tarikh rujukan kumpulan','Skop unit','Susunan','Status kiraan','Kedudukan','ID Staf','Nama Guru','Kategori',...r.units,'Jumlah semua unit',...r.hierarchyClasses.map(c=>c.label+' (skop)'),'Ketua + SU (subtotal skop)','Jumlah JK (tanpa tugas khas)','Jumlah skop','Ketua dan SU dalam JK yang sama','Butiran skop'];
+ const csv=[header,...ranked.map(g=>[r.sesi,r.tarikh,unit||'Keseluruhan',sort,r.lengkap?'Lengkap':'Sementara - kiraan minimum',complete?g.rank:'',g.ID_Staf,g.Nama_Penuh,g.Kategori_Staf,...r.units.map(u=>g.units[u]),g.jumlah,...r.hierarchyClasses.map(c=>g.counts[c.id]),g.counts.KETUA+g.counts.SU,g.jkTotal,g.total,g.overlap.map(j=>j.unit+' / '+j.nama).join(' | '),g.duties.map(x=>[x.unit,x.jawatankuasa,x.jawatan,x.portfolio].filter(Boolean).join(' / ')).join(' | ')])].map(row=>row.map(cell).join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='SeMAKMUR_Statistik_Jawatan_'+r.sesi+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
@@ -3718,21 +3790,104 @@ function v6MeritFormData(){return {
  Mata_Merit:document.getElementById('v6MeritPoints')?.value,
  Status:document.getElementById('v6MeritStatus')?.value||'Aktif'
 };}
+// BB-0046: pick exact labels from official loaded allocations/catalog; no free typing.
+const v6MeritText_=v=>String(v??'').trim(),v6MeritNorm_=v=>v6MeritText_(v).replace(/\s+/g,' ').toLowerCase();
+function v6MeritChoiceData_(year,jk){
+  const scope=v6MeritNorm_(jk),committees=new Map(),titles=new Map();
+  const add=(map,v)=>{const text=v6MeritText_(v),k=v6MeritNorm_(v);if(k&&!map.has(k))map.set(k,text);};
+  const include=(name,role)=>{
+    const n=v6MeritText_(name);
+    if(!n)return;
+    add(committees,n);
+    if(scope==='*'||scope===v6MeritNorm_(n))add(titles,role);
+  };
+  for(const row of ALL_PERANAN){
+    if((year==='SEMUA'||String(row.Tahun)===year)&&v6MeritNorm_(row.Status||'Aktif')==='aktif')
+      include(row.Nama_Jawatankuasa,row.Peranan);
+  }
+  // Catalog is session-specific. Do not borrow unfilled JK/role names from another year.
+  if(MANUAL73_LOADED_YEAR&&(year==='SEMUA'||year===MANUAL73_LOADED_YEAR)){
+    for(const row of ALL_JAWATANKUASA){
+      if(!row.Status||v6MeritNorm_(row.Status)==='aktif')include(row.Nama_Jawatankuasa,row.Peranan);
+    }
+  }
+  return {committees,titles};
+}
+function v6MeritSelect_(el,choices,preferred,fallback){
+  const options=choices.map(([v,label])=>{
+    const option=document.createElement('option');option.value=v;option.textContent=label;return option;
+  });
+  el.replaceChildren(...options);
+  el.value=choices.some(([v])=>v===preferred)?preferred:fallback;
+}
+function v6MeritYears_(preferred){
+  const years=new Set([manualV3Year(),MANUAL73_LOADED_YEAR,...ALL_PERANAN.map(r=>String(r.Tahun)),...V6_MERIT_RULES.map(r=>String(r.Sesi)),preferred]);
+  const global=document.getElementById('selTahunAktif');
+  for(const opt of global?.options||[])years.add(opt.value);
+  const choices=[['SEMUA','Semua sesi'],...[...years].filter(y=>/^20\d{2}$/.test(y)).sort().map(y=>[y,y])];
+  v6MeritSelect_(document.getElementById('v6MeritYear'),choices,preferred,manualV3Year());
+}
+function v6MeritOldRule_(){
+ const id=document.getElementById('v6MeritId')?.value;
+ return id?V6_MERIT_RULES.find(r=>String(r.ID_Tetapan)===id):null;
+}
+window.v6MeritRefreshChoices=function(requestedJk,requestedRole){
+  const session=document.getElementById('v6MeritYear').value;
+  const jk=document.getElementById('v6MeritJk'),role=document.getElementById('v6MeritRole'),note=document.getElementById('v6MeritChoiceNote');
+  const old=v6MeritOldRule_(),sameYear=!!old&&String(old.Sesi)===session;
+  const prevJk=requestedJk??jk.value??'*',prevRole=requestedRole??role.value??'';
+  const oldJk=v6MeritText_(old?.Nama_Jawatankuasa)||'*',oldRole=v6MeritText_(old?.Peranan);
+  const c=v6MeritChoiceData_(session,'*').committees;
+  const jc=[['*','Semua jawatankuasa'],...[...c.values()].filter(v=>v!=='*').sort((a,b)=>a.localeCompare(b,'ms')).map(v=>[v,v])];
+  const legacyJk=sameYear&&oldJk!=='*'&&!c.has(v6MeritNorm_(oldJk));
+  // Preserve the exact stored label for the rule being edited, even if now obsolete.
+  if(sameYear&&oldJk!=='*'){
+    const idx=jc.findIndex(([v])=>v6MeritNorm_(v)===v6MeritNorm_(oldJk));
+    if(idx>=0)jc[idx]=[oldJk,oldJk];else jc.push([oldJk,oldJk+' (tetapan lama)']);
+  }
+  const resolvedJk=jc.find(([v])=>v6MeritNorm_(v)===v6MeritNorm_(prevJk))?.[0]||'*';
+  v6MeritSelect_(jk,jc,resolvedJk,'*');
+  const t=v6MeritChoiceData_(session,jk.value).titles;
+  const rc=[['','-- Pilih jawatan --'],...[...t.values()].sort((a,b)=>a.localeCompare(b,'ms')).map(v=>[v,v])];
+  const sameScope=sameYear&&v6MeritNorm_(oldJk)===v6MeritNorm_(jk.value);
+  const legacyRole=sameScope&&oldRole&&!t.has(v6MeritNorm_(oldRole));
+  if(sameScope&&oldRole){
+    const idx=rc.findIndex(([v])=>v6MeritNorm_(v)===v6MeritNorm_(oldRole));
+    if(idx>=0)rc[idx]=[oldRole,oldRole];else rc.push([oldRole,oldRole+' (tetapan lama)']);
+  }
+  const resolvedRole=rc.find(([v])=>v6MeritNorm_(v)===v6MeritNorm_(prevRole))?.[0]||'';
+  v6MeritSelect_(role,rc,resolvedRole,'');
+  role.disabled=rc.length===1;
+  if(note){
+    const other=session!=='SEMUA'&&session!==MANUAL73_LOADED_YEAR;
+    note.textContent=t.size+' jawatan dalam senarai rasmi. '+(t.size?'Pilih jawatan daripada senarai; tidak perlu menaip. ':'Tiada jawatan yang tersedia untuk skop ini. ')+
+      (other?'Tukar Sesi Sekolah kepada '+session+' untuk turut memuatkan jawatan master yang belum dilantik. ':'')+
+      ((legacyJk&&v6MeritNorm_(jk.value)===v6MeritNorm_(oldJk))||legacyRole?'Pilihan tetapan lama dikekalkan untuk suntingan rekod asal sahaja.':'');
+  }
+};
+function v6MeritChoiceValid_(p){
+  const old=v6MeritOldRule_(),sameScope=old&&String(old.Sesi)===p.Sesi&&v6MeritNorm_(old.Nama_Jawatankuasa||'*')===v6MeritNorm_(p.Nama_Jawatankuasa);
+  const choices=v6MeritChoiceData_(p.Sesi,p.Nama_Jawatankuasa);
+  if(p.Nama_Jawatankuasa!=='*'&&!choices.committees.has(v6MeritNorm_(p.Nama_Jawatankuasa))&&!sameScope)return false;
+  return choices.titles.has(v6MeritNorm_(p.Peranan))||!!(sameScope&&v6MeritNorm_(old.Peranan)===v6MeritNorm_(p.Peranan));
+}
 function v6MeritFormScroll(){
  const field=document.getElementById('v6MeritRole');
  field?.closest('section')?.scrollIntoView({behavior:'smooth',block:'start'});
  field?.focus({preventScroll:true});
 }
 window.v6MeritNew=function(scroll=false){
-  const values={v6MeritId:'',v6MeritYear:manualV3Year(),v6MeritJk:'*',v6MeritRole:'',v6MeritMode:'TEPAT',v6MeritPoints:'3',v6MeritStatus:'Aktif'};
+  const values={v6MeritId:'',v6MeritMode:'TEPAT',v6MeritPoints:'3',v6MeritStatus:'Aktif'};
   for(const [id,v] of Object.entries(values)){const el=document.getElementById(id);if(el)el.value=v;}
+  v6MeritYears_(manualV3Year());v6MeritRefreshChoices('*','');
   const heading=document.getElementById('v6MeritFormHeading');if(heading)heading.textContent='Tambah Tetapan Mata Merit Baharu';
   if(scroll)v6MeritFormScroll();
 };
 window.v6MeritEdit=function(id){
   const r=V6_MERIT_RULES.find(z=>String(z.ID_Tetapan)===String(id));if(!r)return;
-  const pairs={v6MeritId:r.ID_Tetapan,v6MeritYear:r.Sesi,v6MeritJk:r.Nama_Jawatankuasa,v6MeritRole:r.Peranan,v6MeritMode:r.Kaedah_Padanan,v6MeritPoints:r.Mata_Merit,v6MeritStatus:r.Status};
+  const pairs={v6MeritId:r.ID_Tetapan,v6MeritMode:r.Kaedah_Padanan,v6MeritPoints:r.Mata_Merit,v6MeritStatus:r.Status};
   Object.entries(pairs).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v;});
+  v6MeritYears_(String(r.Sesi));v6MeritRefreshChoices(r.Nama_Jawatankuasa||'*',r.Peranan);
   const heading=document.getElementById('v6MeritFormHeading');if(heading)heading.textContent='Edit Tetapan: '+r.Peranan;
   v6MeritFormScroll();
 };
@@ -3760,7 +3915,7 @@ function v6MeritRenderRules(){
    </div>`:'<span class="v6-note">ID tidak sah — semak data</span>';
    return `<tr><td>${v6Esc(r.Peranan)}</td><td>${v6Esc(r.Nama_Jawatankuasa)}</td><td>${v6Esc(r.Sesi)}</td><td>${v6Esc(r.Kaedah_Padanan)}</td><td><strong>${v6Esc(r.Mata_Merit)}</strong></td><td>${v6Esc(r.Status)}</td><td>${action}</td></tr>`;
   }).join('');
-  box.innerHTML=`<div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Peranan</th><th>Jawatankuasa</th><th>Sesi</th><th>Padanan</th><th>Mata</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="v6-merit-empty">Belum ada tetapan mata merit. Klik Tetapan Baharu dan masukkan jawatan yang cikgu mahu.</td></tr>'}</tbody></table></div>`;
+  box.innerHTML=`<div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Peranan</th><th>Jawatankuasa</th><th>Sesi</th><th>Padanan</th><th>Mata</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="v6-merit-empty">Belum ada tetapan mata merit. Klik Tetapan Baharu dan pilih jawatan yang cikgu mahu.</td></tr>'}</tbody></table></div>`;
 }
 window.v6MeritInit=async function(){
   const a=await Swal.fire({title:'Sediakan helaian merit kosong?',text:'Tiada markah contoh akan ditambah. Cikgu boleh bina semua tetapan sendiri. Data sedia ada tidak akan dipadam.',icon:'question',showCancelButton:true,confirmButtonText:'Sediakan Kosong',cancelButtonText:'Batal'});
@@ -3771,7 +3926,8 @@ window.v6MeritInit=async function(){
 };
 window.v6MeritSave=async function(){
   const payload=v6MeritFormData();
-  if(!payload.Peranan)return Swal.fire('Maklumat belum lengkap','Masukkan nama peranan.','warning');
+  if(!payload.Peranan)return Swal.fire('Maklumat belum lengkap','Pilih jawatan daripada senarai.','warning');
+  if(!v6MeritChoiceValid_(payload))return Swal.fire('Pilihan tidak sah','Pilih semula jawatankuasa dan jawatan daripada senarai rasmi bagi sesi tersebut.','warning');
   if(String(payload.Mata_Merit).trim()===''||!Number.isFinite(Number(payload.Mata_Merit)))return Swal.fire('Mata tidak sah','Masukkan nombor mata merit, contohnya 3 atau 4.5.','warning');
   showLoader('Menyimpan peraturan merit…');
   try{const r=await postToBackend({action:'manualV6MeritSave',data:payload});if(!r.success)throw Error(r.error||'Gagal');await v6MeritLoad();Swal.fire('Berjaya',r.message,'success');}

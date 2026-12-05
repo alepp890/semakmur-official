@@ -248,7 +248,10 @@
             <button type="button" id="v737StatsCsv" onclick="v737StatsCsv()" class="v6-button-alt" disabled><i class="fa-solid fa-file-csv"></i> Muat turun CSV semua guru</button>
           </div>
           <div class="flex flex-wrap items-end gap-3">
-            <label class="text-xs font-bold">Susun mengikut unit<select id="v737StatsUnit" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="">Keseluruhan sekolah</option></select></label>
+            <label class="text-xs font-bold">Unit<select id="v737StatsUnit" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="">Keseluruhan sekolah</option></select></label>
+            <label class="text-xs font-bold">Paparan<select id="v739StatsView" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="hierarchy">Hierarki jawatan</option><option value="unit">Pecahan 4 unit</option></select></label>
+            <label id="v739StatsSortWrap" class="text-xs font-bold">Susun mengikut<select id="v739StatsSort" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="JK_TOTAL">Jumlah JK (tanpa tugas khas)</option></select></label>
+            <label id="v739StatsFilterWrap" class="text-xs font-bold">Semak pengagihan<select id="v739StatsFilter" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="all">Semua guru</option><option value="both">Pegang Ketua dan SU</option><option value="same">Ketua dan SU dalam JK sama</option></select></label>
             <label class="text-xs font-bold">Tarikh rujukan ahli kumpulan<input id="v737StatsDate" type="date" class="v6-input block mt-2" onchange="v737StatsInvalidate()" /></label>
             <button id="v737StatsRefresh" type="button" class="v6-button-main" onclick="v737StatsLoad()"><i class="fa-solid fa-calculator"></i> Kira Statistik</button>
             <label class="text-xs font-bold flex-1">Cari guru<input type="search" id="v737StatsSearch" class="v6-input block mt-2 w-full" placeholder="Nama, ID atau kategori guru" oninput="v737StatsRender()"/></label>
@@ -270,14 +273,15 @@
           <div class="flex items-center justify-between gap-2"><h3 id="v6MeritFormHeading" class="font-extrabold text-base">Tambah Tetapan Mata Merit Baharu</h3><button type="button" onclick="v6MeritNew()" class="v6-button-alt"><i class="fa-solid fa-xmark"></i> Batal Edit</button></div>
           <input type="hidden" id="v6MeritId" />
           <div class="v6-form-grid">
-            <label>Nama Peranan<input id="v6MeritRole" class="v6-input" placeholder="Contoh: Setiausaha, Guru Kelas, Ketua Panitia" /></label>
-            <label>Jawatankuasa<input id="v6MeritJk" class="v6-input" value="*" placeholder="* (semua jawatankuasa) atau nama tepat" /></label>
-            <label>Sesi<select id="v6MeritYear" class="v6-input"><option value="SEMUA">Semua sesi</option><option value="2026">2026</option><option value="2027">2027</option></select></label>
+            <label>Sesi<select id="v6MeritYear" class="v6-input" onchange="v6MeritRefreshChoices('*', '')"><option value="SEMUA">Semua sesi</option></select></label>
+            <label>Jawatankuasa<select id="v6MeritJk" class="v6-input" onchange="v6MeritRefreshChoices(undefined, '')"><option value="*">Semua jawatankuasa</option></select></label>
+            <label>Nama Jawatan / Peranan<select id="v6MeritRole" class="v6-input" required><option value="">-- Pilih jawatan --</option></select></label>
             <label>Kaedah Padanan<select id="v6MeritMode" class="v6-input"><option value="TEPAT">Nama peranan tepat</option><option value="AWALAN">Bermula dengan teks ini</option></select></label>
             <label>Mata Merit<input id="v6MeritPoints" class="v6-input" type="number" min="0" max="20" step="0.5" value="3" /></label>
             <label>Status<select id="v6MeritStatus" class="v6-input"><option>Aktif</option><option>Tidak Aktif</option></select></label>
           </div>
-          <p class="v6-note">Contoh: Peranan “Setiausaha” dengan padanan AWALAN meliputi “Setiausaha Panitia”. Untuk mata khas satu jawatankuasa, isi nama Jawatankuasa yang sama tepat seperti Master_Jawatankuasa.</p>
+          <p id="v6MeritChoiceNote" class="v6-note" role="status">Pilih sesi dan jawatankuasa untuk melihat senarai jawatan rasmi.</p>
+          <p class="v6-note">Padanan TEPAT hanya meliputi jawatan yang dipilih. Padanan AWALAN juga meliputi gelaran yang bermula dengan jawatan tersebut, contohnya “Setiausaha” → “Setiausaha Panitia”. Pilih Semua jawatankuasa untuk menggunakan mata yang sama merentasi JK.</p>
           <div><button type="button" onclick="v6MeritSave()" class="v6-button-main"><i class="fa-solid fa-floppy-disk"></i> Simpan Mata Merit</button></div>
         </section>
         <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
@@ -1038,6 +1042,6 @@
 
   
 
-  <script src="e-ManualPengurusan.js?v=7.3.7-bb0045"></script>
+  <script src="e-ManualPengurusan.js?v=7.3.9-bb0047"></script>
 </body>
 </html>
