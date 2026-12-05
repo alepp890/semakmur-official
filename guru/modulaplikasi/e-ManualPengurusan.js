@@ -4124,6 +4124,29 @@ function v6HtmlBlocks(rec){
   return `<p class="para">${v6Esc(b.teks||'').replace(/\n/g,'<br/>')}</p>`;
  }).join('');
 }
+// BB-0054: satu ukuran untuk semua jadual wakil JK Induk dalam buku.
+function v7316PrintIndukColumns_(labels,doc){
+ let ctx=null;
+ try{ctx=doc?.createElement('canvas')?.getContext('2d')||null;}catch(_){}
+ const measure=(value,bold=false)=>{
+   const label=String(value??'');
+   if(ctx){
+     ctx.font=(bold?'bold ':'')+'8.5pt Arial';
+     const width=ctx.measureText(label).width;
+     if(Number.isFinite(width))return width;
+   }
+   // Anggaran konservatif jika Canvas tidak tersedia.
+   return Array.from(label).length*(bold?6.8:6.2);
+ };
+ // Ruang terkecil: lebar A4 210mm - padding pratinjau 2 x 16mm.
+ // Tambah padding/border sel dan sedikit toleransi metrik fon.
+ const available=(210-32)*96/25.4;
+ let widest=measure('Jawatan / Label Paparan',true);
+ for(const label of labels)widest=Math.max(widest,measure(label));
+ // Lindungi ruang nama penyandang. Label panjang tetap boleh membalut.
+ const left=Math.max(60,Math.min(72,Math.ceil((widest+22)/available*100)));
+ return [left,100-left];
+}
 window.v4PrintManualBook=async function(){
  const year=manualV3Year();const w=window.open('','_blank');
  if(!w){Swal.fire('Popup disekat','Benarkan popup bagi laman ini untuk mencetak buku.','warning');return;}
@@ -4135,7 +4158,7 @@ window.v4PrintManualBook=async function(){
   if(manualV3Year()!==year)throw Error('Sesi sekolah telah berubah. Sila cetak semula.');
   const rows=manualV3CurrentRoles(),staff=sortStafList(ALL_STAF.filter(s=>String(s.Status||'Aktif').toLowerCase()==='aktif'));
   const sections=[];const add=(title,chapter,content,klass='')=>sections.push({title,chapter,content,klass});
-  const text=(s)=>v6Esc(s);const table=(headers,data)=>`<table><thead><tr>${headers.map(x=>'<th>'+text(x)+'</th>').join('')}</tr></thead><tbody>${data.map(row=>'<tr>'+row.map(x=>'<td>'+text(x)+'</td>').join('')+'</tr>').join('')}</tbody></table>`;
+  const text=(s)=>v6Esc(s);const table=(headers,data,columns=null)=>`<table${columns?' class="induk-wakil-table"':''}>${columns?`<colgroup>${columns.map(width=>`<col style="width:${width}%">`).join('')}</colgroup>`:''}<thead><tr>${headers.map(x=>'<th>'+text(x)+'</th>').join('')}</tr></thead><tbody>${data.map(row=>'<tr>'+row.map(x=>'<td>'+text(x)+'</td>').join('')+'</tr>').join('')}</tbody></table>`;
   const cover=records.find(r=>r.Slug==='muka_depan'),logo=records.find(r=>r.Slug==='lencana_sekolah');
   const logoImg=(logo?v6BookBlocks(logo):[]).find(b=>b.jenis==='gambar'&&v6SafeImage(V6_IMAGE_CACHE[b.assetId]||b.url));
   add('Muka Depan','Muka Depan',`<div class="cover">${logoImg?`<img class="logo" src="${text(v6SafeImage(V6_IMAGE_CACHE[logoImg.assetId]||logoImg.url))}" alt="Lencana rasmi sekolah"/>`:''}<div class="eyebrow">SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR</div><h1>BUKU MANUAL<br/>PENGURUSAN SEKOLAH</h1><div class="year">SESI ${text(year)}</div>${cover?v6HtmlBlocks(cover):''}</div>`,'coverpage');
@@ -4144,8 +4167,16 @@ window.v4PrintManualBook=async function(){
   records.filter(r=>r.Slug!=='muka_depan').forEach(r=>add(r.Tajuk,r.Tajuk,v6HtmlBlocks(r)));
   add('Direktori Staf','Direktori Staf',table(['Bil.','Nama Staf','Kategori'],staff.map((s,i)=>[i+1,s.Nama_Penuh,s.Kategori_Staf])));
   const v6PrintName=id=>{const group=ALL_DYNAMIC_GROUPS.find(g=>String(g.ID_Kumpulan)===String(id));return group?group.Nama_Kumpulan:manualV3StaffName(id);};
-  ['Pentadbiran','Kurikulum','Hal Ehwal Murid','Kokurikulum'].forEach(cat=>{
-    const jks=v4SortedJK(cat),entries=v66IndukEntries(cat);
+  const units=['Pentadbiran','Kurikulum','Hal Ehwal Murid','Kokurikulum'];
+  // Ukur label cetakan sebenar (termasuk label tersuai dan rujukan silang),
+  // bukan panjang nama master JK atau kandungan jadual seksyen secara individu.
+  const entriesByUnit=new Map(units.map(cat=>[cat,v66IndukEntries(cat).map(entry=>{
+    const {label,holder}=v7313IndukEntry_(entry,rows,v6PrintName);
+    return {...entry,printRow:[label+(entry.cross?' [Rujukan: '+entry.j.Kategori_Pengurusan+']':''),holder||'Belum Diisi']};
+  })]));
+  const indukColumns=v7316PrintIndukColumns_([...entriesByUnit.values()].flat().map(e=>e.printRow[0]),w.document);
+  units.forEach(cat=>{
+    const jks=v4SortedJK(cat),entries=entriesByUnit.get(cat);
     const induk='JK Induk '+cat;
     // Hierarki automatik sama seperti paparan JK; jangan guna rekod auto lama.
     // Jawatan manual ditarik hanya daripada pelantikan rasmi sesi yang dipilih.
@@ -4161,11 +4192,8 @@ window.v4PrintManualBook=async function(){
     const grouped=names.map(sec=>{
       const members=entries.filter(e=>e.section===sec);
       if(!members.length)return '';
-      const ringkasan=members.map(entry=>{
-        const {label,holder}=v7313IndukEntry_(entry,rows,v6PrintName);
-        return [label+(entry.cross?' [Rujukan: '+entry.j.Kategori_Pengurusan+']':''),holder||'Belum Diisi'];
-      });
-      return `<div class="keep-block"><h3 class="induk-section-title">${text(sec)}</h3>${table(['Jawatan / Label Paparan','Nama Penyandang'],ringkasan)}</div>`;
+      const ringkasan=members.map(entry=>entry.printRow);
+      return `<div class="keep-block"><h3 class="induk-section-title">${text(sec)}</h3>${table(['Jawatan / Label Paparan','Nama Penyandang'],ringkasan,indukColumns)}</div>`;
     }).join('');
     add(induk,'Jawatankuasa & Pelantikan',
       `<div class="keep-block">${table(['Jawatan / Peranan','Nama Penyandang','Skop Tugas'],leadership)}</div>${grouped}`,'indukpage');
@@ -4190,6 +4218,7 @@ window.v4PrintManualBook=async function(){
    .induk-section-title{background:#e8edf2;color:#24384b;border-left:3px solid #334155;padding:6px 8px;margin:8px 0 0;font-size:10pt}.meta{font-size:9pt;color:#64748b;margin-bottom:10px}.para{line-height:1.6;white-space:normal;margin:0 0 11px}h3{font-size:12pt;color:#1d3555;margin:18px 0 8px}
    figure{margin:16px auto 20px;text-align:center;break-inside:avoid;page-break-inside:avoid}figure img{max-width:100%;max-height:220mm;width:auto;height:auto;object-fit:contain}figcaption{font-size:9pt;color:#64748b;margin-top:5px}
    table{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:1.4;margin:10px 0 16px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #d6dbe1;padding:6px;vertical-align:top;overflow-wrap:anywhere}th{background:#e8edf2;color:#24384b;text-align:left}p,li{overflow-wrap:anywhere}ul{padding-left:20px}li{margin:4px 0}
+   .induk-wakil-table{table-layout:fixed;width:100%}.induk-wakil-table th,.induk-wakil-table td{white-space:normal;overflow-wrap:anywhere;word-wrap:break-word}
    .cover{text-align:center;padding-top:23mm}.cover .logo{max-height:42mm;max-width:42mm;object-fit:contain}.cover h1{font-size:27pt;line-height:1.25;margin:22mm 0 14mm;color:#24384b}.cover .year{padding:12px;background:#24384b;color:white;font-size:15pt;border-radius:10px;max-width:110mm;margin:0 auto 15mm}.cover .eyebrow{font-size:13pt;font-weight:bold;margin-top:8mm}
    .toc div{border-bottom:1px dotted #94a3b8;padding:8px 0}.toc b{display:inline-block;width:26px}.hint,.warn{font-size:9pt;color:#64748b}.warn{color:#9a3412}.rule{border:0;border-top:1px solid #cbd5e1;margin:16px 0}
    @page{size:A4 portrait;margin:15mm 14mm}
