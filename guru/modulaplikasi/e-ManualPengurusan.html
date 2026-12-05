@@ -240,6 +240,24 @@
           <div id="v4CalendarItems"></div>
         </div>
       </section>
+      <!-- BB-0045: statistik bilangan pengisian (bukan merit) -->
+      <div id="viewStatistikJawatan" class="hidden space-y-4">
+        <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 class="font-display text-xl font-extrabold">Statistik Agihan Jawatan</h2><p class="text-xs text-slate-500 mt-1">Sesi <b class="lblTahunSpan">2027</b> · Semua pengisian aktif mengikut unit, termasuk pelantikan yang belum bermula. Tanpa mata merit.</p></div>
+            <button type="button" id="v737StatsCsv" onclick="v737StatsCsv()" class="v6-button-alt" disabled><i class="fa-solid fa-file-csv"></i> Muat turun CSV semua guru</button>
+          </div>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="text-xs font-bold">Susun mengikut unit<select id="v737StatsUnit" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="">Keseluruhan sekolah</option></select></label>
+            <label class="text-xs font-bold">Tarikh rujukan ahli kumpulan<input id="v737StatsDate" type="date" class="v6-input block mt-2" onchange="v737StatsInvalidate()" /></label>
+            <button id="v737StatsRefresh" type="button" class="v6-button-main" onclick="v737StatsLoad()"><i class="fa-solid fa-calculator"></i> Kira Statistik</button>
+            <label class="text-xs font-bold flex-1">Cari guru<input type="search" id="v737StatsSearch" class="v6-input block mt-2 w-full" placeholder="Nama, ID atau kategori guru" oninput="v737StatsRender()"/></label>
+          </div>
+          <p class="v6-note">Kiraan ialah jumlah pengisian sebenar bagi setiap guru aktif (termasuk GB/GPK); bukan tahap kepentingan jawatan. Tarikh rujukan digunakan untuk menyemak ahli kumpulan, bukan untuk menyembunyikan pengisian sesi akan datang.</p>
+          <div id="v737StatsResult" aria-live="polite">Klik Kira Statistik untuk melihat keputusan.</div>
+        </section>
+      </div>
+
       <!-- V6: MATA MERIT PELANTIKAN -->
       <div id="viewMeritPelantikan" class="hidden space-y-5">
         <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
@@ -1020,6 +1038,6 @@
 
   
 
-  <script src="e-ManualPengurusan.js?v=7.3.6-bb0044"></script>
+  <script src="e-ManualPengurusan.js?v=7.3.7-bb0045"></script>
 </body>
 </html>

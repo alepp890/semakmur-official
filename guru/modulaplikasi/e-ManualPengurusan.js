@@ -195,6 +195,7 @@ async function fiManualRequest(request) {
           if(wasSub&&next){renderSidebarMenu('category',next.Kategori_Pengurusan);openSubJkDetail(next.Kategori_Pengurusan,next.Nama_Jawatankuasa);}
           else{renderSidebarMenu('category',activeCategoryInduk);openIndukOverview(activeCategoryInduk);}
         }else if(!document.getElementById('viewV4Order')?.classList.contains('hidden'))v4DrawOrder();
+        else if(!document.getElementById('viewStatistikJawatan')?.classList.contains('hidden'))v737OpenStats();
       }finally{sel.disabled=false;}
 
     }
@@ -532,6 +533,9 @@ async function fiManualRequest(request) {
 
           <button onclick="showView('viewAuditPeranan', event)" id="sideAuditPeranan" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition">
             <i class="fa-solid fa-shield-halved w-4 text-center text-emerald-400"></i><span>Pusat Semakan & Analitik</span>
+          </button>
+          <button onclick="v737OpenStats(event)" id="sideStatistikJawatan" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition">
+            <i class="fa-solid fa-chart-column w-4 text-center text-cyan-400"></i><span>Statistik Agihan Jawatan</span>
           </button>
           <button onclick="v6OpenMerit()" id="sideMeritPelantikan" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition">
             <i class="fa-solid fa-scale-balanced w-4 text-center text-amber-400"></i><span>Mata Merit Pelantikan</span>
@@ -1502,7 +1506,7 @@ async function fiManualRequest(request) {
     }
 
     function showView(viewId, evt = null) {
-      const views = ['viewDashboard', 'viewAuditPeranan', 'viewProfilStaf', 'viewPengurusanJawatankuasa', 'viewPengurusanSekolah', 'viewIndukOverview', 'viewSubJkDetail', 'viewV4Catalog', 'viewV4Order', 'viewV4Calendar', 'viewV4Print', 'viewV5BookEditor', 'viewDynamicGroups', 'viewMeritPelantikan', 'viewV65Blank', 'viewV6DataGuard'];
+      const views = ['viewDashboard', 'viewAuditPeranan', 'viewProfilStaf', 'viewPengurusanJawatankuasa', 'viewPengurusanSekolah', 'viewIndukOverview', 'viewSubJkDetail', 'viewV4Catalog', 'viewV4Order', 'viewV4Calendar', 'viewV4Print', 'viewV5BookEditor', 'viewDynamicGroups', 'viewStatistikJawatan', 'viewMeritPelantikan', 'viewV65Blank', 'viewV6DataGuard'];
       views.forEach(v => {
         const el = document.getElementById(v);
         if (el) el.classList.add('hidden');
@@ -1525,6 +1529,7 @@ async function fiManualRequest(request) {
       else if (viewId === 'viewAuditPeranan') {bTxt.innerText = 'Pusat Semakan & Analitik'; renderAuditPerananV3();}
       else if (viewId === 'viewProfilStaf') bTxt.innerText = 'Profil Guru & AKP';
       else if (viewId === 'viewDynamicGroups') {bTxt.innerText='Tetapan Kumpulan Dinamik'; dgRender();dgSourceChange();}
+      else if (viewId === 'viewStatistikJawatan') bTxt.innerText='Statistik Agihan Jawatan';
       else if (viewId === 'viewMeritPelantikan') bTxt.innerText='Mata Merit Pelantikan';
       else if (viewId === 'viewV65Blank') bTxt.innerText='Borang Agihan JK (Kosong)';
       else if (viewId === 'viewV6DataGuard') bTxt.innerText='Kesihatan Data & Mod Ujian V6';
@@ -3624,6 +3629,86 @@ window.v5SaveBookSection=async function(){
     v5RenderDashboard();showView('viewDashboard');Swal.fire('Berjaya','Kandungan Buku Manual berjaya dikemas kini.','success');
   }catch(ex){Swal.fire('Gagal Simpan',String(ex.message||ex),'error');}finally{hideLoader();}
 };
+
+// BB-0045 — read-only counts, separate from merit rules.
+let V737_STATS=null,V737_STATS_REQ=0;
+function v737StatsEl(id){return document.getElementById(id);}
+function v737StatsDate(year){
+ const now=manualV3LocalToday_();
+ return now<year+'-01-01'?year+'-01-01':now>year+'-12-31'?year+'-12-31':now;
+}
+window.v737OpenStats=function(evt=null){
+ showView('viewStatistikJawatan',evt);
+ const year=manualV3Year(),date=v737StatsEl('v737StatsDate');
+ date.min=year+'-01-01';date.max=year+'-12-31';date.value=v737StatsDate(year);
+ v737StatsEl('v737StatsSearch').value='';v737StatsEl('v737StatsUnit').value='';
+ return v737StatsLoad();
+};
+window.v737StatsInvalidate=function(){
+ V737_STATS_REQ++;V737_STATS=null;
+ v737StatsEl('v737StatsResult').textContent='Tarikh rujukan berubah. Klik Kira Statistik untuk mengemas kini keputusan.';
+ v737StatsEl('v737StatsCsv').disabled=true;v737StatsEl('v737StatsRefresh').disabled=false;
+};
+window.v737StatsLoad=async function(){
+ const year=manualV3Year(),date=v737StatsEl('v737StatsDate').value,box=v737StatsEl('v737StatsResult'),refresh=v737StatsEl('v737StatsRefresh'),csv=v737StatsEl('v737StatsCsv');
+ const request=++V737_STATS_REQ;
+ V737_STATS=null;csv.disabled=true;
+ if(!date||date.slice(0,4)!==year){box.textContent='Pilih tarikh rujukan dalam sesi '+year+'.';refresh.disabled=false;return;}
+ refresh.disabled=true;box.textContent='Mengira pengisian semua guru dan menyemak keahlian kumpulan dinamik…';
+ try{
+   const r=await postToBackend({action:'manualV6MeritPreview',data:{mode:'STATISTIK_JAWATAN',sesi:year,tarikh:date}});
+   if(request!==V737_STATS_REQ||manualV3Year()!==year||v737StatsEl('v737StatsDate').value!==date)return;
+   if(!r?.success)throw Error(r?.error||'Statistik gagal dikira.');
+   if(r.statsSchema!==1||r.sesi!==year||r.tarikh!==date||!Array.isArray(r.ranking))throw Error('Backend BB-0045 belum diterbitkan atau keputusan tidak sepadan. Deploy versi baharu dan muat semula.');
+   V737_STATS=r;
+   const selector=v737StatsEl('v737StatsUnit'),selected=selector.value;
+   selector.innerHTML='<option value="">Keseluruhan sekolah</option>'+r.units.map(u=>'<option value="'+v6Esc(u)+'">'+v6Esc(u)+'</option>').join('');
+   selector.value=r.units.includes(selected)?selected:'';
+   v737StatsRender();
+ }catch(e){if(request===V737_STATS_REQ&&manualV3Year()===year)box.textContent='Gagal mengira statistik: '+String(e.message||e);}
+ finally{if(request===V737_STATS_REQ)refresh.disabled=false;}
+};
+function v737StatsRank(r,unit){
+ const cnt=g=>unit?g.units[unit]||0:g.jumlah;
+ const sorted=[...r.ranking].sort((a,b)=>cnt(b)-cnt(a)||a.Nama_Penuh.localeCompare(b.Nama_Penuh,'ms')||a.ID_Staf.localeCompare(b.ID_Staf));
+ let prev=null,rank=0;
+ return sorted.map((g,i)=>{const n=cnt(g);if(prev!==n)rank=i+1;prev=n;return {...g,rank,n};});
+}
+window.v737StatsRender=function(){
+ const r=V737_STATS,box=v737StatsEl('v737StatsResult');if(!r||r.sesi!==manualV3Year()||r.tarikh!==v737StatsEl('v737StatsDate').value)return;
+ const unit=v737StatsEl('v737StatsUnit').value,query=v737StatsEl('v737StatsSearch').value.trim().toLowerCase(),E=v6Esc;
+ const summary=r.unitSummary.find(x=>x.unit===unit),complete=summary?summary.lengkap:r.lengkap,all=v737StatsRank(r,unit);
+ const filtered=all.filter(g=>!query||[g.Nama_Penuh,g.ID_Staf,g.Kategori_Staf].some(x=>String(x||'').toLowerCase().includes(query)));
+ const total=all.reduce((n,g)=>n+g.n,0),max=all[0]?.n||0,zero=all.filter(g=>g.n===0).length,top=max?all.filter(g=>g.n===max):[];
+ const tile=(name,value,detail='')=>'<div class="rounded-xl border border-slate-200 bg-slate-50 p-4"><p class="text-xs font-bold text-slate-600">'+E(name)+'</p><p class="text-2xl font-extrabold text-slate-900 mt-1">'+E(value)+'</p>'+(detail?'<p class="text-xs text-slate-600 mt-2">'+E(detail)+'</p>':'')+'</div>';
+ const count=(n,partial)=>E((partial?'≥ ':'')+String(n));
+ const units=r.units.map(u=>{
+   const s=r.unitSummary.find(x=>x.unit===u);
+   return '<div class="rounded-xl border border-slate-200 p-3"><div class="text-xs font-extrabold">'+E(u)+'</div><div class="font-extrabold text-xl mt-1">'+count(s.jumlah,!s.lengkap)+'</div><small>'+count(s.guru,!s.lengkap)+' guru mempunyai jawatan</small></div>';
+ }).join('');
+ const pending=(r.pending||[]).map(x=>'<li class="mb-1"><b>'+E(x.unit)+' · '+E(x.id)+' · '+E(x.jawatankuasa)+'</b> — '+E(x.peranan)+' ('+E(x.tarikh)+'): '+E(x.sebab)+'</li>').join('');
+ const notes=(r.catatan||[]).map(x=>'<li>'+E(x)+'</li>').join('');
+ const detail=g=>g.peranan.length?'<details class="text-xs"><summary class="cursor-pointer font-bold text-teal-700">Lihat '+g.jumlah+' jawatan</summary><ul class="space-y-1 mt-2">'+g.peranan.map(x=>'<li class="border-b border-slate-100 pb-1"><b>'+E(x.jawatan)+'</b> · '+E(x.jawatankuasa)+'<br><span class="text-slate-500">'+E(x.unit)+(x.portfolio?' · '+E(x.portfolio):'')+(x.kumpulan.length?' · '+E(x.kumpulan.join(', ')):'')+'</span></li>').join('')+'</ul></details>':'<span class="text-xs text-slate-500">Tiada jawatan dikira</span>';
+ const rows=filtered.map(g=>'<tr><td><b>'+(complete?g.rank:'—')+'</b></td><td><b>'+E(g.Nama_Penuh)+'</b><br><span class="text-xs text-slate-500">'+E(g.Kategori_Staf)+' · '+E(g.ID_Staf)+'</span></td>'+r.units.map(u=>'<td class="text-center '+(u===unit?'bg-teal-50 font-extrabold':'')+'">'+count(g.units[u],!r.unitSummary.find(s=>s.unit===u).lengkap)+'</td>').join('')+'<td class="text-center font-extrabold '+(!unit?'bg-teal-50':'')+'">'+count(g.jumlah,!r.lengkap)+'</td><td>'+detail(g)+'</td></tr>').join('');
+ const roleRows=r.roleSummary.filter(x=>!unit||x.unit===unit).map(x=>'<tr><td>'+E(x.unit)+'</td><td><b>'+E(x.jawatan)+'</b></td><td class="text-center">'+count(x.guru,!r.unitSummary.find(s=>s.unit===x.unit).lengkap)+'</td><td class="text-center">'+count(x.jumlah,!r.unitSummary.find(s=>s.unit===x.unit).lengkap)+'</td></tr>').join('');
+ box.innerHTML='<div class="space-y-4"><div class="flex items-center flex-wrap gap-2"><b>Pengisian sesi '+E(r.sesi)+' · '+E(unit||'Semua unit')+'</b><span class="px-2.5 py-1 rounded-lg text-xs font-bold '+(complete?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-900')+'">'+(complete?'Kiraan lengkap':'Kiraan sementara · kedudukan ditahan')+'</span></div>'+
+ '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">'+tile('Jumlah guru aktif',all.length)+tile('Jumlah pengisian',count(total,!complete))+tile(complete?'Bilangan tertinggi':'Tertinggi disahkan setakat ini',count(max,!complete),top.map(g=>g.Nama_Penuh).join(', '))+tile(complete?'Guru tanpa jawatan':'Guru dengan 0 jawatan disahkan',zero)+'</div>'+
+ '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">'+units+'</div>'+
+ (pending?'<div class="v6-alert"><b>Pengisian belum dapat disahkan ('+r.pending.length+')</b><p class="text-xs mt-1">Angka ≥ ialah bilangan minimum yang telah disahkan. Kedudukan bagi unit terjejas dan keseluruhan belum muktamad. Semak sumber kumpulan atau tarikh rujukan.</p><details class="mt-2"><summary class="cursor-pointer font-bold">Lihat sebab dan jawatan terjejas</summary><ul class="mt-2 list-disc pl-5">'+pending+'</ul></details></div>':'')+
+ '<section><div class="flex items-center justify-between gap-2 flex-wrap mb-2"><h3 class="font-extrabold">Senarai guru — '+E(unit||'keseluruhan')+'</h3><span class="text-xs text-slate-500">'+filtered.length+' daripada '+all.length+' guru · tertinggi ke terendah'+(query?' · carian hanya menapis senarai':'')+'</span></div><div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Kedudukan</th><th>Nama guru</th>'+r.units.map(u=>'<th class="text-center">'+E(u)+'</th>').join('')+'<th class="text-center">Jumlah</th><th>Butiran pengisian</th></tr></thead><tbody>'+(rows||'<tr><td colspan="'+(r.units.length+4)+'">Tiada guru sepadan.</td></tr>')+'</tbody></table></div></section>'+
+ '<section class="border-t pt-4"><h3 class="font-extrabold mb-2">Pecahan mengikut nama jawatan dalam unit</h3><div class="overflow-x-auto"><table class="v6-table"><thead><tr><th>Unit</th><th>Jawatan</th><th>Bil. guru unik</th><th>Bil. pengisian</th></tr></thead><tbody>'+(roleRows||'<tr><td colspan="4">Tiada pengisian yang disahkan.</td></tr>')+'</tbody></table></div></section>'+
+ '<details class="text-xs text-slate-600"><summary class="font-bold cursor-pointer">Kaedah kiraan dan catatan</summary><p class="mt-2">Satu guru + satu unit, JK, jawatan dan portfolio = satu pengisian. Pertindihan individu/kumpulan dikira sekali. Termasuk pelantikan aktif masa hadapan dalam sesi; tidak termasuk pelantikan tamat atau batal, AKP dan baris hierarki automatik tanpa rekod. Angka bukan merit.</p><p>Rujukan ahli kumpulan: '+E(r.tarikh)+' (dilaras ke tempoh pelantikan jika perlu). '+r.duplicate+' pertindihan digabung; '+r.nonTeacher+' pengisian bukan guru dan '+r.inactive+' pengisian staf tidak aktif dikecualikan; '+r.emptyGroups+' rekod kumpulan tanpa ahli.</p>'+(notes?'<ul class="list-disc pl-5 mt-2">'+notes+'</ul>':'')+'</details></div>';
+ v737StatsEl('v737StatsCsv').disabled=false;
+};
+window.v737StatsCsv=function(){
+ const r=V737_STATS;if(!r||r.sesi!==manualV3Year()||r.tarikh!==v737StatsEl('v737StatsDate').value)return;
+ const unit=v737StatsEl('v737StatsUnit').value,complete=unit?r.unitSummary.find(s=>s.unit===unit).lengkap:r.lengkap;
+ const cell=x=>{let s=String(x??'');if(/^[=+@\-\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ const header=['Sesi','Tarikh rujukan kumpulan','Susunan','Status kiraan','Kedudukan','ID Staf','Nama Guru','Kategori',...r.units,'Jumlah','Butiran'];
+ const csv=[header,...v737StatsRank(r,unit).map(g=>[r.sesi,r.tarikh,unit||'Keseluruhan',r.lengkap?'Lengkap':'Sementara - kiraan minimum',complete?g.rank:'',g.ID_Staf,g.Nama_Penuh,g.Kategori_Staf,...r.units.map(u=>g.units[u]),g.jumlah,g.peranan.map(x=>[x.unit,x.jawatankuasa,x.jawatan,x.portfolio].filter(Boolean).join(' / ')).join(' | ')])].map(row=>row.map(cell).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='SeMAKMUR_Statistik_Jawatan_'+r.sesi+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
 function v6MeritFormData(){return {
  ID_Tetapan:document.getElementById('v6MeritId')?.value||'',
  Sesi:document.getElementById('v6MeritYear')?.value||'SEMUA',
