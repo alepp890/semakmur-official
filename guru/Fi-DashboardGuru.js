@@ -29,7 +29,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     hrmis:{title:'HRMIS / CRK',icon:'fa-id-card',tone:'rose',url:'https://hrmis2.ecomponent.my'},
     eminit:{title:'e-Minit & Tindakan',icon:'fa-envelope-open-text',tone:'blue',url:null},
     eprogram:{title:'e-Program',icon:'fa-calendar-check',tone:'green',url:null},
-    efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=1.0'},
+    efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=2.0'},
     eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2'},
     bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html'},
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html'},
@@ -1516,9 +1516,9 @@ function fiOPRScope_(uid,source){
 }
 async function fiOPRRequest_(query,uid,source){
  const mode=oprWorkspaceMode,generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode===mode&&oprWorkspaceEpoch===generation&&fiOPRScope_(uid,source);
- const operations=mode==='efail'?['efailBootstrap','efailPut','efailRemove']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
+ const operations=mode==='efail'?['efailBootstrap','efailFolders','efailList','efailSearch','efailRead','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
  if(!scope()||!query||!operations.includes(query.operation))throw Error('Akses modul tidak sah.');
- if(['templatePublish','templateRevise','templateDisable','templateEnable','templateDelete','efailPut','efailRemove'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error(mode==='efail'?'Pengurusan direktori hanya untuk Admin Sistem.':'Pengurusan templat hanya untuk Admin Sistem.');
+ if(['templatePublish','templateRevise','templateDisable','templateEnable','templateDelete','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error(mode==='efail'?'Pengurusan direktori hanya untuk Admin Sistem.':'Pengurusan templat hanya untuk Admin Sistem.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
  const idToken=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');
