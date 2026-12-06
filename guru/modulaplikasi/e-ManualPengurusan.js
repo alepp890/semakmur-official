@@ -1364,8 +1364,7 @@ async function fiManualRequest(request) {
       dgOptions();dgJkRender();
       const date=document.getElementById('dgPreviewDate'), year=manualV3Year();
       if(date && (!date.value || date.value.slice(0,4)!==year)){
-        const today=new Date(),local=new Date(today.getTime()+8*60*60*1000).toISOString().slice(0,10);
-        date.value=local.slice(0,4)===year?local:year+'-01-15';
+        date.value=v737StatsDate(year);
       }
     }
     window.dgNew=function(){
@@ -1477,7 +1476,6 @@ async function fiManualRequest(request) {
         const res = await postToBackend({ action: 'getManualV2Data' });
         if(String(res?.sesiJk||'')!==year && res?.success)throw Error('Backend V7.3 belum diterbitkan atau sesi tidak sepadan.');
         if(manualV3Year()!==year)throw Error('Sesi telah berubah. Muat semula.');
-        hideLoader();
 
         if (res && res.success) {
           MANUAL73_LOADED_YEAR=year;
@@ -1506,6 +1504,7 @@ async function fiManualRequest(request) {
         return false;
       }
 
+      try {
       clearManualV3Dirty();
       refreshManualV3CommandCenter();
       renderAuditPerananV3();
@@ -1517,7 +1516,10 @@ async function fiManualRequest(request) {
       hydrateStateFromPerananData();
       renderPengurusanSekolahTables();
       dgRender();
+      showLoader('Menyediakan statistik, mata merit, takwim dan bahan buku…');
+      await window.v8PreloadWorkspace(manualV3Year(), true, true);
       return true;
+      } finally { hideLoader(); }
     }
 
     function toggleMobileSidebar() {
@@ -1859,12 +1861,8 @@ async function fiManualRequest(request) {
     // Date defaults to today for current session, otherwise early session date.
     let manualProfileRequestNo = 0;
     function manualProfileDate_(year){
-      const now=new Date();
-      const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
-        timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'
-      }).formatToParts(now).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
-      const today=`${parts.year}-${parts.month}-${parts.day}`;
-      return String(year)===parts.year?today:String(year)+'-01-15';
+      // A common default reference date (1 Jan for an upcoming session).
+      return v8Defaults(String(year)).stats;
     }
     async function openDetailGuruModal(idStaf) {
       const seq=++manualProfileRequestNo;
@@ -4147,6 +4145,17 @@ function v7316PrintIndukColumns_(labels,doc){
  const left=Math.max(60,Math.min(72,Math.ceil((widest+22)/available*100)));
  return [left,100-left];
 }
+// BB-0055 — sort only within equivalent role and portfolio, without changing stored order.
+function v8PrintRoleRows_(rows,nameOf){
+ const groups=new Map(),norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
+ for(const row of rows){
+   const key=JSON.stringify([norm(row.Peranan),norm(row.Skop_Tugas_Kelas)]);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(row);
+ }
+ const cmp=new Intl.Collator('ms',{sensitivity:'base',numeric:true});
+ return [...groups.values()].flatMap(group=>group.slice().sort((a,b)=>cmp.compare(nameOf(a.ID_Staf),nameOf(b.ID_Staf))||cmp.compare(a.ID_Staf,b.ID_Staf)));
+}
 window.v4PrintManualBook=async function(){
  const year=manualV3Year();const w=window.open('','_blank');
  if(!w){Swal.fire('Popup disekat','Benarkan popup bagi laman ini untuk mencetak buku.','warning');return;}
@@ -4183,7 +4192,7 @@ window.v4PrintManualBook=async function(){
     const leadership=[
       ['Pengerusi',v5AdminByCategory('Guru Besar')?.Nama_Penuh||'Belum Diisi',''],
       ...v5SupervisorNames(cat).map((name,i)=>['Naib Pengerusi '+(i+1),name,'']),
-      ...rows.filter(r=>r.Nama_Jawatankuasa===induk&&!manual731AutoRole(r.Peranan))
+      ...v8PrintRoleRows_(rows.filter(r=>r.Nama_Jawatankuasa===induk&&!manual731AutoRole(r.Peranan)),v6PrintName)
         .sort((a,b)=>(String(a.Peranan).toLowerCase()==='setiausaha'?-1:0)-(String(b.Peranan).toLowerCase()==='setiausaha'?-1:0))
         .map(r=>[r.Peranan,v6PrintName(r.ID_Staf),r.Skop_Tugas_Kelas])
     ];
@@ -4198,7 +4207,7 @@ window.v4PrintManualBook=async function(){
     add(induk,'Jawatankuasa & Pelantikan',
       `<div class="keep-block">${table(['Jawatan / Peranan','Nama Penyandang','Skop Tugas'],leadership)}</div>${grouped}`,'indukpage');
     jks.forEach(j=>{
-      const assigned=rows.filter(x=>x.Nama_Jawatankuasa===j.Nama_Jawatankuasa);
+      const assigned=v8PrintRoleRows_(rows.filter(x=>x.Nama_Jawatankuasa===j.Nama_Jawatankuasa),v6PrintName);
       const content=`<div class="meta">${text(cat)} · ${text(j.Seksyen||cat)}</div>`+
         (assigned.length?table(['Bil.','Jawatan / Peranan','Nama / Kumpulan','Skop Tugas'],assigned.map((r,i)=>[i+1,r.Peranan,v6PrintName(r.ID_Staf),r.Skop_Tugas_Kelas])):'<p class="hint">Belum ada pelantikan bagi sesi ini.</p>');
       add(j.Nama_Jawatankuasa,'Jawatankuasa & Pelantikan',content,'jk-block');
@@ -4521,7 +4530,7 @@ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kuala_Lumpur',ye
 const nice=d=>String(d||'').replace(/^(\d{4})-(\d\d)-(\d\d)$/,'$3/$2/$1'),dateOK=d=>/^20\d{2}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(dt(d).getTime())&&dateISO(dt(d))===d;
 const active=r=>String(r?.Status||'Aktif').trim().toLowerCase()==='aktif';
 const overlap=(a,b)=>a.Tarikh_Mula<=b.Tarikh_Tamat&&b.Tarikh_Mula<=a.Tarikh_Tamat;
-const S={ready:false,loading:false,saving:false,established:false,base:{event:[],week:[]},groups:[],draft:new Map(),tab:'penuh',month:null,year:'',audit:null,auditBusy:false,batch:'',notice:'',tone:'',filterUnit:'',query:'',kind:'',status:'all'};
+const S={ready:false,attempted:false,loading:false,saving:false,established:false,base:{event:[],week:[]},groups:[],draft:new Map(),tab:'penuh',month:null,year:'',audit:null,auditBusy:false,batch:'',notice:'',tone:'',filterUnit:'',query:'',kind:'',status:'all'};
 const key=(kind,id)=>kind+'|'+id,idFor=(kind,r)=>String(r[kind==='week'?'ID_Minggu':'ID_Acara']||'');
 const random=()=>{if(window.crypto?.randomUUID)return window.crypto.randomUUID();if(window.crypto?.getRandomValues)return Array.from(window.crypto.getRandomValues(new Uint8Array(16))).map(n=>n.toString(16).padStart(2,'0')).join('');throw Error('Pelayar tidak menyokong penjanaan ID selamat.');};
 const newID=kind=>(kind==='week'?'MGG':'EVT')+random().replace(/-/g,'').toUpperCase();
@@ -4609,13 +4618,15 @@ function apply(data){
  S.ready=true;S.audit=null;
 }
 async function load(force=false){
- if(S.loading||S.saving||S.ready&&!force)return;
- S.loading=true;bar();
+ if(S.loading||S.saving||S.attempted&&!force)return S.ready;
+ S.attempted=true;S.loading=true;bar();
  try{const r=await postToBackend({action:'manualCalendar7Read'});if(!r?.success)throw Error(r?.error||'Takwim gagal dibaca.');
   apply(r);restore();if(!S.draft.size)notice('Takwim rasmi tersedia. Klik sel untuk merancang aktiviti; simpan semua perubahan apabila selesai.');
- }catch(e){notice('Gagal memuatkan takwim: '+e.message,'error');}
+ }catch(e){notice('Gagal memuatkan takwim: '+e.message,'error');return false;}
  finally{S.loading=false;render();}
+ return S.ready;
 }
+window.v8CalendarPreload=()=>load(true);
 async function save(){
  if(!S.ready||S.saving||!S.draft.size)return;
  const changes=[...S.draft.values()].map(c=>({kind:c.kind,before:c.before,next:c.next}));
@@ -5022,5 +5033,437 @@ window.mv62PreviewExit=async function(){
 
 
 // BB-0039: prevent an unsaved subcommittee edit being mistaken for another session.
-document.addEventListener('input',e=>{if(e.target.closest?.('#viewSubJkDetail')&&e.target.matches('input,select')&&!e.target.matches('[data-ajk-search]'))markManualV3Dirty();});
-document.addEventListener('change',e=>{if(e.target.closest?.('#viewSubJkDetail')&&e.target.matches('input,select'))markManualV3Dirty();});
+document.addEventListener('input',e=>{if(e.target.closest?.('#viewSubJkDetail')&&e.target.matches('input,select')&&!e.target.matches('[data-ajk-search]')&&!e.target.closest('[data-v8-analysis]'))markManualV3Dirty();});
+document.addEventListener('change',e=>{if(e.target.closest?.('#viewSubJkDetail')&&e.target.matches('input,select')&&!e.target.closest('[data-v8-analysis]'))markManualV3Dirty();});
+
+// ============================================================================
+// V8.0 / BB-0055 — workspace snapshot, live assignment inspector and UI system.
+// All reads use the existing authenticated transport. No browser persistence.
+// ============================================================================
+const V8_CACHE=new Map(),V8_ORIGINAL_POST=window.postToBackend;
+let V8_AUX={year:'',calendar:null,images:null},V8_EPOCH=0,V8_LOAD_SEQ=0,V8_FOCUS='',V8_PICKER=null,V8_FRAME=0,V8_DRAWER_RETURN=null,V8_DEFAULT_DATES=null;
+const V8_CLASSES=['INDUK','KETUA','SU','AJK','KHAS','LAIN'];
+const V8_LABELS=['Induk','Ketua','SU','AJK','Tugas khas','Lain-lain'];
+const V8_SELECTS='[data-officer-select],[data-ajk-select],[data-induk-officer-select]';
+const v8El=id=>document.getElementById(id);
+const v8Norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
+const v8Key=(kind,year,date='')=>JSON.stringify([kind,year,date]);
+function v8Dates(year){
+ const now=manualV3LocalToday_();
+ return {stats:v737StatsDate(year),merit:now.slice(0,4)===year?now:year+'-12-31'};
+}
+function v8Defaults(year){
+ return V8_DEFAULT_DATES?.year===year?V8_DEFAULT_DATES:v8Dates(year);
+}
+function v8CacheEntry(kind,year,date=''){return V8_CACHE.get(v8Key(kind,year,date));}
+function v8Value(kind,year,date=''){return v8CacheEntry(kind,year,date)?.value||null;}
+function v8Invalidate(){
+ V8_EPOCH++;V737_STATS_REQ++;V8_MERIT_REQ++;V8_CACHE.clear();V8_DEFAULT_DATES=null;V737_STATS=null;V6_MERIT_PREVIEW=null;
+ if(v8Visible('viewStatistikJawatan')){v8El('v737StatsResult').textContent='Menyediakan semula statistik rasmi…';v8El('v737StatsCsv').disabled=true;}
+ if(v8Visible('viewMeritPelantikan'))v8El('v6MeritReport').textContent='Menyediakan semula pengiraan merit…';
+}
+function v8Read(kind,year,date='',force=false){
+ const key=v8Key(kind,year,date),old=V8_CACHE.get(key);
+ if(old&&(!force||old.pending))return old.promise;
+ const epoch=V8_EPOCH,entry={pending:true,value:null,error:'',promise:null};
+ V8_CACHE.set(key,entry);
+ const payload=kind==='rules'?{action:'manualV6MeritRead',data:{}}:{action:'manualV6MeritPreview',data:{sesi:year,tarikh:date,...(kind==='stats'?{mode:'STATISTIK_JAWATAN',includeSections:true,includeGroupMembers:true}:{})}};
+ entry.promise=(async()=>{
+   try{
+     const r=await V8_ORIGINAL_POST(payload);
+     if(!r?.success)throw Error(r?.error||'Bacaan data gagal.');
+     if(kind==='rules'&&!Array.isArray(r.data))throw Error('Tetapan merit tidak lengkap.');
+     if(kind!=='rules'&&(r.aliasSchema!==1||r.sesi!==year||r.tarikh!==date||!Array.isArray(r.ranking)))throw Error('Keputusan tidak sepadan dengan sesi atau tarikh.');
+     if(kind==='stats'&&(r.statsSchema!==1||r.hierarchySchema!==1||r.compactSchema!==1||!r.sectionAudit||!Array.isArray(r.compactClasses)||!r.groupMembers))throw Error('Backend BB-0055 belum diterbitkan. Deploy versi baharu.');
+     if(epoch===V8_EPOCH&&V8_CACHE.get(key)===entry){entry.value=r;entry.error='';}
+   }catch(e){if(epoch===V8_EPOCH&&V8_CACHE.get(key)===entry)entry.error=String(e.message||e);}
+   finally{entry.pending=false;}
+   return entry;
+ })();
+ return entry.promise;
+}
+function v8Status(){
+ const year=manualV3Year(),dates=v8Defaults(year),keys=[['stats',dates.stats],['rules',''],['merit',dates.merit]];
+ const entries=keys.map(([k,d])=>v8CacheEntry(k,year,d));
+ const el=v8El('v8DataStatus');if(!el)return;
+ const ready=entries.filter(x=>x?.value).length,partial=entries.some(x=>x?.value?.lengkap===false||x?.value?.groupMembers?.lengkap===false||x?.value?.sectionAudit?.success===false)||(V8_AUX.year===year&&(V8_AUX.calendar===false||V8_AUX.images===false));
+ const pending=entries.some(x=>x?.pending)||(V8_AUX.year===year&&(V8_AUX.calendar==='pending'||V8_AUX.images==='pending'));
+ el.dataset.status=pending?'pending':ready===3&&!partial?'ok':'partial';
+ el.textContent=pending?'Menyediakan statistik & merit…':ready===3?(partial?'Data sedia · semakan separa':'Data sedia'):'Data sedia '+ready+'/3 · muat semula';
+ el.title='Klik untuk muat semula data rasmi sesi. '+[...entries.map((x,i)=>x?.error?keys[i][0]+': '+x.error:''),V8_AUX.year===year&&V8_AUX.calendar===false?'Takwim belum disahkan.':'',V8_AUX.year===year&&V8_AUX.images===false?'Sebahagian aset buku belum dimuatkan.':''].filter(Boolean).join(' | ');
+}
+window.v8PreloadWorkspace=async function(year,reset=false,master=false){
+ if(reset)v8Invalidate();
+ const seq=++V8_LOAD_SEQ,dates=v8Dates(year);
+ V8_DEFAULT_DATES={year,...dates};
+ const waits=[v8Read('stats',year,dates.stats),v8Read('rules',year),v8Read('merit',year,dates.merit)];
+ // Keep the currently requested custom date after a settings mutation.
+ for(const [kind,id,view] of [['stats','v737StatsDate','viewStatistikJawatan'],['merit','v6MeritDate','viewMeritPelantikan']]){
+   const date=v8El(id)?.value;
+   if(v8Visible(view)&&date?.slice(0,4)===year&&date!==dates[kind])waits.push(v8Read(kind,year,date));
+ }
+ if(master){
+   const aux=V8_AUX={year,calendar:'pending',images:'pending'};
+   waits.push(Promise.resolve().then(()=>window.v8CalendarPreload()).then(ok=>{aux.calendar=ok===true;},()=>{aux.calendar=false;}));
+   waits.push(v8PreloadImages(year).then(ok=>{aux.images=ok;},()=>{aux.images=false;}));
+ }
+ v8Status();
+ await Promise.allSettled(waits);
+ if(seq!==V8_LOAD_SEQ||manualV3Year()!==year)return;
+ v8Status();v8ScheduleUI();
+ if(v8Visible('viewStatistikJawatan')&&v8El('v737StatsDate')?.value.slice(0,4)===year)v8DisplayStats();
+};
+async function v8PreloadImages(year){
+ const ids=[...new Set((ALL_BUKU||[]).filter(r=>String(r.Tahun)===year).flatMap(r=>v6BookBlocks(r).map(b=>b.assetId)).filter(Boolean))];
+ const missing=ids.filter(id=>!V6_IMAGE_CACHE[id]);
+ for(let i=0;i<missing.length;i+=8){
+   if(manualV3Year()!==year)return false;
+   await Promise.allSettled([missing.slice(i,i+4),missing.slice(i+4,i+8)].filter(a=>a.length).map(a=>v6FetchImages(a)));
+ }
+ return ids.every(id=>!!V6_IMAGE_CACHE[id]);
+}
+function v8GroupRead(payload){
+ const data=payload.data||{},year=manualV3Year(),r=v8Stats(),gm=r?.groupMembers;
+ if(!gm||data.sesi!==year||data.tarikh!==gm.tarikh||MANUAL73_LOADED_YEAR!==year)return null;
+ const group=id=>ALL_DYNAMIC_GROUPS.find(g=>String(g.ID_Kumpulan)===id);
+ if(payload.action==='fiDynamicPreview'){
+   const id=String(data.id||'');
+   if(gm.failed?.[id])return {success:false,error:gm.failed[id]+' Klik status Data di header untuk semak semula sumber rasmi.'};
+   if(!Array.isArray(gm.resolved?.[id]))return null;
+   const members=gm.resolved[id].map(id=>ALL_STAF.find(x=>x.ID_Staf===id)).filter(Boolean).map(s=>({ID_Staf:s.ID_Staf,Nama_Penuh:s.Nama_Penuh,Kategori_Staf:s.Kategori_Staf})).sort((a,b)=>a.Nama_Penuh.localeCompare(b.Nama_Penuh,'ms'));
+   return {success:true,id,sesi:year,tarikh:data.tarikh,jumlah:members.length,members,rasmi:true,catatan:['Prasedia daripada semakan rasmi sesi pada tarikh rujukan.']};
+ }
+ if(payload.action==='fiDynamicProfile'){
+   const rows=manualV3CurrentRoles().filter(p=>{
+     if(!/^GRP\d{3,}$/.test(String(p.ID_Staf))||v8Norm(p.Status)!=='aktif')return false;
+     const start=p.Tarikh_Mula_Normal||manual72aDate(p.Tarikh_Mula),end=manual72aDate(p.Tarikh_Tamat);
+     return (!p.Tarikh_Mula||start)&&(!p.Tarikh_Tamat||end)&&(!start||start<=data.tarikh)&&(!end||end>=data.tarikh);
+   });
+   const unique=new Map(),pending=new Map();
+   for(const p of rows){
+     const id=String(p.ID_Staf);
+     if(gm.failed?.[id]||!Array.isArray(gm.resolved?.[id]))pending.set(id,gm.failed?.[id]||gm.error||'Keahlian belum dapat disahkan.');
+     if(!gm.resolved?.[id]?.includes(data.idStaf))continue;
+     const key=[p.Kategori_Pengurusan,p.JK_Induk,p.Nama_Jawatankuasa,p.Peranan].map(v8Norm).join('|');
+     if(!unique.has(key))unique.set(key,{Nama_Jawatankuasa:p.Nama_Jawatankuasa,Kategori_Pengurusan:p.Kategori_Pengurusan,JK_Induk:p.JK_Induk,Peranan:p.Peranan,Skop_Tugas_Kelas:p.Skop_Tugas_Kelas,kumpulan:[]});
+     const entry=unique.get(key);if(!entry.kumpulan.some(g=>g.id===id))entry.kumpulan.push({id,nama:group(id)?.Nama_Kumpulan||id,belumRasmi:!!gm.failed?.[id]});
+   }
+   return {success:true,tarikh:data.tarikh,peranan:[...unique.values()],pending:[...pending].map(([id,error])=>({id,error})),catatan:[]};
+ }
+ return null;
+}
+window.postToBackend=async function(payload){
+ const year=manualV3Year();
+ const cached=['fiDynamicPreview','fiDynamicProfile'].includes(payload.action)?v8GroupRead(payload):null;
+ if(cached)return cached;
+ const r=await V8_ORIGINAL_POST(payload);
+ if(!r?.success||manualV3Year()!==year)return r;
+ // All ordinary master saves reload through fetchMasterStafData. The few
+ // editors that update locally refresh the analytics snapshot here instead.
+ const action=String(payload.action||'');
+ const localRefresh=/^(fiDynamic(?:Setup|Save|Delete)|manualV6Merit(?:Init|Save|Delete)|saveManualV4Section|saveManualV5SectionOrder|manualCalendar7Batch)$/;
+ if(localRefresh.test(action)){
+   try{await window.v8PreloadWorkspace(year,true);}catch(e){console.warn('[Manual V8] Snapshot refresh:',e);}
+ }else if(action!=='saveManualV5Book'&&/^(save|delete|update|manualV62StaffExitCommit)/i.test(action)){
+   v8Invalidate();v8Status();
+   // These existing handlers normally re-fetch master; the asynchronous
+   // result is guarded by epoch/session and discarded when that happens.
+   if(!['savePerananStafV2','saveMasterStafV2','saveMasterJawatankuasaV2','deleteMasterJawatankuasaV2','saveManualV4Catalog','saveManualV4JkOrder','saveManualV4Group','saveManualV4Calendar','saveManualV5Week'].includes(action)){
+     window.v8PreloadWorkspace(year,false).catch(e=>console.warn('[Manual V8]',e));
+   }
+ }
+ return r;
+};
+window.v8RefreshWorkspace=async function(){
+ if(MANUAL_V3_DIRTY){Swal.fire('Draf belum disimpan','Simpan atau batalkan draf dahulu sebelum muat semula data rasmi.','info');return;}
+ const status=v8El('v8DataStatus');if(status)status.disabled=true;
+ try{if(await fetchMasterStafData()){
+   if(v8Visible('viewStatistikJawatan'))v8DisplayStats();
+   else if(v8Visible('viewMeritPelantikan'))await v6MeritLoad();
+   else if(v8Visible('viewSubJkDetail'))openSubJkDetail(activeCategoryInduk,activeSubJkName);
+   else if(v8Visible('viewIndukOverview'))openIndukOverview(activeCategoryInduk);
+ }}finally{if(status)status.disabled=false;}
+};
+function v8Visible(id){const el=v8El(id);return !!el&&!el.classList.contains('hidden');}
+function v8EntryText(entry){return entry?.error?'Gagal prasedia: '+entry.error+'. Klik Muat semula / Kira untuk mencuba lagi.':entry?.pending?'Data sedang diprasediakan.':'Tarikh ini belum diprasediakan. Klik Kira untuk mendapatkan data.';}
+function v8ApplyStats(entry,year,date,request){
+ if(request!==V737_STATS_REQ||manualV3Year()!==year||v737StatsEl('v737StatsDate').value!==date)return;
+ V737_STATS=entry?.value||null;
+ v737StatsEl('v737StatsCsv').disabled=!V737_STATS;
+ v737StatsEl('v737StatsRefresh').disabled=false;
+ if(!V737_STATS){v737StatsEl('v737StatsResult').textContent=v8EntryText(entry);return;}
+ const selector=v737StatsEl('v737StatsUnit'),selected=selector.value;
+ selector.innerHTML='<option value="">Keseluruhan sekolah</option>'+V737_STATS.units.map(u=>'<option value="'+v6Esc(u)+'">'+v6Esc(u)+'</option>').join('');
+ selector.value=V737_STATS.units.includes(selected)?selected:'';
+ v739SyncStatsControls_(V737_STATS);v737StatsRender();
+}
+function v8DisplayStats(force=false,allowFetch=false){
+ const year=manualV3Year(),date=v737StatsEl('v737StatsDate').value,request=++V737_STATS_REQ;
+ if(!date||date.slice(0,4)!==year){
+   V737_STATS=null;v737StatsEl('v737StatsRefresh').disabled=false;v737StatsEl('v737StatsCsv').disabled=true;v737StatsEl('v737StatsResult').textContent='Pilih tarikh rujukan dalam sesi '+year+'.';return;
+ }
+ const entry=v8CacheEntry('stats',year,date);
+ if(!force&&entry?.value){v8ApplyStats(entry,year,date,request);return;}
+ if(!allowFetch&&!entry?.pending){v8ApplyStats(entry,year,date,request);return;}
+ V737_STATS=null;v737StatsEl('v737StatsCsv').disabled=true;v737StatsEl('v737StatsRefresh').disabled=true;
+ v737StatsEl('v737StatsResult').textContent='Menyemak data rasmi bagi '+date+'…';
+ return v8Read('stats',year,date,force).then(result=>{v8ApplyStats(result,year,date,request);v8Status();v8ScheduleUI();});
+}
+window.v737OpenStats=function(evt=null){
+ showView('viewStatistikJawatan',evt);
+ const year=manualV3Year(),date=v737StatsEl('v737StatsDate');
+ date.min=year+'-01-01';date.max=year+'-12-31';date.value=v8Defaults(year).stats;
+ v737StatsEl('v737StatsSearch').value='';v737StatsEl('v737StatsUnit').value='';V7311_SECTION_ID='';V7311_SECTION_FILTER='all';
+ for(const [id,val] of [['v739StatsView','hierarchy'],['v739StatsSort','JK_TOTAL'],['v739StatsFilter','all']]){const el=v737StatsEl(id);if(el)el.value=val;}
+ return v8DisplayStats();
+};
+window.v737StatsInvalidate=()=>v8DisplayStats();
+window.v737StatsLoad=()=>v8DisplayStats(true,true);
+let V8_MERIT_REQ=0;
+function v8RenderMeritRules(entry){
+ const box=v8El('v6MeritRules'),save=v8El('v8MeritSave');if(save)save.disabled=!entry?.value;if(!entry?.value){
+   V6_MERIT_RULES=[];V6_MERIT_SETUP=false;
+   if(box)box.textContent=v8EntryText(entry);
+   if(v8El('v6MeritInitBtn'))v8El('v6MeritInitBtn').classList.add('hidden');
+   v8El('v6MeritDraftWarning')?.classList.add('hidden');
+   return;
+ }
+ V6_MERIT_RULES=entry.value.data;V6_MERIT_SETUP=!!entry.value.setup;v6MeritRenderRules();v6MeritNew();
+}
+function v8DisplayMerit(force=false,allowFetch=false){
+ const year=manualV3Year(),date=v8El('v6MeritDate').value,req=++V8_MERIT_REQ;
+ const out=v8El('v6MeritReport');
+ if(!date||date.slice(0,4)!==year){V6_MERIT_PREVIEW=null;out.textContent='Pilih tarikh dalam sesi '+year+'.';return;}
+ const apply=entry=>{
+   if(req!==V8_MERIT_REQ||year!==manualV3Year()||v8El('v6MeritDate').value!==date)return;
+   V6_MERIT_PREVIEW=entry?.value||null;
+   if(V6_MERIT_PREVIEW)v6MeritRenderReport();else out.textContent=v8EntryText(entry);
+ };
+ const entry=v8CacheEntry('merit',year,date);
+ if(!force&&entry?.value){apply(entry);return;}
+ if(!allowFetch&&!entry?.pending){apply(entry);return;}
+ V6_MERIT_PREVIEW=null;out.textContent='Menyemak mata rasmi bagi '+date+'…';
+ return v8Read('merit',year,date,force).then(r=>{apply(r);v8Status();v8ScheduleUI();});
+}
+window.v6MeritLoad=async function(){
+ const year=manualV3Year(),entry=v8CacheEntry('rules',year);
+ if(entry?.pending)await entry.promise;
+ if(year!==manualV3Year())return;
+ v8RenderMeritRules(v8CacheEntry('rules',year));return v8DisplayMerit();
+};
+window.v6OpenMerit=function(){
+ showView('viewMeritPelantikan');
+ const year=manualV3Year(),input=v8El('v6MeritDate');
+ input.min=year+'-01-01';input.max=year+'-12-31';input.value=v8Defaults(year).merit;
+ return v6MeritLoad();
+};
+window.v6MeritPreview=()=>v8DisplayMerit(false,true);
+window.v8ReloadMerit=async function(){
+ const year=manualV3Year(),date=v8El('v6MeritDate').value;
+ await Promise.all([v8Read('rules',year,'',true),v8Read('merit',year,date,true)]);
+ if(year===manualV3Year())await v6MeritLoad();
+ v8Status();v8ScheduleUI();
+};
+function v8Stats(){const y=manualV3Year();return v8Value('stats',y,v8Defaults(y).stats);}
+function v8Merit(){const y=manualV3Year();return v8Value('merit',y,v8Defaults(y).merit);}
+function v8Class(role,jk){
+ const v=v8Norm(role).replace(/\b(?:s\.u\.?|s\/u|su\.)(?=\s|$)/g,'su').replace(/\b(?:setia usaha|setiauasaha)\b/g,'setiausaha').replace(/\bpen\.(?=\s|$)/g,'penolong');
+ if(/^(?:jk|jawatankuasa) induk(?:\s|$)/.test(v8Norm(jk)))return 'INDUK';
+ if(/^(?:ajk|ahli jawatankuasa)(?:\s|$)/.test(v)||/^ajk[0-9]+$/.test(v))return 'AJK';
+ if(/^(?:(?:naib|penolong|timbalan)\s+)?(?:setiausaha|su)(?:\s|$)|^(?:penolong (?:ketua )?jurulatih|penolong (?:ketua )?rumah sukan|penolong ketua guru)(?:\s|$)/.test(v))return 'SU';
+ if(/^(?:penyelaras|ketua|jurulatih)(?:\s|$)/.test(v))return 'KETUA';
+ return 'LAIN';
+}
+function v8Counts(duties){const counts=Object.fromEntries(V8_CLASSES.map(k=>[k,0]));for(const d of duties)counts[V8_CLASSES.includes(d.kelasRingkas)?d.kelasRingkas:'LAIN']++;return counts;}
+function v8Context(){
+ const induk=v8Visible('viewIndukOverview'),sub=v8Visible('viewSubJkDetail');
+ if(!induk&&!sub)return null;
+ const jk=induk?'JK Induk '+activeCategoryInduk:activeSubJkName,unit=activeCategoryInduk;
+ const edit=v8Visible(induk?'v5CancelIndukBtn':'v5SubCancelBtn'),draft=[];
+ if(edit){
+   const add=(row,id,title,portfolio)=>{
+     if(!id||!title||manual731AutoRole(title))return;
+     draft.push({id,jawatan:title,portfolio,original:row._manual731Original||null});
+   };
+   if(induk){for(const row of document.querySelectorAll('#containerIndukCustomOfficers > div')){
+     add(row,row.querySelector('[data-induk-officer-select]')?.value,row.querySelector('[data-induk-officer-title]')?.value.trim(),row._manual731Original?.Skop_Tugas_Kelas||jk);
+   }}else{
+     for(const row of document.querySelectorAll('#containerCustomOfficers > div'))add(row,row.querySelector('[data-officer-select]')?.value,row.querySelector('[data-officer-title]')?.value.trim(),row.querySelector('[data-officer-portfolio]')?.value.trim()||'');
+     for(const row of document.querySelectorAll('#containerAjkRows > div'))add(row,row.querySelector('[data-ajk-select]')?.value,row._manual731Original?.Peranan||(/^\s*(?:(?:jawatankuasa|jk)\s+)?panitia\b/i.test(jk)?'AJK Panitia':'AJK'),row.querySelector('[data-ajk-tugas-khas]')?.value.trim()||'');
+   }
+ }
+ return {induk,jk,unit,edit,draft};
+}
+function v8DutyKey(d){return JSON.stringify([d.unit,d.jawatankuasa,d.jawatan,d.portfolio].map(v8Norm));}
+function v8Project(g,r,ctx){
+ const base=g.peranan||[];
+ if(!ctx?.edit)return {duties:base,partial:!r.lengkap,approx:false,changed:false};
+ const same=d=>v8Norm(d.jawatankuasa)===v8Norm(ctx.jk)&&v8Norm(d.unit)===v8Norm(ctx.unit);
+ const duties=base.filter(d=>!same(d)||manual731AutoRole(d.jawatan));
+ const gm=r.groupMembers,keys=new Set(duties.map(v8DutyKey));
+ let partial=!r.lengkap,approx=false,changed=false;
+ for(const row of ctx.draft){
+   const id=row.id,original=row.original,group=/^GRP\d{3,}$/.test(id);
+   const unchanged=original&&String(original.ID_Staf)===id&&original.Peranan===row.jawatan&&String(original.Skop_Tugas_Kelas||'')===row.portfolio;
+   let member=id===g.ID_Staf;
+   if(group){
+      if(unchanged){
+        member=base.some(d=>same(d)&&v8Norm(d.jawatan)===v8Norm(row.jawatan)&&v8Norm(d.portfolio)===v8Norm(row.portfolio)&&d.kumpulan?.includes(id));
+      }else{
+        // Preview only, based on the official reference-date group. Definitions
+        // dependent on the changed JK might resolve differently after saving.
+        member=gm?.resolved?.[id]?.includes(g.ID_Staf)||false;approx=true;
+      }
+      if(gm?.failed?.[id]||gm?.error)partial=true;
+   }
+   if(!member)continue;
+   const d={unit:ctx.unit,jawatankuasa:ctx.jk,jawatan:row.jawatan,portfolio:row.portfolio,kelasRingkas:v8Class(row.jawatan,ctx.jk),individu:!group,kumpulan:group?[id]:[]};
+   const key=v8DutyKey(d);
+   if(!keys.has(key)){keys.add(key);duties.push(d);}
+ }
+ const originalKeys=new Set(base.map(v8DutyKey));
+ changed=keys.size!==originalKeys.size||[...keys].some(k=>!originalKeys.has(k));
+ return {duties,partial,approx,changed};
+}
+function v8Metrics(g,ctx,r=v8Stats()){
+ const p=v8Project(g,r,ctx),counts=v8Counts(p.duties),official=v8Counts(g.peranan||[]),unitTotal=p.duties.filter(d=>v8Norm(d.unit)===v8Norm(ctx?.unit)).length;
+ return {...p,counts,official,unitTotal,total:p.duties.length,leaders:counts.INDUK+counts.KETUA+counts.SU,merit:v8Merit()?.ranking.find(x=>x.ID_Staf===g.ID_Staf)};
+}
+function v8Prefix(m){return m.approx?'≈ ':m.partial?'≥ ':'';}
+function v8Tiny(m){return v8Prefix(m)+'I'+m.counts.INDUK+' K'+m.counts.KETUA+' S'+m.counts.SU+' A'+m.counts.AJK;}
+function v8Warnings(g,m,r,ctx){
+ const alerts=[];
+ if(m.counts.KETUA&&m.counts.SU)alerts.push('Memegang Ketua dan SU dalam agihan sekolah.');
+ const local=m.duties.filter(d=>v8Norm(d.jawatankuasa)===v8Norm(ctx?.jk)&&v8Norm(d.unit)===v8Norm(ctx?.unit));
+ if(local.length>1)alerts.push('Lebih daripada satu pengisian dikesan dalam JK semasa.');
+ const sec=r.sectionAudit?.sections?.find(s=>v8Norm(s.unit)===v8Norm(ctx?.unit)&&s.committees?.some(j=>v8Norm(j.nama)===v8Norm(ctx?.jk)));
+ if(sec){
+   const names=new Set(sec.committees.map(j=>v8Norm(j.nama)));
+   const jks=[...new Set(m.duties.filter(d=>v8Norm(d.unit)===v8Norm(ctx.unit)&&names.has(v8Norm(d.jawatankuasa))).map(d=>d.jawatankuasa))];
+   if(jks.length>1)alerts.push('Semak pertindihan dalam '+sec.nama+': '+jks.join(' · '));
+ }
+ return alerts;
+}
+function v8TeacherMarkup(g,r,ctx,full=false){
+ const m=v8Metrics(g,ctx,r),E=v6Esc,counts=m.counts;
+ const warnings=v8Warnings(g,m,r,ctx);
+ const official=m.merit;
+ const merit=v8Merit();
+ return '<div class="v8-person"><strong>'+E(manual7310ReportAlias_(g))+'</strong><span>'+E(g.ID_Staf+' · '+g.Kategori_Staf)+'</span></div>'+
+   '<div class="v8-note">'+(ctx?.edit?'Unjuran draf · bukan rekod rasmi': 'Rekod rasmi sesi '+E(r.sesi))+' · '+E(r.tarikh)+'</div>'+
+   '<div class="v8-metric-grid">'+V8_CLASSES.map((k,i)=>'<div><small>'+V8_LABELS[i]+'</small><b>'+v8Prefix(m)+counts[k]+'</b>'+(m.changed&&m.official[k]!==counts[k]?'<span>Rasmi '+m.official[k]+'</span>':'')+'</div>').join('')+'</div>'+
+   '<div class="v8-inline-summary"><span>Jumlah jawatan <b>'+v8Prefix(m)+m.total+'</b></span>'+(ctx?'<span>'+E(ctx.unit)+' <b>'+v8Prefix(m)+m.unitTotal+'</b></span>':'')+'</div>'+
+   '<div class="v8-merit-line"><span>Mata merit '+(merit?.berasaskanCadangan?'(cadangan)':'rasmi')+'<small>'+E(merit?.tarikh||'Belum disahkan')+' · tidak termasuk draf</small></span><b>'+E(official?((official.belumBermata||merit?.catatan?.length)?'≥ ':'')+official.mataMerit:'—')+'</b></div>'+
+   (m.partial||m.approx?'<p class="v8-warn">≥ = kiraan minimum disahkan; ≈ = anggaran draf berdasarkan ahli kumpulan rasmi pada tarikh rujukan. Semak semula selepas simpan.</p>':'')+
+   warnings.map(w=>'<p class="v8-warn">'+E(w)+'</p>').join('')+
+   (full?'<div class="v8-duties">'+v7311DutiesMarkup_({...g,duties:m.duties},r.compactClasses)+'</div>':'<button type="button" class="v8-secondary v8-full" data-v8-id="'+E(g.ID_Staf)+'" onclick="v8OpenTeacher(this.dataset.v8Id)">Lihat semua jawatan ('+m.total+')</button>');
+}
+function v8Inspector(){
+ const ctx=v8Context();if(!ctx)return;
+ const box=v8El(ctx.induk?'v8IndukInspector':'v8SubInspector'),r=v8Stats(),E=v6Esc;
+ if(!box)return;
+ const g=r?.ranking.find(g=>g.ID_Staf===V8_FOCUS);
+ const header='<div class="v8-inspector-title"><span class="v8-kicker">SEMAKAN AGIHAN</span><h3>Analisis guru</h3><p>Semak jawatan tanpa keluar daripada pengisian.</p></div>';
+ if(!r){box.innerHTML=header+'<p class="v8-note">'+E(v8EntryText(v8CacheEntry('stats',manualV3Year(),v8Defaults(manualV3Year()).stats)))+'</p>';return;}
+ // Reuse existing teacher selector; do not destroy keyboard focus on update.
+ let sel=box.querySelector('[data-v8-focus]');
+ if(!sel){
+   box.innerHTML=header+'<label class="v8-field">Pilih guru<select data-v8-focus aria-label="Pilih guru untuk analisis"></select></label><div data-v8-detail></div>';
+   sel=box.querySelector('[data-v8-focus]');
+ }
+ const opts=[...r.ranking].sort((a,b)=>manual7310ReportAlias_(a).localeCompare(manual7310ReportAlias_(b),'ms')||a.ID_Staf.localeCompare(b.ID_Staf));
+ const choices='<option value="">— Pilih guru —</option>'+opts.map(x=>'<option value="'+E(x.ID_Staf)+'">'+E(manual7310ReportAlias_(x)+' · '+x.ID_Staf)+'</option>').join('');
+ if(sel._v8Choices!==choices){sel.innerHTML=choices;sel._v8Choices=choices;}
+ sel.value=g?.ID_Staf||'';
+ box.querySelector('[data-v8-detail]').innerHTML=g?v8TeacherMarkup(g,r,ctx):'<p class="v8-note">Pilih guru melalui senarai ini, dropdown pengisian atau butang Pilih / Semak. Semua kiraan dipaparkan menggunakan data sesi yang sudah dimuatkan.</p><div class="v8-legend">I Induk · K Ketua · S SU · A AJK</div>';
+}
+function v8Enhance(){
+ const ctx=v8Context(),r=v8Stats();if(!ctx?.edit)return;
+ const teacherMap=new Map((r?.ranking||[]).map(g=>[g.ID_Staf,g])),metrics=new Map();
+ for(const sel of document.querySelectorAll((ctx.induk?'#containerIndukCustomOfficers ':'#containerCustomOfficers ')+'select')){
+   if(!sel.matches(V8_SELECTS))continue;sel.classList.add('v8-assignment-select');
+ }
+ const root=v8El(ctx.induk?'viewIndukOverview':'viewSubJkDetail');
+ for(const sel of root.querySelectorAll(V8_SELECTS)){
+   for(const opt of sel.options){
+     if(!opt.value)continue;
+     if(opt.dataset.v8Label===undefined)opt.dataset.v8Label=opt.textContent;
+     const g=teacherMap.get(opt.value);
+     if(g&&!metrics.has(opt.value))metrics.set(opt.value,v8Metrics(g,ctx,r));
+     const m=metrics.get(opt.value),gm=r?.groupMembers,group=/^GRP\d{3,}$/.test(opt.value);
+     const suffix=m?' · '+v8Tiny(m):group&&gm?.resolved?.[opt.value]?' · '+(gm.failed?.[opt.value]?'≥ ':'')+gm.resolved[opt.value].length+' ahli':group?' · Ahli belum sah':'';
+     const label=opt.dataset.v8Label+suffix;
+     if(opt.textContent!==label)opt.textContent=label;
+   }
+   if(!sel.nextElementSibling?.matches('[data-v8-picker]')){
+     const button=document.createElement('button');button.type='button';button.dataset.v8Picker='';button.dataset.v8Analysis='';button.className='v8-picker-trigger';button.textContent='Pilih / Semak';button.title='Cari dan susun guru mengikut bilangan jawatan';
+     button.addEventListener('click',()=>v8OpenPicker(sel));sel.after(button);
+   }
+ }
+}
+function v8ScheduleUI(){
+ if(V8_FRAME)return;V8_FRAME=requestAnimationFrame(()=>{V8_FRAME=0;v8Inspector();v8Enhance();});
+}
+function v8OpenDrawer(title,html){
+ const d=v8El('v8Drawer');v8El('v8DrawerTitle').textContent=title;v8El('v8DrawerBody').innerHTML=html;
+ if(!d.open){V8_DRAWER_RETURN=document.activeElement;d.showModal();}
+}
+window.v8CloseDrawer=function(){const d=v8El('v8Drawer');if(d?.open)d.close();};
+function v8RestoreFocus(){V8_PICKER=null;if(V8_DRAWER_RETURN?.isConnected)V8_DRAWER_RETURN.focus();V8_DRAWER_RETURN=null;}
+window.v8OpenTeacher=function(id){
+ const r=v8Stats(),g=r?.ranking.find(x=>x.ID_Staf===id);if(!g)return;
+ V8_FOCUS=id;V8_PICKER=null;v8OpenDrawer('Butiran jawatan',v8TeacherMarkup(g,r,v8Context(),true));v8ScheduleUI();
+};
+window.v7311OpenDuties=function(id){
+ const r=V737_STATS;if(!r||r.sesi!==manualV3Year()||r.tarikh!==v737StatsEl('v737StatsDate').value)return;
+ const unit=v737StatsEl('v737StatsUnit').value,g=v7311CompactRows_(r,unit,'total').find(g=>g.ID_Staf===id);
+ if(g)v8OpenDrawer('Butiran jawatan', '<div class="v8-person"><strong>'+v6Esc(manual7310ReportAlias_(g))+'</strong><span>'+v6Esc(g.ID_Staf+' · '+(unit||'Semua unit'))+'</span></div><p class="v8-note">'+v6Esc(r.tarikh)+' · '+(r.lengkap?'Kiraan rasmi':'Kiraan minimum')+'</p><div class="v8-duties">'+v7311DutiesMarkup_(g,r.compactClasses)+'</div>');
+};
+function v8OpenPicker(sel){
+ V8_PICKER=sel;
+ v8OpenDrawer('Pilih penyandang','<div class="v8-note">Hanya pilihan yang sah dalam dropdown asal ditunjukkan. I Induk · K Ketua · S SU · A AJK.</div><label class="v8-field">Cari nama / ID / jawatankuasa<input id="v8PickerSearch" type="search" placeholder="Cari…" autocomplete="off"></label><label class="v8-field">Susun mengikut<select id="v8PickerSort"><option value="leaders">Pimpinan paling sedikit</option><option value="total">Jumlah jawatan paling sedikit</option><option value="unit">Jawatan unit ini paling sedikit</option><option value="merit">Mata merit rasmi paling sedikit</option><option value="alpha">Nama A–Z</option><option value="high">Jumlah jawatan tertinggi</option></select></label><div id="v8PickerRows"></div>');
+ v8El('v8PickerSearch').addEventListener('input',v8RenderPicker);
+ v8El('v8PickerSort').addEventListener('change',v8RenderPicker);
+ v8RenderPicker();v8El('v8PickerSearch').focus();
+}
+function v8RenderPicker(){
+ const sel=V8_PICKER;if(!sel?.isConnected)return;
+ const r=v8Stats(),ctx=v8Context(),q=v8Norm(v8El('v8PickerSearch').value),sort=v8El('v8PickerSort').value,E=v6Esc;
+ const list=[...sel.options].map((opt,index)=>{
+   const g=r?.ranking.find(x=>x.ID_Staf===opt.value),m=g?v8Metrics(g,ctx,r):null;
+   return {opt,index,g,m,label:opt.dataset.v8Label||opt.textContent};
+ }).filter(x=>x.opt.value&&!x.opt.disabled&&(!q||v8Norm(x.label+' '+x.opt.value+' '+(x.g?manual7310ReportAlias_(x.g):'')).includes(q)));
+ const numeric=x=>x.m?(sort==='leaders'?x.m.leaders:sort==='unit'?x.m.unitTotal:sort==='high'?-x.m.total:sort==='merit'?(x.m.merit?.mataMerit??Infinity):x.m.total):Infinity;
+ list.sort((a,b)=>(sort==='alpha'?0:numeric(a)-numeric(b)||0)||a.label.localeCompare(b.label,'ms')||a.index-b.index);
+ v8El('v8PickerRows').innerHTML=list.length?list.map(x=>'<div class="v8-pick-row"><button type="button" class="v8-pick-name" data-index="'+x.index+'" onclick="v8ChooseIndex(Number(this.dataset.index))"><b>'+E(x.label)+'</b><small>'+E(x.m?v8Tiny(x.m)+' · Jumlah '+v8Prefix(x.m)+x.m.total+(sort==='merit'?' · Merit '+(x.m.merit?.mataMerit??'—'):''):x.opt.textContent)+'</small></button>'+(x.g?'<button type="button" class="v8-secondary" data-index="'+x.index+'" onclick="v8PickerDetail(Number(this.dataset.index))">Semak</button>':'')+'</div>').join(''):'<p class="v8-note">Tiada nama sepadan.</p>';
+}
+window.v8ChooseIndex=function(index){
+ const sel=V8_PICKER;if(!sel?.isConnected||!sel.options[index]||sel.options[index].disabled)return;
+ const value=sel.options[index].value;window.v8CloseDrawer();
+ sel.selectedIndex=index;sel.dispatchEvent(new Event('change',{bubbles:true}));V8_FOCUS=value;v8ScheduleUI();
+};
+window.v8PickerDetail=function(index){
+ const sel=V8_PICKER,opt=sel?.options[index],r=v8Stats(),g=r?.ranking.find(x=>x.ID_Staf===opt?.value);if(!g)return;
+ v8OpenDrawer('Butiran jawatan','<div class="v8-picker-nav"><button type="button" class="v8-secondary" onclick="v8PickerBack()">Kembali ke pilihan</button><button type="button" class="v8-primary" data-index="'+index+'" onclick="v8ChooseIndex(Number(this.dataset.index))">Pilih guru ini</button></div>'+v8TeacherMarkup(g,r,v8Context(),true));
+};
+window.v8PickerBack=function(){if(V8_PICKER?.isConnected)v8OpenPicker(V8_PICKER);};
+for(const name of ['showView','v5SetSubEditMode','v4SetIndukEditMode','v5FilterAjkChoices','tambahBarisPegawaiInduk','padamBarisAjk','tambahBarisPegawaiKhas','tambahBarisAjk']){
+ const original=window[name];if(typeof original!=='function')continue;
+ window[name]=function(...args){const result=original.apply(this,args);if(name==='showView'&&v8El('v8Drawer')?.open)v8CloseDrawer();v8ScheduleUI();return result;};
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-v8-focus]')){V8_FOCUS=e.target.value;v8ScheduleUI();}
+ else if(e.target.matches(V8_SELECTS)){if(e.target.value&&!/^GRP\d{3,}$/.test(e.target.value))V8_FOCUS=e.target.value;v8ScheduleUI();}
+ else if(e.target.id==='v6MeritDate')v8DisplayMerit();
+ else if(e.target.closest('#viewSubJkDetail,#viewIndukOverview'))v8ScheduleUI();
+});
+document.addEventListener('input',e=>{if(e.target.closest('#viewSubJkDetail,#viewIndukOverview')&&!e.target.closest('[data-v8-analysis]'))v8ScheduleUI();});
+document.addEventListener('click',e=>{if(e.target.closest('#containerIndukCustomOfficers,#containerCustomOfficers,#containerAjkRows'))v8ScheduleUI();});
+document.addEventListener('focusin',e=>{if(e.target.matches(V8_SELECTS)&&e.target.value&&!/^GRP\d{3,}$/.test(e.target.value)){V8_FOCUS=e.target.value;v8ScheduleUI();}});
+v8El('v8Drawer')?.addEventListener('close',v8RestoreFocus);
+// Toast only simple, informational success calls; confirmations and errors
+// retain their original blocking behaviour and result contract.
+if(window.Swal?.fire){
+ const original=Swal.fire.bind(Swal);
+ Swal.fire=(...args)=>args.length===3&&args[2]==='success'?original({titleText:String(args[0]),text:String(args[1]||''),icon:'success',toast:true,position:'top-end',showConfirmButton:false,timer:2300,timerProgressBar:true}):original(...args);
+}
