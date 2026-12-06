@@ -20,7 +20,7 @@
   <!-- V5.3: jadual takwim penuh tanpa tatal mendatar; komponen lain tidak disentuh -->
   
 
-  <link rel="stylesheet" href="e-ManualPengurusan-Desktop.css?v=8.0.0-bb0055">
+  <link rel="stylesheet" href="e-ManualPengurusan-Desktop.css?v=8.0.1-bb0056">
   <link rel="stylesheet" href="e-ManualPengurusan-PWA.css?v=7.2">
 </head>
 <body class="v8-workspace min-h-screen flex text-slate-800 bg-slate-100">
@@ -734,7 +734,7 @@
             <div id="boxMappingSubJk" class="space-y-2 text-xs"></div>
           </div>
         </div>
-      <aside id="v8IndukInspector" class="v8-inspector" data-v8-analysis aria-label="Analisis agihan guru"></aside>
+      <aside id="v8IndukInspector" class="v8-inspector" hidden data-v8-analysis role="region" aria-label="Jawatan guru"></aside>
       </div>
 
       <!-- ================= 6. DETAIL SUB-JAWATANKUASA (MENGANDUNGI BORDER ROW PADA SETIAP NAIB PENGERUSI 1, 2, 3) ================= -->
@@ -805,7 +805,7 @@
             <div id="containerAjkRows" class="space-y-2"></div>
           </div>
         </div>
-      <aside id="v8SubInspector" class="v8-inspector" data-v8-analysis aria-label="Analisis agihan guru"></aside>
+      <aside id="v8SubInspector" class="v8-inspector" hidden data-v8-analysis role="region" aria-label="Jawatan guru"></aside>
       </div>
 
     </main>
@@ -1047,6 +1047,6 @@
     <div class="v8-drawer-head"><div><small>MANUAL PENGURUSAN</small><h2 id="v8DrawerTitle">Analisis guru</h2></div><button type="button" class="v8-secondary" onclick="v8CloseDrawer()" aria-label="Tutup panel">Tutup ×</button></div>
     <div id="v8DrawerBody" class="v8-drawer-body"></div>
   </dialog>
-  <script src="e-ManualPengurusan.js?v=8.0.0-bb0055"></script>
+  <script src="e-ManualPengurusan.js?v=8.0.1-bb0056"></script>
 </body>
 </html>
