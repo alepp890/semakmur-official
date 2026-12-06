@@ -20,7 +20,7 @@
   <!-- V5.3: jadual takwim penuh tanpa tatal mendatar; komponen lain tidak disentuh -->
   
 
-  <link rel="stylesheet" href="e-ManualPengurusan-Desktop.css?v=8.0.1-bb0056">
+  <link rel="stylesheet" href="e-ManualPengurusan-Desktop.css?v=8.0.2-bb0057">
   <link rel="stylesheet" href="e-ManualPengurusan-PWA.css?v=7.2">
 </head>
 <body class="v8-workspace min-h-screen flex text-slate-800 bg-slate-100">
@@ -296,6 +296,17 @@
         <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm"><h2 class="font-display font-extrabold text-xl">Buku Manual Pengurusan Sekolah</h2><p class="text-xs text-slate-500 mt-2">Jana Buku Manual A4: kandungan Dashboard, profil, jawatankuasa, skop tugas, kelas dan takwim. Halaman panjang akan bersambung secara automatik; tiada teks dipotong oleh had tinggi halaman.</p>
           <div class="mt-4 flex gap-2 items-center flex-wrap"><button onclick="v4PrintManualBook()" class="bg-slate-900 text-white font-bold rounded-xl px-5 py-3 text-xs"><i class="fa-solid fa-print mr-2"></i> Pratonton & Cetak Buku</button><span class="text-xs text-slate-500">Sesi <strong class="lblTahunSpan">2027</strong> · Hanya pelantikan aktif pada sesi dipilih</span></div>
         </div>
+      </div>
+
+      <!-- BB-0057: cetakan individu, data rasmi prasedia sahaja. -->
+      <div id="viewV82TeacherPrint" class="hidden space-y-4">
+        <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm v82-print-panel">
+          <div class="v82-print-heading"><div><h2 class="font-display font-extrabold text-xl">Cetak Jawatan Guru</h2><p class="text-xs text-slate-500 mt-1">Senarai jawatan rasmi · Sesi <b class="lblTahunSpan">2027</b></p></div>
+            <button id="v82PrintButton" type="button" class="v6-button-main" onclick="v82PrintTeacher()" disabled><i class="fa-solid fa-print" aria-hidden="true"></i> Cetak / Simpan PDF</button>
+          </div>
+          <label class="v8-field v82-print-field" for="v82PrintTeacher">Nama guru<select id="v82PrintTeacher" onchange="v82SelectPrintTeacher()" disabled><option value="">— Pilih guru —</option></select></label>
+          <div id="v82PrintPreview" class="v82-print-preview" aria-live="polite"><p class="v81-empty">Pilih guru untuk melihat pratonton.</p></div>
+        </section>
       </div>
 
       <!-- V6.5: Cetakan borang kosong, tidak mengubah Buku Manual sedia ada. -->
@@ -1047,6 +1058,6 @@
     <div class="v8-drawer-head"><div><small>MANUAL PENGURUSAN</small><h2 id="v8DrawerTitle">Analisis guru</h2></div><button type="button" class="v8-secondary" onclick="v8CloseDrawer()" aria-label="Tutup panel">Tutup ×</button></div>
     <div id="v8DrawerBody" class="v8-drawer-body"></div>
   </dialog>
-  <script src="e-ManualPengurusan.js?v=8.0.1-bb0056"></script>
+  <script src="e-ManualPengurusan.js?v=8.0.2-bb0057"></script>
 </body>
 </html>

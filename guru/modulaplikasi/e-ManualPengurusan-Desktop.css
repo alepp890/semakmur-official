@@ -420,3 +420,24 @@ details.mk7-listitem{display:block}details.mk7-listitem summary{cursor:pointer}
 .v8-workspace :is(#modal-jawatankuasa,#modal-tambah-staf)>div{width:min(680px,calc(100vw - 32px))}
 .v8-workspace :is(#modal-detail-guru,#modal-jawatankuasa,#modal-tambah-staf) h2,
 .v8-workspace :is(#modal-detail-guru,#modal-jawatankuasa,#modal-tambah-staf) h3{font-size:17px;line-height:1.35}
+
+
+/* BB-0057 — preview individual teacher duty sheet, same design as the popup. */
+.v82-current-badge{display:inline-flex;align-items:center;padding:5px 9px;border-radius:6px;background:#e6f3f4;color:#126b78;font-size:11px;font-weight:700}
+.v82-print-panel{max-width:960px;margin:auto}
+.v82-print-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.v82-print-field{max-width:420px}
+.v82-print-preview{background:#edf1f3;border:1px solid #d7e0e3;border-radius:10px;padding:14px;min-width:0}
+.v82-print-preview .v82-duty-sheet{background:#fff;border:1px solid #e1e7e9;border-radius:8px;padding:22px;max-width:740px;margin:auto;overflow-wrap:anywhere}
+.v82-sheet-heading{border-bottom:2px solid #167d8d;padding-bottom:12px;margin-bottom:15px}
+.v82-school{font-size:10px;letter-spacing:.08em;font-weight:800;color:#167d8d}
+.v82-sheet-title{font-size:14px;font-weight:700;margin:4px 0}
+.v82-sheet-heading h2{font-size:25px;font-weight:800;color:#071b2b;margin:4px 0 6px}
+.v82-sheet-id{font-size:10px;color:#546672}
+.v82-sheet-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:#546672}
+.v82-sheet-meta strong{font-size:14px;color:#167d8d;font-variant-numeric:tabular-nums}
+.v82-partial{border:1px solid #e5cd9c;background:#fff5e2;color:#79520c;border-radius:5px;padding:6px 8px;margin:8px 0 0;font-size:11px}
+.v82-print-unit{margin-bottom:18px}
+.v82-print-unit .v81-summary{margin:0 0 6px}
+.v82-print-unit .v81-role-group{margin-top:8px}
+@media(max-width:620px){.v82-print-preview{padding:6px}.v82-print-preview .v82-duty-sheet{padding:12px}}
