@@ -441,3 +441,7 @@ details.mk7-listitem{display:block}details.mk7-listitem summary{cursor:pointer}
 .v82-print-unit .v81-summary{margin:0 0 6px}
 .v82-print-unit .v81-role-group{margin-top:8px}
 @media(max-width:620px){.v82-print-preview{padding:6px}.v82-print-preview .v82-duty-sheet{padding:12px}}
+
+/* BB-0058 */
+.v83-order-panel{margin-top:16px;background:#fff;border:1px solid #dce5e8;border-radius:14px;padding:14px 16px;color:#071b2b}
+.v83-order-panel summary{cursor:pointer;font-weight:700;color:#164c56}.v83-order-head{display:flex;flex-direction:column;gap:3px;margin:14px 0}.v83-order-panel small{font-size:12px;color:#526774}.v83-order-panel ol{list-style:none;margin:0;padding:0}.v83-order-panel li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #e7edef}.v83-order-panel li>div{display:flex;gap:6px;flex-shrink:0}.v83-order-panel button{border:1px solid #cbd9df;border-radius:8px;padding:6px 12px;background:#f5f8f9;font-weight:600}.v83-order-panel button:disabled{opacity:.4;cursor:default}.v83-order-actions{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}.v83-order-panel .v83-save-order{background:#167d8d;color:#fff;border-color:#167d8d}.v83-print-merit{display:flex;justify-content:space-between;align-items:center;background:#e6f3f4;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:12px}.v83-print-merit strong{color:#167d8d;font-size:16px}

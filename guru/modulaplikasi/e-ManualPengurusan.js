@@ -3192,7 +3192,7 @@ const V5_BOOK_SECTIONS=[
  ['lain_lain','Maklumat Tambahan','fa-folder-plus',10]
 ];
 function v5BookRecord(slug){return ALL_BUKU.find(x=>String(x.Tahun)===manualV3Year()&&x.Slug===slug);}
-function v5RenderDashboard(){const box=document.getElementById('v5BookCards');if(!box)return;box.innerHTML=V5_BOOK_SECTIONS.map(([slug,title,ico])=>{const r=v5BookRecord(slug),status=r?.Status||'Belum Diisi';return `<button onclick="v5OpenBookSection('${slug}')" class="text-left bg-white hover:border-rose-400 hover:shadow-md transition border rounded-2xl p-5 flex flex-col gap-3 min-h-36"><span class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 grid place-items-center text-lg"><i class="fa-solid ${ico}"></i></span><strong class="text-sm text-slate-900">${v5E(title)}</strong><span class="text-xs ${status==='Lengkap'?'text-emerald-700':status==='Draf'?'text-amber-700':'text-slate-400'}"><i class="fa-solid fa-circle text-[7px] mr-1"></i> ${v5E(status)}</span></button>`;}).join('');}
+function v5RenderDashboard(){const box=document.getElementById('v5BookCards');if(!box)return;box.innerHTML=V5_BOOK_SECTIONS.map(([slug,title,ico])=>{const r=v5BookRecord(slug),status=r?.Status||'Belum Diisi';return `<button onclick="v5OpenBookSection('${slug}')" class="text-left bg-white hover:border-rose-400 hover:shadow-md transition border rounded-2xl p-5 flex flex-col gap-3 min-h-36"><span class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 grid place-items-center text-lg"><i class="fa-solid ${ico}"></i></span><strong class="text-sm text-slate-900">${v5E(title)}</strong><span class="text-xs ${status==='Lengkap'?'text-emerald-700':status==='Draf'?'text-amber-700':'text-slate-400'}"><i class="fa-solid fa-circle text-[7px] mr-1"></i> ${v5E(status)}</span></button>`;}).join('');if(typeof window.v83RenderBookOrder==='function')window.v83RenderBookOrder();}
 window.v5OpenBookSection=function(slug){V5_BOOK_SLUG=slug;const spec=V5_BOOK_SECTIONS.find(x=>x[0]===slug)||[slug,slug],record=v5BookRecord(slug)||{};showView('viewV5BookEditor');document.getElementById('v5BookTitle').innerText=spec[1];document.getElementById('v5BookText').value=record.Kandungan||'';document.getElementById('v5BookStatus').value=record.Status||'Draf';document.getElementById('v5BookYear').innerText=manualV3Year();};
 window.v5SaveBookSection=async function(){const spec=V5_BOOK_SECTIONS.find(x=>x[0]===V5_BOOK_SLUG);if(!spec)return;const payload={Tahun:manualV3Year(),Slug:spec[0],Tajuk:spec[1],Kandungan:document.getElementById('v5BookText').value,Status:document.getElementById('v5BookStatus').value,Susunan:spec[3]};showLoader('Menyimpan kandungan buku…');try{const r=await postToBackend({action:'saveManualV5Book',data:payload});if(!r.success)throw Error(r.error||'Gagal');const idx=ALL_BUKU.findIndex(x=>String(x.Tahun)===payload.Tahun&&x.Slug===payload.Slug);if(idx>=0)ALL_BUKU[idx]={...ALL_BUKU[idx],...payload};else ALL_BUKU.push(payload);v5RenderDashboard();showView('viewDashboard');Swal.fire('Berjaya','Kandungan ini digunakan terus untuk cetakan buku Manual Pengurusan.','success');}catch(e){Swal.fire('Gagal',e.message,'error');}finally{hideLoader();}};
 const v5OldYearChange=window.onChangeTahunAktif;
@@ -4163,20 +4163,19 @@ window.v4PrintManualBook=async function(){
  if(!w){Swal.fire('Popup disekat','Benarkan popup bagi laman ini untuk mencetak buku.','warning');return;}
  w.document.write('<!doctype html><html lang="ms"><meta charset="utf-8"><title>Menyediakan cetakan...</title><body style="font-family:Arial;padding:30px">Menyediakan Buku Manual Pengurusan…</body></html>');w.document.close();
  try{
-  const records=(ALL_BUKU||[]).filter(r=>String(r.Tahun)===year&&r.Status==='Lengkap').sort((a,b)=>Number(a.Susunan||99)-Number(b.Susunan||99));
+  const records=(ALL_BUKU||[]).filter(r=>String(r.Tahun)===year&&r.Status==='Lengkap'&&r.Slug!=='tetapan_susunan_cetakan_v83').sort((a,b)=>Number(a.Susunan||99)-Number(b.Susunan||99));
   const assetIds=[...new Set(records.flatMap(rec=>v6BookBlocks(rec).filter(b=>b.assetId).map(b=>b.assetId)))];
   await v6FetchImages(assetIds);
   if(manualV3Year()!==year)throw Error('Sesi sekolah telah berubah. Sila cetak semula.');
   const rows=manualV3CurrentRoles(),staff=sortStafList(ALL_STAF.filter(s=>String(s.Status||'Aktif').toLowerCase()==='aktif'));
-  const sections=[];const add=(title,chapter,content,klass='')=>sections.push({title,chapter,content,klass});
+  const sections=[];const add=(title,chapter,content,klass='',orderKey='')=>sections.push({title,chapter,content,klass,orderKey});
   const text=(s)=>v6Esc(s);const table=(headers,data,columns=null)=>`<table${columns?' class="induk-wakil-table"':''}>${columns?`<colgroup>${columns.map(width=>`<col style="width:${width}%">`).join('')}</colgroup>`:''}<thead><tr>${headers.map(x=>'<th>'+text(x)+'</th>').join('')}</tr></thead><tbody>${data.map(row=>'<tr>'+row.map(x=>'<td>'+text(x)+'</td>').join('')+'</tr>').join('')}</tbody></table>`;
   const cover=records.find(r=>r.Slug==='muka_depan'),logo=records.find(r=>r.Slug==='lencana_sekolah');
   const logoImg=(logo?v6BookBlocks(logo):[]).find(b=>b.jenis==='gambar'&&v6SafeImage(V6_IMAGE_CACHE[b.assetId]||b.url));
-  add('Muka Depan','Muka Depan',`<div class="cover">${logoImg?`<img class="logo" src="${text(v6SafeImage(V6_IMAGE_CACHE[logoImg.assetId]||logoImg.url))}" alt="Lencana rasmi sekolah"/>`:''}<div class="eyebrow">SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR</div><h1>BUKU MANUAL<br/>PENGURUSAN SEKOLAH</h1><div class="year">SESI ${text(year)}</div>${cover?v6HtmlBlocks(cover):''}</div>`,'coverpage');
-  const chapters=[...records.filter(r=>!['muka_depan'].includes(r.Slug)).map(r=>r.Tajuk),'Direktori Staf','Jawatankuasa & Pelantikan','Pengurusan Kelas','Takwim Persekolahan'];
-  add('Isi Kandungan','Isi Kandungan',`<div class="toc">${[...new Set(chapters)].map((c,i)=>`<div><b>${i+1}.</b> ${text(c)}</div>`).join('')}</div><p class="hint">Isi kandungan disusun mengikut bahagian. Nombor halaman sebenar boleh diaktifkan dalam pilihan cetakan pelayar.</p>`,'tocpage');
-  records.filter(r=>r.Slug!=='muka_depan').forEach(r=>add(r.Tajuk,r.Tajuk,v6HtmlBlocks(r)));
-  add('Direktori Staf','Direktori Staf',table(['Bil.','Nama Staf','Kategori'],staff.map((s,i)=>[i+1,s.Nama_Penuh,s.Kategori_Staf])));
+  add('Muka Depan','Muka Depan',`<div class="cover">${logoImg?`<img class="logo" src="${text(v6SafeImage(V6_IMAGE_CACHE[logoImg.assetId]||logoImg.url))}" alt="Lencana rasmi sekolah"/>`:''}<div class="eyebrow">SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR</div><h1>BUKU MANUAL<br/>PENGURUSAN SEKOLAH</h1><div class="year">SESI ${text(year)}</div>${cover?v6HtmlBlocks(cover):''}</div>`,'coverpage','cover');
+  add('Isi Kandungan','Isi Kandungan','','tocpage','toc');
+  records.filter(r=>r.Slug!=='muka_depan').forEach(r=>add(r.Tajuk,r.Tajuk,v6HtmlBlocks(r),'','book:'+r.Slug));
+  add('Direktori Staf','Direktori Staf',table(['Bil.','Nama Staf','Kategori'],staff.map((s,i)=>[i+1,s.Nama_Penuh,s.Kategori_Staf])),'','staf');
   const v6PrintName=id=>{const group=ALL_DYNAMIC_GROUPS.find(g=>String(g.ID_Kumpulan)===String(id));return group?group.Nama_Kumpulan:manualV3StaffName(id);};
   const units=['Pentadbiran','Kurikulum','Hal Ehwal Murid','Kokurikulum'];
   // Ukur label cetakan sebenar (termasuk label tersuai dan rujukan silang),
@@ -4207,18 +4206,23 @@ window.v4PrintManualBook=async function(){
       return `<div class="keep-block"><h3 class="induk-section-title">${text(sec)}</h3>${table(['Jawatan / Label Paparan','Nama Penyandang'],ringkasan,indukColumns)}</div>`;
     }).join('');
     add(induk,'Jawatankuasa & Pelantikan',
-      `<div class="keep-block">${table(['Jawatan / Peranan','Nama Penyandang','Skop Tugas'],leadership)}</div>${grouped}`,'indukpage');
+      `<div class="keep-block">${table(['Jawatan / Peranan','Nama Penyandang','Skop Tugas'],leadership)}</div>${grouped}`,'indukpage','jk:'+cat);
     jks.forEach(j=>{
       const assigned=v8PrintRoleRows_(rows.filter(x=>x.Nama_Jawatankuasa===j.Nama_Jawatankuasa),v6PrintName);
       const content=`<div class="meta">${text(cat)} · ${text(j.Seksyen||cat)}</div>`+
         (assigned.length?table(['Bil.','Jawatan / Peranan','Nama / Kumpulan','Skop Tugas'],assigned.map((r,i)=>[i+1,r.Peranan,v6PrintName(r.ID_Staf),r.Skop_Tugas_Kelas])):'<p class="hint">Belum ada pelantikan bagi sesi ini.</p>');
-      add(j.Nama_Jawatankuasa,'Jawatankuasa & Pelantikan',content,'jk-block');
+      add(j.Nama_Jawatankuasa,'Jawatankuasa & Pelantikan',content,'jk-block','jk:'+cat);
     });
   });
   const kelas=ALL_LOKASI.filter(l=>String(l.Kategori||'').toLowerCase()==='kelas'&&String(l.Status||'Aktif').toLowerCase()==='aktif');
-  add('Pengurusan Kelas','Pengurusan Kelas',table(['Kelas','Guru Kelas','Guru Pembantu'],kelas.map(x=>{const z=statePengurusanKelas[x.Nama_Lokasi]||{};return [x.Nama_Lokasi,z.gk?manualV3StaffName(z.gk):'BELUM DIISI',z.gpk?manualV3StaffName(z.gpk):'—'];})));
+  add('Pengurusan Kelas','Pengurusan Kelas',table(['Kelas','Guru Kelas','Guru Pembantu'],kelas.map(x=>{const z=statePengurusanKelas[x.Nama_Lokasi]||{};return [x.Nama_Lokasi,z.gk?manualV3StaffName(z.gk):'BELUM DIISI',z.gpk?manualV3StaffName(z.gpk):'—'];})),'','kelas');
   const events=ALL_TAKWIM.filter(x=>String(x.Status||'Aktif').toLowerCase()==='aktif'&&String(x.Tarikh_Mula||'').slice(0,4)===year).sort((a,b)=>String(a.Tarikh_Mula).localeCompare(String(b.Tarikh_Mula)));
-  add('Takwim Persekolahan','Takwim Persekolahan',table(['Tarikh','Jenis','Aktiviti','Unit'],events.map(x=>[x.Tarikh_Mula,x.Jenis,x.Tajuk,x.Unit])));
+  add('Takwim Persekolahan','Takwim Persekolahan',table(['Tarikh','Jenis','Aktiviti','Unit'],events.map(x=>[x.Tarikh_Mula,x.Jenis,x.Tajuk,x.Unit])),'','takwim');
+  const order=v83BookOrder(year),rank=new Map(['cover','toc',...order].map((k,i)=>[k,i]));
+  sections.sort((a,b)=>(rank.get(a.orderKey)??9999)-(rank.get(b.orderKey)??9999));
+  const labels=new Map(v83OrderItems(year)),seen=new Set(),chapters=[];
+  for(const p of sections){if(!['cover','toc'].includes(p.orderKey)&&!seen.has(p.orderKey)){seen.add(p.orderKey);chapters.push(labels.get(p.orderKey)||p.chapter);}}
+  sections.find(p=>p.orderKey==='toc').content=`<div class="toc">${chapters.map((c,i)=>`<div><b>${i+1}.</b> ${text(c)}</div>`).join('')}</div><p class="hint">Isi kandungan mengikut susunan cetakan yang disimpan.</p>`;
   const html=`<!doctype html><html lang="ms"><head><meta charset="utf-8"><title>Buku Manual Pengurusan ${text(year)}</title><style>
    *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;background:#e5e7eb;font-size:10pt}
    .tools{background:#212a36;color:#fff;padding:12px 24px;position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4780,16 +4784,21 @@ async function generateWeeks(){
  }});
  if(a.isConfirmed&&a.value&&!S.saving){for(const w of a.value.out)stage('week',w);notice(a.value.out.length+' minggu dijana sebagai draf; '+a.value.skipped+' minggu cuti/kesediaan dilangkau. Semak sebelum simpan.','warn');render();}
 }
-function printPanel(){return '<div class="mk7-printcard"><h3>Borang kosong perancangan</h3><p>Untuk mesyuarat dan catatan tangan. Tarikh dan hari diisi secara automatik, ruangan aktiviti dikosongkan.</p><div class="mk7-formgrid">'+label('Bulan',select('mk7-print-month',[['all','Semua 12 bulan'],...monthList().map(m=>[m,monthTitle(m)])],S.month||y()+'-01'))+label('Jenis borang',select('mk7-print-kind',[['3','Tiga unit GPK'],['4','Semua empat unit'],...U.map(u=>[u,'Unit '+u])],'3'))+'</div><p class="mk7-formnote">Gabungan: A4 melintang. Satu unit: A4 menegak. Satu halaman setiap bulan.</p><button type="button" class="mk7-button primary" id="mk7-print-now">Pratonton & Cetak</button></div>';}
-function printHTML(months,cols){
- const landscape=cols.length>1;
- const sheets=months.map(m=>'<section class="page"><header><div><h1>SK SEGAMBUT MAKMUR</h1><h2>BORANG PERANCANGAN TAKWIM</h2></div><div class="month">'+E(monthTitle(m))+'<small>'+E(cols.length===1?cols[0]:'Sesi '+y())+'</small></div></header><div class="meta">Tarikh perbincangan: _____________________ &nbsp;&nbsp; Disediakan oleh: _____________________</div><table><thead><tr><th class="day">Tarikh / Hari</th>'+cols.map(u=>'<th>'+E(u)+'</th>').join('')+'</tr></thead><tbody>'+monthDates(m).map(d=>'<tr class="'+([0,6].includes(dt(d).getUTCDay())?'weekend':'')+'"><td>'+d.slice(8)+' · '+E(DAYS[dt(d).getUTCDay()])+'</td>'+cols.map(()=>'<td>&nbsp;</td>').join('')+'</tr>').join('')+'</tbody></table><footer>Catatan / tindakan susulan: _________________________________________________________________</footer></section>').join('');
- return '<!doctype html><html lang="ms"><head><meta charset="utf-8"><title>Borang Perancangan Takwim</title><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:8mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#172d4a;font-size:10px}.page{break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #173a65;padding-bottom:3mm;margin-bottom:2mm}h1{font-size:13px;margin:0 0 1mm}h2{font-size:18px;margin:0}.month{font-size:17px;text-align:right;font-weight:bold}.month small{display:block;font-size:10px}.meta{font-size:10px;margin:2mm 0 3mm}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #687b93;padding:.5mm 2mm;vertical-align:middle}th{height:7mm;background:#e8eff9;font-size:11px}th.day{width:'+(landscape?'35mm':'37mm')+'}td{height:'+(landscape?'4.5mm':'7.1mm')+';font-size:9px;line-height:1.1}.weekend td{background:#f0f2f5}footer{margin-top:3mm;font-size:10px}@media screen{body{background:#e8edf4;padding:15px}.page{margin:0 auto 15px;background:white;padding:8mm;width:'+(landscape?'297mm':'210mm')+';box-shadow:0 2px 12px #9caab8}}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+sheets+'</body></html>';
+function printPanel(){return '<div class="mk7-printcard"><h3>Cetakan takwim</h3><p>Takwim rasmi sesi atau borang kosong perancangan.</p><div class="mk7-formgrid">'+label('Kandungan',select('mk7-print-content',[['rasmi','Takwim rasmi (aktiviti disimpan)'],['kosong','Borang kosong perancangan']],'rasmi'))+label('Bulan',select('mk7-print-month',[['all','Semua 12 bulan'],...monthList().map(m=>[m,monthTitle(m)])],'all'))+label('Unit',select('mk7-print-kind',[['3','Tiga unit GPK'],['4','Semua empat unit'],...U.map(u=>[u,'Unit '+u])],'4'))+'</div><p class="mk7-formnote">Gabungan: A4 melintang. Satu unit: A4 menegak. Setiap bulan bermula pada halaman baharu; aktiviti rasmi menggunakan data yang telah disimpan.</p><button type="button" class="mk7-button primary" id="mk7-print-now">Pratonton & Cetak</button></div>';}
+function printHTML(months,cols,mode='kosong'){
+ const landscape=cols.length>1,official=mode==='rasmi';
+ const events=official?S.base.event.filter(e=>active(e)&&!['MINGGU_RPH','MINGGU_BERTUGAS'].includes(String(e.Jenis||'').toUpperCase())):[];
+ const week=d=>S.base.week.find(w=>active(w)&&String(w.Sesi)===y()&&w.Tarikh_Mula<=d&&w.Tarikh_Tamat>=d);
+ const cell=(d,u)=>events.filter(e=>e.Tarikh_Mula<=d&&(e.Tarikh_Tamat||e.Tarikh_Mula)>=d&&units(e.Unit).includes(u)).sort((a,b)=>String(a.Masa_Mula||'').localeCompare(String(b.Masa_Mula||''))||String(a.Tajuk||'').localeCompare(String(b.Tajuk||''),'ms')).map(e=>'<div class="cal-event">'+E(e.Tajuk||e.Jenis)+(e.Masa_Mula?' · '+E(e.Masa_Mula+(e.Masa_Tamat?'–'+e.Masa_Tamat:'')):'')+(e.Lokasi?'<br>'+E(e.Lokasi):'')+'</div>').join('')||'&nbsp;';
+
+ const weekText=d=>{const w=week(d);return w?'<div class="print-week">'+E(weekLabel(w))+(groupLabel(w)?'<br>'+E(groupLabel(w)):'')+'</div>':'';};
+ const sheets=months.map(m=>'<section class="page"><header><div><h1>SK SEGAMBUT MAKMUR</h1><h2>'+(official?'TAKWIM PERSEKOLAHAN RASMI':'BORANG PERANCANGAN TAKWIM')+'</h2></div><div class="month">'+E(monthTitle(m))+'<small>'+E(cols.length===1?cols[0]:'Sesi '+y())+'</small></div></header>'+(official?'<div class="meta">Sesi '+E(y())+' · Data rasmi disimpan</div>':'<div class="meta">Tarikh perbincangan: _____________________ &nbsp;&nbsp; Disediakan oleh: _____________________</div>')+'<table><thead><tr><th class="day">Tarikh / Hari</th>'+cols.map(u=>'<th>'+E(u)+'</th>').join('')+'</tr></thead><tbody>'+monthDates(m).map(d=>'<tr class="'+([0,6].includes(dt(d).getUTCDay())?'weekend':'')+'"><td>'+d.slice(8)+' · '+E(DAYS[dt(d).getUTCDay()])+(official?weekText(d):'')+'</td>'+cols.map(u=>'<td>'+(official?cell(d,u):'&nbsp;')+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(official?'':'<footer>Catatan / tindakan susulan: _________________________________________________________________</footer>')+'</section>').join('');
+ return '<!doctype html><html lang="ms"><head><meta charset="utf-8"><title>'+(official?'Takwim Persekolahan Rasmi':'Borang Perancangan Takwim')+'</title><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:8mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#172d4a;font-size:10px}.page{break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #173a65;padding-bottom:3mm;margin-bottom:2mm}h1{font-size:13px;margin:0 0 1mm}h2{font-size:18px;margin:0}.month{font-size:17px;text-align:right;font-weight:bold}.month small{display:block;font-size:10px}.meta{font-size:10px;margin:2mm 0 3mm}table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.cal-event{margin:2px 0;line-height:1.35;overflow-wrap:anywhere}.print-week{font-size:8px;color:#526774;line-height:1.2;margin-top:3px}th,td{border:1px solid #687b93;padding:.5mm 2mm;vertical-align:middle}th{height:7mm;background:#e8eff9;font-size:11px}th.day{width:'+(landscape?'35mm':'37mm')+'}td{height:'+(landscape?'4.5mm':'7.1mm')+';font-size:9px;line-height:1.1}.weekend td{background:#f0f2f5}footer{margin-top:3mm;font-size:10px}@media screen{body{background:#e8edf4;padding:15px}.page{margin:0 auto 15px;background:white;padding:8mm;width:'+(landscape?'297mm':'210mm')+';box-shadow:0 2px 12px #9caab8}}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+sheets+'</body></html>';
 }
 function print(){const m=val('mk7-print-month'),k=val('mk7-print-kind'),months=m==='all'?monthList().filter(x=>x.slice(0,4)===y()):[m],cols=k==='3'?U.slice(1):k==='4'?U:[k];
  if(!months.every(x=>monthList().includes(x))||!cols.every(x=>U.includes(x)))return;
  const p=window.open('','_blank');if(!p)return notice('Pelayar menyekat tetingkap cetakan. Benarkan pop-up cetakan dan cuba semula.','error');
- p.document.open();p.document.write(printHTML(months,cols));p.document.close();p.focus();setTimeout(()=>{if(!p.closed)p.print();},250);
+ p.document.open();p.document.write(printHTML(months,cols,val('mk7-print-content')||'rasmi'));p.document.close();p.focus();setTimeout(()=>{if(!p.closed)p.print();},250);
 }
 async function audit(){
  if(S.audit!==null||S.loading||S.auditBusy)return;S.auditBusy=true;try{const r=await postToBackend({action:'manualCalendar7Audit'});if(!r?.success)throw Error(r?.error||'Sejarah tidak tersedia');S.audit=r.audit||[];}catch(e){notice('Gagal membaca sejarah: '+e.message,'error');S.audit=[];}finally{S.auditBusy=false;}if(S.tab==='sejarah')render();
@@ -5462,6 +5471,13 @@ function v82PrintReport(){
  const r=v8Stats(),year=manualV3Year();
  return r&&r.sesi===year&&r.tarikh===v8Defaults(year).stats?r:null;
 }
+const V83_ALL_TEACHERS='__SEMUA_GURU__';
+function v83SortedTeachers(r){return (r?[...r.ranking]:[]).sort((a,b)=>manual7310ReportAlias_(a).localeCompare(manual7310ReportAlias_(b),'ms')||String(a.ID_Staf).localeCompare(String(b.ID_Staf)));}
+function v83PrintMerit(g,r){
+ const m=v8Merit(),valid=m&&m.sesi===r.sesi&&m.tarikh===v8Defaults(r.sesi).merit;
+ const row=valid?m.ranking?.find(x=>x.ID_Staf===g.ID_Staf):null;
+ return '<div class="v83-print-merit"><span>Mata merit '+(valid&&m.berasaskanCadangan?'cadangan':'rasmi')+' · '+v6Esc(valid?m.tarikh:'Belum disahkan')+'</span><strong>'+v6Esc(row?((row.belumBermata||m.catatan?.length)?'≥ ':'')+row.mataMerit:'—')+'</strong></div>';
+}
 function v82PrintTeacherMarkup(g,r){
  const E=v6Esc,duties=Array.isArray(g.peranan)?g.peranan:[],partial=r.lengkap!==true,prefix=partial?'≥ ':'';
  const units=new Map();
@@ -5477,7 +5493,7 @@ function v82PrintTeacherMarkup(g,r){
  return '<article class="v82-duty-sheet"><header class="v82-sheet-heading"><div class="v82-school">SK SEGAMBUT MAKMUR</div><div class="v82-sheet-title">Senarai Jawatan Guru</div>'+
    '<h2>'+E(manual7310ReportAlias_(g))+'</h2>'+(duplicate?'<span class="v82-sheet-id">'+E(g.ID_Staf)+'</span>':'')+
    '<div class="v82-sheet-meta"><span>Sesi '+E(r.sesi)+' · Rujukan '+E(r.tarikh)+'</span><strong>'+E(prefix+duties.length)+' jawatan</strong></div>'+
-   (partial?'<p class="v82-partial">Kiraan minimum — sebahagian data belum disahkan.</p>':'')+'</header>'+
+   v83PrintMerit(g,r)+(partial?'<p class="v82-partial">Kiraan minimum — sebahagian data belum disahkan.</p>':'')+'</header>'+
    (groups||'<p class="v81-empty">'+(partial?'Tiada jawatan disahkan':'Tiada jawatan dalam sesi ini')+'</p>')+'</article>';
 }
 function v82RenderTeacherPrint(){
@@ -5485,36 +5501,37 @@ function v82RenderTeacherPrint(){
  if(!select||!preview||!button)return;
  const year=manualV3Year(),r=v82PrintReport(),E=v6Esc;
  if(V82_PRINT_YEAR!==year){V82_PRINT_YEAR=year;V82_PRINT_ID='';}
- const teachers=(r?[...r.ranking]:[]).sort((a,b)=>manual7310ReportAlias_(a).localeCompare(manual7310ReportAlias_(b),'ms')||String(a.ID_Staf).localeCompare(String(b.ID_Staf)));
+ const teachers=v83SortedTeachers(r);
  const aliasCounts=new Map();
  for(const g of teachers){const k=v8Norm(manual7310ReportAlias_(g));aliasCounts.set(k,(aliasCounts.get(k)||0)+1);}
- const options='<option value="">— Pilih guru —</option>'+teachers.map(g=>{
+ const options='<option value="">— Pilih guru —</option>'+(teachers.length?'<option value="'+V83_ALL_TEACHERS+'">Semua guru ('+teachers.length+')</option>':'')+teachers.map(g=>{
    const alias=manual7310ReportAlias_(g),label=aliasCounts.get(v8Norm(alias))>1?alias+' · '+g.ID_Staf:alias;
    return '<option value="'+E(g.ID_Staf)+'">'+E(label)+'</option>';
  }).join('');
  if(select._v82Options!==options){select.innerHTML=options;select._v82Options=options;}
  select.disabled=!r||!teachers.length;
- const g=teachers.find(x=>x.ID_Staf===V82_PRINT_ID);
- if(r&&!g)V82_PRINT_ID='';
- select.value=g?.ID_Staf||'';
- button.disabled=!g;
- if(!r){preview.innerHTML='<p class="v81-empty">'+E(v8EntryText(v8CacheEntry('stats',year,v8Defaults(year).stats)))+'</p>';return;}
- preview.innerHTML=g?v82PrintTeacherMarkup(g,r):'<p class="v81-empty">'+(teachers.length?'Pilih guru untuk melihat pratonton.':'Tiada guru dalam snapshot sesi ini.')+'</p>';
+ const all=V82_PRINT_ID===V83_ALL_TEACHERS&&teachers.length>0,g=teachers.find(x=>x.ID_Staf===V82_PRINT_ID);
+ if(r&&!g&&!all)V82_PRINT_ID='';
+ select.value=all?V83_ALL_TEACHERS:g?.ID_Staf||'';
+ button.disabled=!g&&!all;
+ if(!r){preview._v83Stats=null;preview._v83Merit=null;preview._v83Choice='';preview.innerHTML='<p class="v81-empty">'+E(v8EntryText(v8CacheEntry('stats',year,v8Defaults(year).stats)))+'</p>';return;}
+ const currentMerit=v8Merit(),key=all?V83_ALL_TEACHERS:g?.ID_Staf||'';if(preview._v83Stats===r&&preview._v83Merit===currentMerit&&preview._v83Choice===key)return;preview._v83Stats=r;preview._v83Merit=currentMerit;preview._v83Choice=key;
+ preview.innerHTML=all?teachers.map(x=>v82PrintTeacherMarkup(x,r)).join(''):g?v82PrintTeacherMarkup(g,r):'<p class="v81-empty">'+(teachers.length?'Pilih guru untuk melihat pratonton.':'Tiada guru dalam snapshot sesi ini.')+'</p>';
 }
 window.v82OpenTeacherPrint=function(evt=null){showView('viewV82TeacherPrint',evt);v82RenderTeacherPrint();};
 window.v82SelectPrintTeacher=function(){V82_PRINT_ID=v8El('v82PrintTeacher')?.value||'';v82RenderTeacherPrint();};
 function v82PrintDocument(g,r){
- const E=v6Esc;
- return '<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Senarai Jawatan '+E(manual7310ReportAlias_(g))+' · '+E(r.sesi)+'</title><style>'+
+ const E=v6Esc,teachers=Array.isArray(g)?g:[g],title=Array.isArray(g)?'Semua Guru':manual7310ReportAlias_(g);
+ return '<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Senarai Jawatan '+E(title)+' · '+E(r.sesi)+'</title><style>'+
  '@page{size:A4;margin:13mm 15mm}*{box-sizing:border-box}body{margin:0;background:#eee;color:#071b2b;font-family:Arial,sans-serif;font-size:10.5pt;line-height:1.35}.v82-toolbar{position:sticky;top:0;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 20px;background:#071b2b;color:white;font-size:12px}.v82-toolbar button{border:0;border-radius:6px;background:#167d8d;color:white;padding:9px 14px;font-weight:bold;cursor:pointer}'+
  '.v82-duty-sheet{max-width:210mm;margin:16px auto;background:#fff;padding:13mm 15mm;overflow-wrap:anywhere;box-shadow:0 4px 20px #0002}.v82-sheet-heading{border-bottom:2px solid #167d8d;padding-bottom:8px;margin-bottom:12px;break-inside:avoid;page-break-inside:avoid;break-after:avoid}.v82-school{font-size:10px;letter-spacing:.08em;color:#167d8d;font-weight:bold}.v82-sheet-title{font-size:14px;font-weight:bold;margin-top:4px}.v82-sheet-heading h2{font-size:22px;margin:4px 0 6px;color:#071b2b}.v82-sheet-id{font-size:10px;color:#546672}.v82-sheet-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px}.v82-sheet-meta strong{color:#167d8d;font-size:14px}.v82-partial{font-size:11px;color:#79520c;border:1px solid #e5cd9c;padding:5px 8px;margin:6px 0 0}'+
- '.v82-print-unit{margin-bottom:12px;break-inside:auto}.v81-summary{background:#e6f3f4;border-left:4px solid #167d8d;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#164c56;font-size:12px;margin:0 0 5px;padding:7px 9px;break-after:avoid;page-break-after:avoid}.v81-summary small{font-size:10px}.v81-role-group{margin:7px 0;break-inside:auto}.v81-role-group h4{background:#edf1f3;border-bottom:1px solid #ccd8dc;display:flex;justify-content:space-between;padding:4px 7px;font-size:9pt;margin:0;break-after:avoid;page-break-after:avoid}.v81-role-group ul{padding:0;margin:0;list-style:none}.v81-role-group li{padding:5px 7px;border-bottom:1px solid #e1e7e9;break-inside:avoid;page-break-inside:avoid;display:block}.v81-role-group li div{font-size:10pt}.v81-role-group li>span,.v81-role-group li>small{display:block;color:#334b58;font-size:9pt}.v81-empty{padding:16px 0;text-align:center;color:#546672}'+
- '@media print{html,body{background:#fff}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.v82-toolbar{display:none}.v82-duty-sheet{margin:0;padding:0;max-width:none;box-shadow:none}.v82-print-unit,.v81-role-group{break-inside:auto}}'+
- '</style></head><body><div class="v82-toolbar"><strong>Pratonton Cetakan Jawatan Guru</strong><button type="button" onclick="window.print()">Cetak / Simpan PDF</button></div>'+v82PrintTeacherMarkup(g,r)+'</body></html>';
+ '.v83-print-merit{display:flex;justify-content:space-between;align-items:center;background:#e6f3f4;padding:6px 9px;margin-top:8px;font-size:11px}.v83-print-merit strong{color:#167d8d;font-size:14px}.v82-print-unit{margin-bottom:12px;break-inside:auto}.v81-summary{background:#e6f3f4;border-left:4px solid #167d8d;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#164c56;font-size:12px;margin:0 0 5px;padding:7px 9px;break-after:avoid;page-break-after:avoid}.v81-summary small{font-size:10px}.v81-role-group{margin:7px 0;break-inside:auto}.v81-role-group h4{background:#edf1f3;border-bottom:1px solid #ccd8dc;display:flex;justify-content:space-between;padding:4px 7px;font-size:9pt;margin:0;break-after:avoid;page-break-after:avoid}.v81-role-group ul{padding:0;margin:0;list-style:none}.v81-role-group li{padding:5px 7px;border-bottom:1px solid #e1e7e9;break-inside:avoid;page-break-inside:avoid;display:block}.v81-role-group li div{font-size:10pt}.v81-role-group li>span,.v81-role-group li>small{display:block;color:#334b58;font-size:9pt}.v81-empty{padding:16px 0;text-align:center;color:#546672}'+
+ '@media print{html,body{background:#fff}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.v82-toolbar{display:none}.v82-duty-sheet{margin:0;padding:0;max-width:none;box-shadow:none}.v82-batch .v82-duty-sheet+.v82-duty-sheet{break-before:page;page-break-before:always}.v82-print-unit,.v81-role-group{break-inside:auto}}'+
+ '</style></head><body class="'+(Array.isArray(g)?'v82-batch':'')+'"><div class="v82-toolbar"><strong>Pratonton Cetakan Jawatan Guru</strong><button type="button" onclick="window.print()">Cetak / Simpan PDF</button></div>'+teachers.map(x=>v82PrintTeacherMarkup(x,r)).join('')+'</body></html>';
 }
 window.v82PrintTeacher=function(){
  const r=v82PrintReport(),selected=v8El('v82PrintTeacher')?.value;
- const g=r?.ranking.find(x=>x.ID_Staf===selected&&x.ID_Staf===V82_PRINT_ID);
+ const g=r&&selected===V82_PRINT_ID?(selected===V83_ALL_TEACHERS?(r.ranking.length?v83SortedTeachers(r):null):r.ranking.find(x=>x.ID_Staf===selected)):null;
  if(!g){v82RenderTeacherPrint();return;}
  const w=window.open('','_blank');
  if(!w){Swal.fire('Popup disekat','Benarkan popup untuk memaparkan cetakan jawatan guru.','warning');return;}
@@ -5595,3 +5612,38 @@ if(window.Swal?.fire){
  const original=Swal.fire.bind(Swal);
  Swal.fire=(...args)=>args.length===3&&args[2]==='success'?original({titleText:String(args[0]),text:String(args[1]||''),icon:'success',toast:true,position:'top-end',showConfirmButton:false,timer:2300,timerProgressBar:true}):original(...args);
 }
+
+
+// BB-0058: per-session book order, stored as a reserved Draf book record; no schema or API change.
+const V83_BOOK_ORDER_SLUG='tetapan_susunan_cetakan_v83';
+let V83_ORDER_YEAR='',V83_ORDER_DRAFT=[],V83_ORDER_BUSY=false,V83_ORDER_DIRTY=false;
+function v83OrderItems(year){
+ const specs=new Map(V5_BOOK_SECTIONS.filter(x=>x[0]!=='muka_depan').map(x=>['book:'+x[0],{label:x[1],order:x[3]}]));
+ for(const r of (ALL_BUKU||[]).filter(x=>String(x.Tahun)===year&&x.Slug!=='muka_depan'&&x.Slug!==V83_BOOK_ORDER_SLUG))specs.set('book:'+r.Slug,{label:r.Tajuk||specs.get('book:'+r.Slug)?.label||r.Slug,order:Number(r.Susunan||99)});
+ const bookItems=[...specs].sort((a,b)=>a[1].order-b[1].order).map(([k,v])=>[k,v.label]);
+ return [...bookItems,['staf','Direktori Staf'],...['Pentadbiran','Kurikulum','Hal Ehwal Murid','Kokurikulum'].map(u=>['jk:'+u,'Jawatankuasa '+u]),['kelas','Pengurusan Kelas'],['takwim','Takwim Persekolahan']];
+}
+function v83BookOrder(year){
+ const items=v83OrderItems(year).map(x=>x[0]),r=(ALL_BUKU||[]).find(x=>String(x.Tahun)===year&&x.Slug===V83_BOOK_ORDER_SLUG);
+ let saved=[];try{const obj=JSON.parse(r?.Kandungan||'null');if(obj?.schema===1&&Array.isArray(obj.order))saved=obj.order;}catch(_){}
+ return [...new Set([...saved.filter(k=>items.includes(k)),...items])];
+}
+window.v83RenderBookOrder=function(){
+ const box=document.getElementById('v83BookOrder');if(!box)return;
+ const year=manualV3Year();if(V83_ORDER_YEAR!==year||!V83_ORDER_DIRTY){V83_ORDER_YEAR=year;V83_ORDER_DRAFT=v83BookOrder(year);V83_ORDER_DIRTY=false;}
+ const labels=new Map(v83OrderItems(year));
+ box.innerHTML='<div class="v83-order-head"><strong>Susunan Cetakan Buku · '+v6Esc(year)+'</strong><small>Muka depan dan isi kandungan kekal di hadapan.</small></div><ol>'+V83_ORDER_DRAFT.map((k,i)=>'<li><span><b>'+(i+1)+'.</b> '+v6Esc(labels.get(k)||k)+'</span><div><button type="button" aria-label="Naik" onclick="v83MoveBookOrder('+i+',-1)" '+(i===0||V83_ORDER_BUSY?'disabled':'')+'>↑</button><button type="button" aria-label="Turun" onclick="v83MoveBookOrder('+i+',1)" '+(i===V83_ORDER_DRAFT.length-1||V83_ORDER_BUSY?'disabled':'')+'>↓</button></div></li>').join('')+'</ol><div class="v83-order-actions"><button type="button" onclick="v83ResetBookOrder()" '+(V83_ORDER_BUSY?'disabled':'')+'>Susunan asal</button><button type="button" class="v83-save-order" onclick="v83SaveBookOrder()" '+(!V83_ORDER_DIRTY||V83_ORDER_BUSY?'disabled':'')+'>'+(V83_ORDER_BUSY?'Menyimpan…':'Simpan susunan')+'</button></div><small>'+(V83_ORDER_DIRTY?'Perubahan belum disimpan. Cetakan menggunakan susunan terakhir disimpan.':'Susunan disimpan mengikut sesi sekolah.')+'</small>';
+};
+window.v83MoveBookOrder=function(i,d){if(V83_ORDER_BUSY||i<0||i+d<0||i+d>=V83_ORDER_DRAFT.length)return;[V83_ORDER_DRAFT[i],V83_ORDER_DRAFT[i+d]]=[V83_ORDER_DRAFT[i+d],V83_ORDER_DRAFT[i]];V83_ORDER_DIRTY=true;window.v83RenderBookOrder();};
+window.v83ResetBookOrder=function(){if(V83_ORDER_BUSY)return;V83_ORDER_DRAFT=v83OrderItems(manualV3Year()).map(x=>x[0]);V83_ORDER_DIRTY=true;window.v83RenderBookOrder();};
+window.v83SaveBookOrder=async function(){
+ if(V83_ORDER_BUSY||!V83_ORDER_DIRTY)return;const year=manualV3Year(),order=[...V83_ORDER_DRAFT];
+ if(year!==V83_ORDER_YEAR)return;
+ const previous=ALL_BUKU.find(x=>String(x.Tahun)===year&&x.Slug===V83_BOOK_ORDER_SLUG);
+ if(previous){try{if(JSON.parse(previous.Kandungan||'null')?.schema!==1)throw Error();}catch(_){Swal.fire('Tidak disimpan','Rekod tetapan lama tidak sah. Tiada rekod ditulis.','warning');return;}}
+ const value=JSON.stringify({schema:1,order}),data={Tahun:year,Slug:V83_BOOK_ORDER_SLUG,Tajuk:'Tetapan Susunan Cetakan',Blok:[{jenis:'teks',teks:value}],Status:'Draf',Susunan:9999};
+ V83_ORDER_BUSY=true;window.v83RenderBookOrder();
+ try{const r=await postToBackend({action:'manualV6BookSave',data});if(!r.success)throw Error(r.error||'Gagal menyimpan.');
+ if(manualV3Year()===year){const rec={...data,ID_Kandungan:r.id,Kandungan:value,Blok_JSON:JSON.stringify(data.Blok)},i=ALL_BUKU.findIndex(x=>String(x.Tahun)===year&&x.Slug===data.Slug);if(i>=0)ALL_BUKU[i]={...ALL_BUKU[i],...rec};else ALL_BUKU.push(rec);V83_ORDER_DIRTY=false;}
+ }catch(e){Swal.fire('Gagal simpan',String(e.message||e),'error');}finally{V83_ORDER_BUSY=false;window.v83RenderBookOrder();}
+};
