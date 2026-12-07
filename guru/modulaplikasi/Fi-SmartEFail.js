@@ -9,6 +9,70 @@ const fmtDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.t
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';
 let allowed=false,starting=false,epoch=0,actor=null,system=null,max=8388608,part=393216,batch=4,allFolders=new Map(),expanded=new Set(),folder='kurikulum',entries=[],cursor='',selected=null,previewURL='',previewBlob=null,previewSeq=0,listSeq=0,grid=false,globalSearch=false,searchTerm='',busy=false,editNode=null,focusMenu=null,previewVisible=true;
 let uploadQueue=[],uploadDestination='',uploadActive=false,fastUpload=false,listLoading=false,cacheUid='';
+let indexSupported=false,indexComplete=false,indexAt=0,indexRevision=0,indexPromise=null,indexTimer=0,readBatch=4,indexRetryAt=0;
+let indexNodes=new Map(),indexFolders=new Map(),indexFiles=new Map(),serverIndexVersion=null,serverIndexScope=null;
+let prefetchTimer=0,prefetchCount=0,prefetchBytes=0,prefetchActive=false,previewLoads=new Map();
+const INDEX_TTL=120000,INDEX_SYNC=90000,INDEX_PAGE_CAP=20,PREFETCH_MAX=1572864,PREFETCH_BUDGET=8388608;
+function indexFresh(){return indexComplete&&sessionValid()&&Date.now()-indexAt<INDEX_TTL;}
+function rebuildIndex(){
+ indexFolders=new Map();indexFiles=new Map();
+ for(const n of indexNodes.values()){
+  const map=n.kind==='folder'?indexFolders:indexFiles;
+  if(!map.has(n.parent))map.set(n.parent,new Map());
+  map.get(n.parent).set(n.id,n);
+ }
+}
+function indexRows(id){return [...(indexFolders.get(id)?.values()||[]),...(indexFiles.get(id)?.values()||[])];}
+function clearIndex(){indexComplete=false;indexAt=0;indexRetryAt=0;serverIndexVersion=null;serverIndexScope=null;indexNodes.clear();indexFolders.clear();indexFiles.clear();indexRevision++;indexPromise=null;clearInterval(indexTimer);indexTimer=0;clearTimeout(prefetchTimer);prefetchTimer=0;previewLoads.clear();prefetchActive=false;prefetchCount=0;prefetchBytes=0;}
+function indexApply(map){
+ indexNodes=map;rebuildIndex();allFolders=new Map([...map].filter(([,n])=>n.kind==='folder'));indexComplete=true;indexAt=Date.now();directoryCache.clear();
+ if(!root(folder)&&!allFolders.has(folder))folder=system?.panitia&&allFolders.has(system.panitia)?system.panitia:'kurikulum';
+ path(folder).forEach(n=>expanded.add(n.id));
+ // Remove cached bytes when record disappeared or its immutable identity changed.
+ const keys=new Set([...map.values()].filter(n=>n.kind==='file').map(blobKey));for(const k of blobCache.keys())if(!keys.has(k))blobCache.delete(k);
+ if(selected&&(!map.has(selected.id)||blobKey(map.get(selected.id))!==blobKey(selected)))clearPreview();
+}
+async function syncIndex(first=null){
+ if(indexPromise)return indexPromise;
+ const gen=epoch,revision=indexRevision;
+ const task=(async()=>{
+  const map=new Map();let page=first||await request('efailFolders',{index:true,...(indexComplete&&serverIndexVersion!==null?{knownIndexVersion:serverIndexVersion,knownIndexScope:serverIndexScope}:{})}),pages=0;
+  guard(gen);if(revision!==indexRevision)return false;
+  if(page.indexUnchanged===true){
+   if(!indexComplete||page.indexVersion!==serverIndexVersion||page.indexScope!==serverIndexScope)throw Error('Semakan indeks tidak sepadan.');
+   indexAt=Date.now();return true;
+  }
+  const version=page.indexVersion,scope=page.indexScope,admin=page.indexAdmin;
+  if(!Number.isSafeInteger(version)||!['admin','lead','all'].includes(scope)||typeof admin!=='boolean')throw Error('Versi indeks tidak sah.');
+  while(true){
+   guard(gen);if(page.indexVersion!==version||page.indexScope!==scope||page.indexAdmin!==admin)throw Error('Direktori berubah semasa penyelarasan.');if(!Array.isArray(page.indexNodes)||++pages>INDEX_PAGE_CAP)throw Error('Indeks terlalu besar atau tidak lengkap.');
+   for(const n of page.indexNodes)if(n?.id&&(n.kind==='file'||n.kind==='folder'))map.set(n.id,n);else throw Error('Rekod indeks tidak sah.');
+   if(!page.indexNext)break;
+   page=await request('efailFolders',{index:true,cursor:page.indexNext});
+  }
+  guard(gen);if(revision!==indexRevision)return false;
+  if(serverIndexScope&&serverIndexScope!==scope){blobCache.clear();clearPreview();}
+  serverIndexVersion=version;serverIndexScope=scope;
+  if(actor){actor.admin=admin;document.querySelectorAll('.admin').forEach(x=>x.hidden=!admin);}
+  indexApply(map);return true;
+ })();
+ indexPromise=task;
+ try{const ok=await task;if(ok)indexRetryAt=0;return ok;}catch(e){if(gen===epoch&&revision===indexRevision)indexRetryAt=Date.now()+30000;throw e;}finally{if(indexPromise===task)indexPromise=null;}
+}
+function paintIndex(){
+ if(!indexFresh())return false;
+ listSeq++;listLoading=false;cursor='';
+ entries=globalSearch&&searchTerm?[...indexNodes.values()].filter(n=>n.title.toLowerCase().includes(searchTerm.toLowerCase())):indexRows(folder);
+ renderTree();renderPath();renderEntries();schedulePrefetch();return true;
+}
+function startIndexSync(){
+ clearInterval(indexTimer);indexTimer=setInterval(async()=>{
+  if(!sessionValid()){revoke();return;}
+  if(!indexSupported||busy||uploadActive||document.hidden||Date.now()<indexRetryAt||Date.now()-indexAt<INDEX_SYNC)return;
+  try{if(await syncIndex())paintIndex();}catch(e){if(!indexFresh()){indexComplete=false;directoryCache.clear();blobCache.clear();clearPreview();loadList(false,true).catch(err=>note(err.message,true));}}
+ },15000);
+}
+
 const DIRECTORY_TTL=120000,BLOB_TTL=120000,MAX_DIRECTORY=100,MAX_CACHE_ROWS=10000,MAX_BLOB=32*1024*1024;
 const directoryCache=new Map(),blobCache=new Map();
 function sessionValid(){return allowed&&!!cacheUid&&parent.FiAuthenticatedUser?.uid===cacheUid;}
@@ -22,20 +86,24 @@ function saveDir(id,rows,next,expires=Date.now()+DIRECTORY_TTL){
 }
 function mergeRows(...lists){return [...new Map(lists.flat().map(n=>[n.id,n])).values()];}
 function blobKey(n){return [n.id,n.updatedAt,n.size,n.parts,n.mime].join('|');}
-function getBlob(n){const k=blobKey(n),c=blobCache.get(k);if(!c||!sessionValid()||Date.now()>=c.expires){blobCache.delete(k);return null;}blobCache.delete(k);blobCache.set(k,c);return c.blob;}
+function getBlob(n){const k=blobKey(n),c=blobCache.get(k);if(!c||!sessionValid()||Date.now()>=c.expires||(indexComplete&&!indexFresh())){blobCache.delete(k);return null;}blobCache.delete(k);blobCache.set(k,c);return c.blob;}
 function putBlob(n,blob){if(!sessionValid()||blob.size!==n.size||blob.size>MAX_BLOB)return;const k=blobKey(n);blobCache.delete(k);blobCache.set(k,{blob,expires:Date.now()+BLOB_TTL});let bytes=[...blobCache.values()].reduce((t,c)=>t+c.blob.size,0);while(blobCache.size>12||bytes>MAX_BLOB){const key=blobCache.keys().next().value;bytes-=blobCache.get(key).blob.size;blobCache.delete(key);}}
 function forgetBlob(id){for(const k of blobCache.keys())if(k.startsWith(id+'|'))blobCache.delete(k);}
 function changeNode(n,old=null,removed=false){
  if(!sessionValid()||!n?.id||!n.kind)return;
  // Invalidate any in-flight listing so late results cannot undo a confirmed mutation.
- const wasLoading=listLoading;listSeq++;listLoading=false;
+ const wasLoading=listLoading;listSeq++;listLoading=false;indexRevision++;
+ if(indexComplete){
+  if(removed)indexNodes.delete(n.id);else indexNodes.set(n.id,n);
+  rebuildIndex();
+ }
  if(n.kind==='folder'){if(removed)allFolders.delete(n.id);else allFolders.set(n.id,n);if(!removed)expanded.add(n.parent);}
  forgetBlob(n.id);
  const parents=new Set([old?.parent,n.parent].filter(Boolean));
  for(const id of parents){const c=cachedDir(id);if(c){const rows=c.rows.filter(x=>x.id!==n.id);if(!removed&&n.parent===id)rows.push(n);saveDir(id,rows,c.next,c.expires);}}
  if(!globalSearch||!searchTerm){const rows=entries.filter(x=>x.id!==n.id);if(!removed&&n.parent===folder)rows.push(n);entries=mergeRows(children(folder),rows);}
  else{entries=entries.filter(x=>x.id!==n.id);if(!removed&&n.title.toLowerCase().includes(searchTerm.toLowerCase()))entries.push(n);}
- if(selected?.id===n.id)clearPreview();renderTree();renderPath();renderEntries();if(wasLoading&&!globalSearch)loadList(false,true).catch(e=>note(e.message,true));
+ if(selected?.id===n.id)clearPreview();if(paintIndex())return;renderTree();renderPath();renderEntries();if(wasLoading&&!globalSearch)loadList(false,true).catch(e=>note(e.message,true));
 }
 
 function note(s='',error=false){$('notice').textContent=s;$('notice').hidden=!s;$('notice').classList.toggle('error',error);}
@@ -47,9 +115,9 @@ function guard(g){if(!sessionValid()||g!==epoch)throw Error('Sesi berubah.');}
 async function request(operation,body={}){
  const gen=epoch,u=parent.FiAuthenticatedUser?.uid;
  if(!u||typeof parent.FiDashboard?.oprRequest!=='function')throw Error('Buka melalui Dashboard Guru terkini.');
- let r;try{r=await parent.FiDashboard.oprRequest({operation,...body},u,window);}catch(e){if(/tidak disokong/i.test(String(e.message)))throw Error('Smart e-Fail V2.0 belum deploy. Jalankan FiEFail20Setup dan deploy versi baharu.');throw e;}
+ let r;try{r=await parent.FiDashboard.oprRequest({operation,...body},u,window);}catch(e){if(gen===epoch&&/Sesi guru tidak sah|Akaun bukan guru aktif|Ruang kerja OPR ditutup|Akses modul tidak sah/i.test(String(e.message))&&typeof revoke==='function')revoke();if(/tidak disokong/i.test(String(e.message)))throw Error('Smart e-Fail belum deploy. Semak pemasangan versi rasmi.');throw e;}
  if(gen!==epoch||parent.FiAuthenticatedUser?.uid!==u)throw Error('Sesi berubah.');
- if(r?.build!==BUILD)throw Error('Fi-Sync belum menggunakan Smart e-Fail V2.0.');return r;
+ if(r?.build!==BUILD)throw Error('Fi-Sync belum menggunakan protokol Smart e-Fail.');return r;
 }
 async function loadFolders(){
  let next='',map=new Map(),pages=0;
@@ -59,7 +127,7 @@ async function loadFolders(){
  path(folder).forEach(n=>expanded.add(n.id));renderTree();
 }
 function nameSort(a,b){const date=n=>/^\d{2}\/\d{2}\/\d{4}$/.test(n.title)?n.title.split('/').reverse().join('-'):'';const ad=date(a),bd=date(b);return ad&&bd?bd.localeCompare(ad):a.title.localeCompare(b.title,'ms',{numeric:true,sensitivity:'base'});}
-function children(id){return [...allFolders.values()].filter(n=>n.parent===id).sort(nameSort);}
+function children(id){return (indexFresh()?[...(indexFolders.get(id)?.values()||[])]:[...allFolders.values()].filter(n=>n.parent===id)).sort(nameSort);}
 function renderTree(){
  const walk=(n,depth,seen)=>{if(depth>24||seen.has(n.id))return '';const c=children(n.id),open=expanded.has(n.id),isRoot=root(n.id),indent=Math.min(depth,12)*14,branch=new Set([...seen,n.id]);
  return '<div class="tree-row '+(folder===n.id?'active':'')+'" style="padding-left:'+indent+'px"><button class="tree-expander" data-expand="'+esc(n.id)+'" aria-expanded="'+open+'" aria-label="'+(open?'Tutup':'Buka')+' cabang" '+(c.length?'':'disabled')+'>'+(c.length?(open?'⌄':'›'):'')+'</button><button class="node-label" data-folder="'+esc(n.id)+'" title="'+esc(n.title)+'">'+folderIcon+'<span>'+esc(n.title)+'</span></button></div>'+(open?c.map(x=>walk(x,depth+1,branch)).join(''):'');
@@ -79,7 +147,7 @@ function entryInfo(n){if(n.kind==='folder')return 'Folder';if(n.source==='jadual
 function renderEntries(){
  const rows=visibleEntries(),searching=globalSearch&&searchTerm;
  $('folder-count').textContent=rows.length+' item'+(cursor?' · lebih banyak tersedia':'');
- $('status').textContent=(searching?'Carian semua direktori':label(folder))+' · '+rows.length+' item'+(listLoading?' · menyemak fail…':'');
+ $('status').textContent=(searching?'Carian semua direktori':label(folder))+' · '+rows.length+' item'+(indexFresh()?' · Sedia':listLoading?' · menyemak fail…':'');
  $('more-wrap').hidden=!cursor;
  if(!rows.length&&listLoading){$('files').innerHTML='<div class="empty-files">Membaca fail dalam folder…</div>';return;}
  if(!rows.length){$('files').innerHTML='<div class="empty-files">'+folderIcon+'<b>'+(searching||$('search').value?'Tiada hasil dalam halaman ini':'Folder ini kosong')+'</b><span>'+(searching||$('search').value?'Cuba kata kunci lain atau Muat lagi.':actor?.admin?'Tambah folder atau muat naik fail.':'Fail akan dipaparkan selepas didaftarkan.')+'</span></div>';return;}
@@ -92,7 +160,11 @@ function clearPreview(){previewSeq++;if(previewURL)URL.revokeObjectURL(previewUR
 function setPreview(on){previewVisible=on;$('explorer').classList.toggle('no-preview',!on);$('toggle-preview').setAttribute('aria-pressed',String(on));if(!on)$('explorer').classList.remove('mobile-preview');}
 async function loadList(append=false,force=false){
  if(!sessionValid())return;
- const seq=++listSeq,cur=append?cursor:'',search=globalSearch&&searchTerm,loc=folder;
+ if(indexSupported&&!append&&!force){
+  if(paintIndex())return;
+  if(Date.now()>=indexRetryAt)try{if(await syncIndex()&&paintIndex())return;}catch(e){if(!sessionValid())return;indexComplete=false;}
+ }
+ if(!sessionValid())return;const seq=++listSeq,cur=append?cursor:'',search=globalSearch&&searchTerm,loc=folder;
  if(!append&&!search&&!force){const cached=cachedDir(loc);if(cached){entries=mergeRows(children(loc),cached.rows);cursor=cached.next;listLoading=false;renderPath();renderEntries();return;}}
  if(!append){entries=search?[]:children(loc);cursor='';}
  listLoading=true;renderPath();renderEntries();
@@ -111,7 +183,7 @@ async function loadList(append=false,force=false){
  }catch(e){if(seq===listSeq){listLoading=false;directoryCache.delete(loc);entries=[];cursor='';renderEntries();throw e;}}
 }
 async function navigate(id){if(!sessionValid()){revoke();return;}if(busy||uploadActive||(!root(id)&&!allFolders.has(id)))return;folder=id;searchTerm='';globalSearch=false;$('search').value='';path(id).forEach(n=>expanded.add(n.id));clearPreview();$('explorer').classList.remove('tree-open');renderTree();renderPath();try{await loadList();}catch(e){if(allowed)note(e.message,true);}}
-async function refresh(){if(!sessionValid()){revoke();return;}if(busy||uploadActive)return;busy=true;listSeq++;resetCaches();clearPreview();try{note('');await loadFolders();await loadList(false,true);}catch(e){if(allowed)note(e.message,true);}finally{busy=false;renderPath();}}
+async function refresh(){if(!sessionValid()){revoke();return;}if(busy||uploadActive)return;busy=true;listSeq++;resetCaches();clearPreview();try{note('');if(indexSupported){indexRevision++;indexComplete=false;indexAt=0;indexPromise=null;try{if(await syncIndex()&&paintIndex())return;}catch(_){indexComplete=false;}}await loadFolders();await loadList(false,true);}catch(e){if(allowed)note(e.message,true);}finally{busy=false;renderPath();}}
 const bytesB64=buf=>{const u=new Uint8Array(buf);let s='';for(let x=0;x<u.length;x+=8192)s+=String.fromCharCode(...u.subarray(x,x+8192));return btoa(s);};
 const binary=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
 function hint(s){const p=document.createElement('p');p.className='preview-hint';p.textContent=s;$('preview-content').append(p);}
@@ -135,11 +207,46 @@ async function officeText(blob,ext){
  if(ext==='xlsx'){const shared=await read('xl/sharedStrings.xml'),ss=shared?tags(xml(shared),'si').map(si=>tags(si,'t').map(t=>t.textContent).join('')):[],names=[...files.keys()].filter(x=>/^xl\/worksheets\/sheet\d+\.xml$/.test(x)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,20),out=[];for(const [i,n] of names.entries()){const doc=xml(await read(n));out.push('Helaian '+(i+1)+'\n'+tags(doc,'row').slice(0,200).map(r=>tags(r,'c').slice(0,40).map(c=>{const v=tags(c,'v')[0]?.textContent||'';return c.getAttribute('t')==='s'?(ss[Number(v)]||''):c.getAttribute('t')==='inlineStr'?tags(c,'t').map(t=>t.textContent).join(''):v;}).join(' | ')).join('\n'));}return out.join('\n\n');}
  const doc=xml(await read('content.xml'));return tags(doc,'p').slice(0,1000).map(x=>x.textContent).join('\n');
 }
+async function fetchPreviewBlob(n,gen=epoch){
+ guard(gen);const revision=indexRevision,hit=getBlob(n);if(hit)return hit;
+ const key=blobKey(n),existing=previewLoads.get(key);if(existing)return existing;
+ const task=(async()=>{
+  let pos=0,parts=[],total=0;
+  do{
+   guard(gen);
+   let r;
+   try{r=await request('efailRead',{id:n.id,start:pos,...(readBatch>4?{bulk:true}:{})});}
+   catch(e){guard(gen);if(readBatch<=4||/akses|tidak tersedia|sesi|checksum|tidak sah/i.test(String(e.message)))throw e;readBatch=4;r=await request('efailRead',{id:n.id,start:pos});}
+   guard(gen);
+   if(r.id!==n.id||r.mime!==n.mime||r.total!==n.parts||r.size!==n.size||!Array.isArray(r.parts)||r.next<=pos||r.next>n.parts||r.next!==pos+r.parts.length)throw Error('Respons fail tidak sepadan.');
+   for(const p of r.parts){const b=binary(p);parts.push(b);total+=b.length;if(total>n.size)throw Error('Saiz fail tidak sepadan.');}
+   pos=r.next;
+  }while(pos<n.parts);
+  if(total!==n.size)throw Error('Saiz fail tidak sepadan.');
+  const blob=new Blob(parts,{type:n.mime});guard(gen);if(revision!==indexRevision)throw Error('Direktori telah berubah. Sila buka fail semula.');
+  if(indexFresh()&&(!indexNodes.has(n.id)||blobKey(indexNodes.get(n.id))!==key))throw Error('Fail telah berubah. Muat semula.');
+  putBlob(n,blob);return blob;
+ })();previewLoads.set(key,task);
+ try{return await task;}finally{if(previewLoads.get(key)===task)previewLoads.delete(key);}
+}
+function canPrefetch(n){return !!(n&&n.kind==='file'&&n.size>0&&n.size<=PREFETCH_MAX&&(/^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(n.mime)));}
+function schedulePrefetch(candidate=null){
+ clearTimeout(prefetchTimer);if(!indexFresh()||document.hidden||busy||uploadActive||globalSearch&&searchTerm)return;
+ const n=candidate||visibleEntries().find(x=>canPrefetch(x)&&!getBlob(x));
+ if(!canPrefetch(n)||getBlob(n)||previewLoads.has(blobKey(n)))return;
+ const gen=epoch,loc=folder;
+ prefetchTimer=setTimeout(async()=>{
+  if(!indexFresh()||epoch!==gen||loc!==folder||document.hidden||busy||uploadActive||prefetchActive||prefetchCount>=12||prefetchBytes+n.size>PREFETCH_BUDGET||getBlob(n)||previewLoads.has(blobKey(n)))return;
+  if(!indexNodes.has(n.id)||blobKey(indexNodes.get(n.id))!==blobKey(n))return;
+  prefetchActive=true;prefetchCount++;prefetchBytes+=n.size;
+  try{await fetchPreviewBlob(n,gen);}catch(_){}finally{if(gen===epoch)prefetchActive=false;}
+ },250);
+}
 async function showFile(n){
- if(!sessionValid()){revoke();return;}clearPreview();selected=n;setPreview(true);$('explorer').classList.add('mobile-preview');renderEntries();const seq=++previewSeq;
+ if(!sessionValid()){revoke();return;}
+ clearTimeout(prefetchTimer);clearPreview();selected=n;setPreview(true);$('explorer').classList.add('mobile-preview');renderEntries();const seq=++previewSeq;
  $('preview-content').innerHTML='<div class="empty-preview">Memuatkan '+esc(n.title)+'…</div>';$('preview-actions').hidden=false;$('preview-meta').textContent=entryInfo(n);$('download').disabled=true;
- try{let cached=getBlob(n);if(!cached){let pos=0,parts=[],total=0;do{const r=await request('efailRead',{id:n.id,start:pos});if(seq!==previewSeq||!sessionValid())return;if(r.id!==n.id||r.mime!==n.mime||r.total!==n.parts||r.size!==n.size||!Array.isArray(r.parts)||r.next<=pos||r.next!==pos+r.parts.length)throw Error('Respons fail tidak sepadan.');for(const p of r.parts){const b=binary(p);parts.push(b);total+=b.length;}pos=r.next;}while(pos<n.parts);
- if(total!==n.size)throw Error('Saiz fail tidak sepadan.');cached=new Blob(parts,{type:n.mime});putBlob(n,cached);}if(seq!==previewSeq||!sessionValid())return;previewBlob=cached;previewURL=URL.createObjectURL(previewBlob);
+ try{const cached=await fetchPreviewBlob(n);if(seq!==previewSeq||!sessionValid())return;previewBlob=cached;previewURL=URL.createObjectURL(previewBlob);
  $('preview-content').replaceChildren();const heading=document.createElement('h3');heading.textContent=n.title;$('preview-content').append(heading);$('download').disabled=false;
  const ext=extOf(n);
  if(n.mime==='application/pdf'){const obj=document.createElement('object');obj.type='application/pdf';obj.data=previewURL;const fall=document.createElement('p');fall.textContent='Pratonton PDF tidak disokong oleh pelayar ini. Gunakan Muat turun.';obj.append(fall);$('preview-content').append(obj);}
@@ -184,7 +291,7 @@ async function uploadOne(item,base,folderMap,gen,index,total){
 async function uploadFiles(files,folderMode=false){
  if(!actor?.admin||uploadActive||busy||!allowed||!files.length)return;if(globalSearch&&searchTerm){note('Pilih folder sebenar sebelum memuat naik.',true);return;}
  const gen=epoch,dest=folder;
- if(files.length>300){note('Pilih maksimum 300 fail setiap kumpulan percubaan.',true);return;}
+ if(files.length>300){note('Pilih maksimum 300 fail setiap kumpulan.',true);return;}
  uploadActive=true;uploadDestination=dest;uploadQueue=Array.from(files).map(file=>({file,id:'EF-'+crypto.randomUUID(),path:folderMode?(file.webkitRelativePath||'').split('/').slice(0,-1):[]}));
  const map=new Map(),errors=[];let ok=0;
  $('upload-progress').hidden=false;$('progress').value=0;document.querySelectorAll('.admin').forEach(x=>x.disabled=true);renderPath();
@@ -197,6 +304,8 @@ $('breadcrumbs').onclick=e=>{const b=e.target.closest('[data-path]');if(b)naviga
 $('collapse-tree').onclick=()=>{expanded.clear();renderTree();};$('tree-toggle').onclick=()=>$('explorer').classList.toggle('tree-open');
 $('up').onclick=()=>{const p=path(folder);if(p.length>1)navigate(p.at(-2).id);};
 $('files').onclick=e=>{const b=e.target.closest('[data-menu]');if(b){e.stopPropagation();menu(active(b.dataset.menu),b);return;}const row=e.target.closest('[data-id]'),n=row&&active(row.dataset.id);if(!n||busy||uploadActive)return;if(n.kind==='folder')navigate(n.id);else showFile(n);};
+$('files').onpointerover=e=>{const row=e.target.closest('[data-id]');if(row)schedulePrefetch(active(row.dataset.id));};
+$('files').onfocusin=e=>{const row=e.target.closest('[data-id]');if(row)schedulePrefetch(active(row.dataset.id));};
 $('files').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('[data-id]'))e.target.click();};
 $('layout').onclick=()=>{grid=!grid;$('layout').textContent=grid?'☷ Senarai':'▦ Grid';$('layout').setAttribute('aria-pressed',String(grid));renderEntries();};
 $('refresh').onclick=refresh;$('more').onclick=async()=>{try{await loadList(true);}catch(e){note(e.message,true);}};
@@ -211,8 +320,9 @@ $('drop-zone').ondragover=e=>{if(actor?.admin&&!busy&&!uploadActive&&Array.from(
 $('drop-zone').ondragleave=e=>{if(!$('drop-zone').contains(e.relatedTarget))$('drop-message').hidden=true;};$('drop-zone').ondrop=e=>{e.preventDefault();$('drop-message').hidden=true;if(actor?.admin&&!busy&&!uploadActive)uploadFiles([...e.dataTransfer.files]);};
 $('toggle-preview').onclick=()=>{setPreview(!previewVisible);if(previewVisible&&selected)$('explorer').classList.add('mobile-preview');};$('close-preview').onclick=()=>{clearPreview();setPreview(false);renderEntries();};$('expand').onclick=()=>$('preview-pane').classList.toggle('expanded');$('download').onclick=download;
 document.addEventListener('click',e=>{if(focusMenu&&!focusMenu.contains(e.target)&&!e.target.closest('[data-menu]'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();$('preview-pane').classList.remove('expanded');$('explorer').classList.remove('mobile-preview','tree-open');}});
-async function start(){if(starting||allowed)return;starting=true;const gen=++epoch;$('gate').textContent='Menyediakan direktori Explorer…';try{const r=await request('efailBootstrap');if(gen!==epoch)return;actor=r.actor;system=r.system;max=r.max;part=r.part;batch=r.batch;fastUpload=r.fastUpload===true;cacheUid=parent.FiAuthenticatedUser?.uid||'';resetCaches();allowed=true;folder=system.panitia;expanded=new Set(['kurikulum',system.induk,system.panitia]);document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);await loadFolders();if(gen!==epoch)return;$('gate').hidden=true;$('app').hidden=false;renderPath();await loadList();}catch(e){if(gen===epoch){allowed=false;$('app').hidden=true;$('gate').hidden=false;$('gate').textContent=e.message;const btn=document.createElement('button');btn.textContent='Cuba semula';btn.onclick=start;$('gate').append(' ',btn);}}finally{if(gen===epoch)starting=false;}}
-function revoke(){epoch++;allowed=false;starting=false;listSeq++;listLoading=false;cacheUid='';fastUpload=false;resetCaches();clearPreview();closeMenu();allFolders.clear();entries=[];actor=null;system=null;busy=false;uploadQueue=[];uploadActive=false;uploadDestination='';$('upload-progress').hidden=true;$('file-input').value='';$('folder-input').value='';$('search').value='';$('app').hidden=true;$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun MOE aktif.';if($('edit-dialog').open)$('edit-dialog').close();}
+async function start(){if(starting||allowed)return;starting=true;const gen=++epoch;$('gate').textContent='Menyediakan direktori Explorer…';try{const r=await request('efailBootstrap',{index:true});if(gen!==epoch)return;actor=r.actor;system=r.system;max=r.max;part=r.part;batch=r.batch;fastUpload=r.fastUpload===true;indexSupported=r.indexSupported===true;readBatch=r.readBatch===8?8:4;cacheUid=parent.FiAuthenticatedUser?.uid||'';resetCaches();allowed=true;folder=system.panitia;expanded=new Set(['kurikulum',system.induk,system.panitia]);document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);let indexed=false;if(indexSupported){try{indexed=await syncIndex(r);}catch(_){indexComplete=false;}}
+ if(!indexed)await loadFolders();if(gen!==epoch)return;$('gate').hidden=true;$('app').hidden=false;renderPath();if(!indexed||!paintIndex())await loadList(false,true);if(indexSupported)startIndexSync();}catch(e){if(gen===epoch){allowed=false;clearIndex();resetCaches();allFolders.clear();entries=[];$('app').hidden=true;$('gate').hidden=false;$('gate').textContent=e.message;const btn=document.createElement('button');btn.textContent='Cuba semula';btn.onclick=start;$('gate').append(' ',btn);}}finally{if(gen===epoch)starting=false;}}
+function revoke(){epoch++;allowed=false;starting=false;listSeq++;listLoading=false;cacheUid='';fastUpload=false;indexSupported=false;readBatch=4;clearIndex();resetCaches();clearPreview();closeMenu();allFolders.clear();entries=[];actor=null;system=null;busy=false;uploadQueue=[];uploadActive=false;uploadDestination='';$('upload-progress').hidden=true;$('file-input').value='';$('folder-input').value='';$('search').value='';$('app').hidden=true;$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun MOE aktif.';if($('edit-dialog').open)$('edit-dialog').close();}
 window.addEventListener('message',e=>{if(parent===window||e.origin!==location.origin||e.source!==parent||e.data?.type!=='SEMAKMUR_EFAIL_ACCESS')return;if(e.data.allowed===true){if(allowed&&!sessionValid())revoke();start();}else revoke();});
 if(parent!==window){parent.postMessage({type:'SEMAKMUR_EFAIL_REQUEST'},location.origin);setTimeout(()=>{if(!allowed&&!starting)$('gate').textContent='Akses belum disahkan. Buka semula melalui Dashboard Guru.';},9000);}else revoke();
 })();
