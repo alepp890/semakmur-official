@@ -7,12 +7,12 @@ const extOf=n=>String(n.title||'').split('.').pop().toLowerCase();
 const fileIcon=n=>{if(n.kind==='folder')return folderIcon;const e=extOf(n),cls=e==='pdf'?'pdf':/^doc/.test(e)?'word':/^xls/.test(e)?'excel':/^ppt/.test(e)?'slide':n.mime?.startsWith('image/')?'image':'';return '<span class="doc-icon '+cls+'">'+esc(e.slice(0,5).toUpperCase())+'</span>';};
 const fmtDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('ms-MY',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Kuala_Lumpur'});};
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';
-let allowed=false,starting=false,epoch=0,actor=null,system=null,max=8388608,part=393216,batch=4,allFolders=new Map(),expanded=new Set(),folder='kurikulum',entries=[],cursor='',selected=null,previewURL='',previewBlob=null,previewSeq=0,listSeq=0,grid=false,globalSearch=false,searchTerm='',busy=false,editNode=null,focusMenu=null,previewVisible=true;
+let allowed=false,starting=false,epoch=0,actor=null,system=null,max=8388608,part=393216,batch=4,allFolders=new Map(),expanded=new Set(),folder='pentadbiran',entries=[],cursor='',selected=null,previewURL='',previewBlob=null,previewSeq=0,listSeq=0,grid=false,globalSearch=false,searchTerm='',busy=false,editNode=null,focusMenu=null,previewVisible=true;
 let uploadQueue=[],uploadDestination='',uploadActive=false,fastUpload=false,listLoading=false,cacheUid='';
 let indexSupported=false,indexComplete=false,indexAt=0,indexRevision=0,indexPromise=null,indexTimer=0,readBatch=4,indexRetryAt=0;
 let indexNodes=new Map(),indexFolders=new Map(),indexFiles=new Map(),serverIndexVersion=null,serverIndexScope=null;
-let prefetchTimer=0,prefetchCount=0,prefetchBytes=0,prefetchActive=false,previewLoads=new Map();
-const INDEX_TTL=120000,INDEX_SYNC=90000,INDEX_PAGE_CAP=20,PREFETCH_MAX=1572864,PREFETCH_BUDGET=8388608;
+let previewLoads=new Map();
+const INDEX_TTL=120000,INDEX_SYNC=90000,INDEX_PAGE_CAP=20;
 function indexFresh(){return indexComplete&&sessionValid()&&Date.now()-indexAt<INDEX_TTL;}
 function rebuildIndex(){
  indexFolders=new Map();indexFiles=new Map();
@@ -23,10 +23,10 @@ function rebuildIndex(){
  }
 }
 function indexRows(id){return [...(indexFolders.get(id)?.values()||[]),...(indexFiles.get(id)?.values()||[])];}
-function clearIndex(){indexComplete=false;indexAt=0;indexRetryAt=0;serverIndexVersion=null;serverIndexScope=null;indexNodes.clear();indexFolders.clear();indexFiles.clear();indexRevision++;indexPromise=null;clearInterval(indexTimer);indexTimer=0;clearTimeout(prefetchTimer);prefetchTimer=0;previewLoads.clear();prefetchActive=false;prefetchCount=0;prefetchBytes=0;}
+function clearIndex(){indexComplete=false;indexAt=0;indexRetryAt=0;serverIndexVersion=null;serverIndexScope=null;indexNodes.clear();indexFolders.clear();indexFiles.clear();indexRevision++;indexPromise=null;clearInterval(indexTimer);indexTimer=0;previewLoads.clear();}
 function indexApply(map){
  indexNodes=map;rebuildIndex();allFolders=new Map([...map].filter(([,n])=>n.kind==='folder'));indexComplete=true;indexAt=Date.now();directoryCache.clear();
- if(!root(folder)&&!allFolders.has(folder))folder=system?.panitia&&allFolders.has(system.panitia)?system.panitia:'kurikulum';
+ if(!root(folder)&&!allFolders.has(folder))folder='pentadbiran';
  path(folder).forEach(n=>expanded.add(n.id));
  // Remove cached bytes when record disappeared or its immutable identity changed.
  const keys=new Set([...map.values()].filter(n=>n.kind==='file').map(blobKey));for(const k of blobCache.keys())if(!keys.has(k))blobCache.delete(k);
@@ -43,7 +43,7 @@ async function syncIndex(first=null){
    indexAt=Date.now();return true;
   }
   const version=page.indexVersion,scope=page.indexScope,admin=page.indexAdmin;
-  if(!Number.isSafeInteger(version)||!['admin','lead','all'].includes(scope)||typeof admin!=='boolean')throw Error('Versi indeks tidak sah.');
+  if(!Number.isSafeInteger(version)||!['admin','gb','lead','all'].includes(scope)||typeof admin!=='boolean')throw Error('Versi indeks tidak sah.');
   while(true){
    guard(gen);if(page.indexVersion!==version||page.indexScope!==scope||page.indexAdmin!==admin)throw Error('Direktori berubah semasa penyelarasan.');if(!Array.isArray(page.indexNodes)||++pages>INDEX_PAGE_CAP)throw Error('Indeks terlalu besar atau tidak lengkap.');
    for(const n of page.indexNodes)if(n?.id&&(n.kind==='file'||n.kind==='folder'))map.set(n.id,n);else throw Error('Rekod indeks tidak sah.');
@@ -51,7 +51,7 @@ async function syncIndex(first=null){
    page=await request('efailFolders',{index:true,cursor:page.indexNext});
   }
   guard(gen);if(revision!==indexRevision)return false;
-  if(serverIndexScope&&serverIndexScope!==scope){blobCache.clear();clearPreview();}
+  if(serverIndexScope&&serverIndexScope!==scope){blobCache.clear();clearPreview();resetSupplement();}
   serverIndexVersion=version;serverIndexScope=scope;
   if(actor){actor.admin=admin;document.querySelectorAll('.admin').forEach(x=>x.hidden=!admin);}
   indexApply(map);return true;
@@ -63,17 +63,17 @@ function paintIndex(){
  if(!indexFresh())return false;
  listSeq++;listLoading=false;cursor='';
  entries=globalSearch&&searchTerm?[...indexNodes.values()].filter(n=>n.title.toLowerCase().includes(searchTerm.toLowerCase())):indexRows(folder);
- renderTree();renderPath();renderEntries();schedulePrefetch();return true;
+ renderTree();renderPath();renderEntries();return true;
 }
 function startIndexSync(){
  clearInterval(indexTimer);indexTimer=setInterval(async()=>{
   if(!sessionValid()){revoke();return;}
   if(!indexSupported||busy||uploadActive||document.hidden||Date.now()<indexRetryAt||Date.now()-indexAt<INDEX_SYNC)return;
-  try{if(await syncIndex())paintIndex();}catch(e){if(!indexFresh()){indexComplete=false;directoryCache.clear();blobCache.clear();clearPreview();loadList(false,true).catch(err=>note(err.message,true));}}
+  try{if(await syncIndex())paintIndex();}catch(e){if(!indexFresh()){indexComplete=false;directoryCache.clear();blobCache.clear();clearPreview();resetSupplement();loadList(false,true).catch(err=>note(err.message,true));}}
  },15000);
 }
 
-const DIRECTORY_TTL=120000,BLOB_TTL=120000,MAX_DIRECTORY=100,MAX_CACHE_ROWS=10000,MAX_BLOB=32*1024*1024;
+const DIRECTORY_TTL=120000,MAX_DIRECTORY=100,MAX_CACHE_ROWS=10000,MAX_BLOB=64*1024*1024;
 const directoryCache=new Map(),blobCache=new Map();
 function sessionValid(){return allowed&&!!cacheUid&&parent.FiAuthenticatedUser?.uid===cacheUid;}
 function resetCaches(){directoryCache.clear();blobCache.clear();}
@@ -86,8 +86,8 @@ function saveDir(id,rows,next,expires=Date.now()+DIRECTORY_TTL){
 }
 function mergeRows(...lists){return [...new Map(lists.flat().map(n=>[n.id,n])).values()];}
 function blobKey(n){return [n.id,n.updatedAt,n.size,n.parts,n.mime].join('|');}
-function getBlob(n){const k=blobKey(n),c=blobCache.get(k);if(!c||!sessionValid()||Date.now()>=c.expires||(indexComplete&&!indexFresh())){blobCache.delete(k);return null;}blobCache.delete(k);blobCache.set(k,c);return c.blob;}
-function putBlob(n,blob){if(!sessionValid()||blob.size!==n.size||blob.size>MAX_BLOB)return;const k=blobKey(n);blobCache.delete(k);blobCache.set(k,{blob,expires:Date.now()+BLOB_TTL});let bytes=[...blobCache.values()].reduce((t,c)=>t+c.blob.size,0);while(blobCache.size>12||bytes>MAX_BLOB){const key=blobCache.keys().next().value;bytes-=blobCache.get(key).blob.size;blobCache.delete(key);}}
+function getBlob(n){const k=blobKey(n),c=blobCache.get(k);if(!c||!sessionValid()||(indexComplete&&!indexFresh())){blobCache.delete(k);return null;}blobCache.delete(k);blobCache.set(k,c);return c.blob;}
+function putBlob(n,blob){if(!sessionValid()||blob.size!==n.size||blob.size>MAX_BLOB)return;const k=blobKey(n);blobCache.delete(k);blobCache.set(k,{blob});let bytes=[...blobCache.values()].reduce((t,c)=>t+c.blob.size,0);while(blobCache.size>40||bytes>MAX_BLOB){const key=blobCache.keys().next().value;bytes-=blobCache.get(key).blob.size;blobCache.delete(key);}}
 function forgetBlob(id){for(const k of blobCache.keys())if(k.startsWith(id+'|'))blobCache.delete(k);}
 function changeNode(n,old=null,removed=false){
  if(!sessionValid()||!n?.id||!n.kind)return;
@@ -123,7 +123,7 @@ async function loadFolders(){
  let next='',map=new Map(),pages=0;
  do{const r=await request('efailFolders',{cursor:next});if(!Array.isArray(r.nodes)||++pages>200)throw Error('Direktori terlalu besar untuk dibuka dalam satu sesi.');r.nodes.forEach(n=>map.set(n.id,n));next=r.next||'';}while(next);
  allFolders=map;
- if(!root(folder)&&!allFolders.has(folder)){folder=system?.panitia&&allFolders.has(system.panitia)?system.panitia:'kurikulum';}
+ if(!root(folder)&&!allFolders.has(folder)){folder='pentadbiran';}
  path(folder).forEach(n=>expanded.add(n.id));renderTree();
 }
 function nameSort(a,b){const date=n=>/^\d{2}\/\d{2}\/\d{4}$/.test(n.title)?n.title.split('/').reverse().join('-'):'';const ad=date(a),bd=date(b);return ad&&bd?bd.localeCompare(ad):a.title.localeCompare(b.title,'ms',{numeric:true,sensitivity:'base'});}
@@ -143,7 +143,7 @@ function renderPath(){
  $('search').placeholder=globalSearch?'Cari semua direktori…':'Cari dalam folder…';
 }
 function visibleEntries(){const q=(!globalSearch?$('search').value:'').trim().toLowerCase();return entries.filter(n=>!q||n.title.toLowerCase().includes(q)).sort((a,b)=>Number(b.kind==='folder')-Number(a.kind==='folder')||nameSort(a,b)||String(b.createdAt).localeCompare(String(a.createdAt)));}
-function entryInfo(n){if(n.kind==='folder')return 'Folder';if(n.source==='jadual')return n.archiveStatus==='DITERBITKAN'?'PDF · Rasmi':'PDF · Draf';if(n.source==='biodata')return 'PDF · '+n.version;return extOf(n).toUpperCase()+' · '+fmtSize(n.size);}
+function entryInfo(n){if(n.kind==='folder')return 'Folder';if(n.source==='jadual')return n.archiveStatus==='DITERBITKAN'?'PDF · Rasmi':'PDF · Draf';if(n.source==='biodata'||n.source==='profile')return 'PDF · '+n.version+(n.restricted?' · Terhad':'');return extOf(n).toUpperCase()+' · '+fmtSize(n.size);}
 function renderEntries(){
  const rows=visibleEntries(),searching=globalSearch&&searchTerm;
  $('folder-count').textContent=rows.length+' item'+(cursor?' · lebih banyak tersedia':'');
@@ -151,7 +151,7 @@ function renderEntries(){
  $('more-wrap').hidden=!cursor;
  if(!rows.length&&listLoading){$('files').innerHTML='<div class="empty-files">Membaca fail dalam folder…</div>';return;}
  if(!rows.length){$('files').innerHTML='<div class="empty-files">'+folderIcon+'<b>'+(searching||$('search').value?'Tiada hasil dalam halaman ini':'Folder ini kosong')+'</b><span>'+(searching||$('search').value?'Cuba kata kunci lain atau Muat lagi.':actor?.admin?'Tambah folder atau muat naik fail.':'Fail akan dipaparkan selepas didaftarkan.')+'</span></div>';return;}
- const sub=n=>n.source==='jadual'||n.source==='biodata'?entryInfo(n):searching?label(n.parent):n.kind==='file'?'Fail sekolah':'';
+ const sub=n=>n.source==='jadual'||n.source==='biodata'||n.source==='profile'?entryInfo(n):searching?label(n.parent):n.kind==='file'?'Fail sekolah':'';
  const menu=n=>actor?.admin&&!n.locked?'<button class="edit-entry" data-menu="'+esc(n.id)+'" title="Tindakan '+esc(n.title)+'" aria-label="Tindakan">⋯</button>':'';
  if(grid)$('files').innerHTML='<div class="grid-files">'+rows.map(n=>'<div tabindex="0" role="button" class="grid-entry '+(selected?.id===n.id?'selected':'')+'" data-id="'+esc(n.id)+'">'+fileIcon(n)+'<b title="'+esc(n.title)+'">'+esc(n.title)+'</b><small>'+esc(entryInfo(n))+'</small>'+menu(n)+'</div>').join('')+'</div>';
  else $('files').innerHTML='<table class="list"><thead><tr><th class="name">Nama</th><th class="kind">Jenis</th><th class="date">Diubah</th><th class="more-col"></th></tr></thead><tbody>'+rows.map(n=>'<tr tabindex="0" data-id="'+esc(n.id)+'" class="'+(selected?.id===n.id?'selected':'')+'"><td class="name"><div class="file-label">'+fileIcon(n)+'<div><b title="'+esc(n.title)+'">'+esc(n.title)+'</b>'+(sub(n)?'<small>'+esc(sub(n))+'</small>':'')+'</div></div></td><td class="kind" title="'+esc(entryInfo(n))+'">'+esc(n.kind==='folder'?'Folder':extOf(n).toUpperCase())+'</td><td class="date">'+esc(fmtDate(n.updatedAt))+'</td><td class="more-col">'+menu(n)+'</td></tr>').join('')+'</tbody></table>';
@@ -229,22 +229,9 @@ async function fetchPreviewBlob(n,gen=epoch){
  })();previewLoads.set(key,task);
  try{return await task;}finally{if(previewLoads.get(key)===task)previewLoads.delete(key);}
 }
-function canPrefetch(n){return !!(n&&n.kind==='file'&&n.size>0&&n.size<=PREFETCH_MAX&&(/^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(n.mime)));}
-function schedulePrefetch(candidate=null){
- clearTimeout(prefetchTimer);if(!indexFresh()||document.hidden||busy||uploadActive||globalSearch&&searchTerm)return;
- const n=candidate||visibleEntries().find(x=>canPrefetch(x)&&!getBlob(x));
- if(!canPrefetch(n)||getBlob(n)||previewLoads.has(blobKey(n)))return;
- const gen=epoch,loc=folder;
- prefetchTimer=setTimeout(async()=>{
-  if(!indexFresh()||epoch!==gen||loc!==folder||document.hidden||busy||uploadActive||prefetchActive||prefetchCount>=12||prefetchBytes+n.size>PREFETCH_BUDGET||getBlob(n)||previewLoads.has(blobKey(n)))return;
-  if(!indexNodes.has(n.id)||blobKey(indexNodes.get(n.id))!==blobKey(n))return;
-  prefetchActive=true;prefetchCount++;prefetchBytes+=n.size;
-  try{await fetchPreviewBlob(n,gen);}catch(_){}finally{if(gen===epoch)prefetchActive=false;}
- },250);
-}
 async function showFile(n){
  if(!sessionValid()){revoke();return;}
- clearTimeout(prefetchTimer);clearPreview();selected=n;setPreview(true);$('explorer').classList.add('mobile-preview');renderEntries();const seq=++previewSeq;
+ clearPreview();selected=n;setPreview(true);$('explorer').classList.add('mobile-preview');renderEntries();const seq=++previewSeq;
  $('preview-content').innerHTML='<div class="empty-preview">Memuatkan '+esc(n.title)+'…</div>';$('preview-actions').hidden=false;$('preview-meta').textContent=entryInfo(n);$('download').disabled=true;
  try{const cached=await fetchPreviewBlob(n);if(seq!==previewSeq||!sessionValid())return;previewBlob=cached;previewURL=URL.createObjectURL(previewBlob);
  $('preview-content').replaceChildren();const heading=document.createElement('h3');heading.textContent=n.title;$('preview-content').append(heading);$('download').disabled=false;
@@ -299,13 +286,65 @@ async function uploadFiles(files,folderMode=false){
  if(gen!==epoch||!allowed)return;note(ok+' fail berjaya dimuat naik ke '+label(dest)+(errors.length?'\n'+errors.length+' gagal:\n'+errors.slice(0,8).join('\n'):'')+(errors.length>8?'\n… dan '+(errors.length-8)+' yang lain.':''),!!errors.length);
  }catch(e){if(gen===epoch&&allowed)note(e.message,true);}finally{if(gen===epoch){uploadQueue=[];uploadDestination='';uploadActive=false;$('upload-progress').hidden=true;document.querySelectorAll('.admin').forEach(x=>x.disabled=false);renderPath();}}
 }
+let routeState=null,profileState=null,profilePhoto='',profileSeq=0,suppBusy=false;
+function resetSupplement(){profileSeq++;routeState=null;profileState=null;profilePhoto='';suppBusy=false;for(const id of ['profile-dialog','routes-dialog'])if($(id)?.open)$(id).close();for(const id of ['profile-body','profile-roster','routes-body']){if(id==='profile-roster'){$('profile-person').replaceChildren();$(id).hidden=true;}else $(id).replaceChildren();}$('profile-actions').hidden=true;}
+function msg(id,s,error=false){$(id).textContent=s;$(id).classList.toggle('error',error);}
+async function openRoutes(){
+ if(!sessionValid()||!actor?.admin||suppBusy)return;
+ $('routes-dialog').showModal();$('routes-body').textContent='Memuatkan tetapan…';$('routes-save').disabled=true;
+ try{const r=await request('efailRouteGet');if(!$('routes-dialog').open||!sessionValid())return;routeState=r;
+ const folders=[...Object.keys(ROOTS).map(id=>({id,title:ROOTS[id]})),...allFolders.values()].filter(n=>!['jadual','biodata','profile'].includes(n.source)).sort((a,b)=>label(a.id).localeCompare(label(b.id),'ms'));
+ const options=(id)=>'<option value="">Pilih folder</option>'+folders.map(f=>'<option value="'+esc(f.id)+'"'+(f.id===id?' selected':'')+'>'+esc(label(f.id))+'</option>').join('');
+ $('routes-body').innerHTML=r.modules.map(m=>'<div class="route-row"><div><b>'+esc(m.title)+'</b><small>'+(!m.supported?'Integrasi belum disambungkan':'Pengarkiban automatik')+'</small></div>'+(m.supported?'<label><input type="checkbox" data-route-active="'+esc(m.key)+'"'+(m.enabled?' checked':'')+'> Aktif</label><select data-route-folder="'+esc(m.key)+'">'+options(m.folderId)+'</select>':'<span class="profile-chip">Belum disambung</span>')+'</div>').join('');
+ msg('routes-message',r.ready?'':'Sila jalankan migrasi Apps Script dahulu.');$('routes-save').disabled=!r.ready;
+ }catch(e){msg('routes-message',e.message,true);}
+}
+async function saveRoutes(){
+ if(!routeState?.ready||suppBusy||!actor?.admin)return;suppBusy=true;$('routes-save').disabled=true;
+ try{const routes=routeState.modules.filter(x=>x.supported).map(x=>({key:x.key,enabled:$('routes-body').querySelector('[data-route-active="'+x.key+'"]').checked,folderId:$('routes-body').querySelector('[data-route-folder="'+x.key+'"]').value}));
+ routeState=await request('efailRouteSave',{routes,expectedRevision:routeState.revision});msg('routes-message','Tetapan disimpan. Dokumen baharu menggunakan destinasi ini.');
+ }catch(e){msg('routes-message',e.message,true);}finally{suppBusy=false;$('routes-save').disabled=false;}
+}
+const P_TABLE={experience:{title:'Pengalaman mengajar',cols:[['subject','Mata pelajaran'],['type','Opsyen / elektif'],['duration','Tempoh']]},resource:{title:'Kakitangan sumber',cols:[['subject','Mata pelajaran'],['duration','Tahun / tempoh']]},exam:{title:'Pemeriksa kertas peperiksaan',cols:[['subject','Mata pelajaran'],['duration','Tempoh']]},courses:{title:'Kursus dan latihan',cols:[['name','Nama kursus'],['date','Tarikh'],['duration','Tempoh'],['place','Tempat']]}};
+function pField(key,label,value,type='text'){return '<label class="profile-field">'+esc(label)+'<input data-pfield="'+esc(key)+'" type="'+type+'" maxlength="500" value="'+esc(value||'')+'"></label>';}
+function pRows(key,rows,editable){const def=P_TABLE[key];return '<section class="profile-section"><h3>'+esc(def.title)+'</h3><div data-prows="'+key+'">'+rows.map(row=>pRow(key,row,editable)).join('')+'</div>'+(editable?'<button type="button" data-padd="'+key+'">＋ Tambah rekod</button>':'')+'</section>';}
+function pRow(key,row,editable){return '<div class="profile-repeat">'+P_TABLE[key].cols.map(([k,l])=>'<label>'+esc(l)+'<input type="'+(k==='date'?'date':'text')+'" data-col="'+k+'" maxlength="160" value="'+esc(row[k]||'')+'"></label>').join('')+(editable?'<button type="button" data-premove aria-label="Buang baris">×</button>':'')+'</div>';}
+function pChoices(key,choices,values){return '<div class="profile-choices">'+choices.map(v=>'<label><input type="checkbox" data-choice="'+key+'" value="'+esc(v)+'"'+(values.includes(v)?' checked':'')+'> '+esc(v)+'</label>').join('')+'</div>';}
+function renderProfile(r){
+ profileState=r;profilePhoto=r.form.photo||'';const a=r.auto,f=r.form;
+ const autoRows=[['Nama penuh',a.name],['ID Staf',a.id],['No. kad pengenalan',a.ic],['Kategori',a.category],['Gred',a.grade],['Opsyen utama',a.option],['Tarikh masuk sekolah',a.schoolSince]];
+ const list=(title,rows,cols)=>'<section class="profile-section"><h3>'+esc(title)+'</h3><div class="profile-table"><table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(row=>'<tr>'+cols.map(c=>'<td>'+esc(Array.isArray(row[c[0]])?row[c[0]].join(', '):row[c[0]]??'')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">Tiada rekod / belum tersedia</td></tr>')+'</tbody></table></div></section>';
+ $('profile-body').innerHTML='<section class="profile-section profile-main"><div><h3>Butiran diri · Master Staf</h3><div class="profile-readonly">'+autoRows.map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(v||'—')+'</b></div>').join('')+'</div></div><div class="profile-photo"><div id="profile-image"></div>'+(r.editable?'<label>Gambar JPEG / PNG (maks. 160 KiB)<input type="file" id="profile-photo-input" accept="image/jpeg,image/png"></label><button type="button" id="profile-photo-remove">Buang gambar</button>':'')+'</div></section>'+
+ '<section class="profile-section"><h3>Maklumat perkhidmatan</h3><div class="profile-fields"><label class="profile-field">Jantina<select data-pfield="gender">'+['','Lelaki','Perempuan'].map(x=>'<option value="'+x+'"'+(f.gender===x?' selected':'')+'>'+ (x||'Pilih')+'</option>').join('')+'</select></label>'+pField('birth','Tarikh lahir',f.birth,'date')+pField('appointed','Tarikh lantikan',f.appointed,'date')+pField('confirmed','Tarikh pengesahan jawatan',f.confirmed,'date')+pField('primary','Pengalaman sekolah rendah',f.primary)+pField('secondary','Pengalaman sekolah menengah',f.secondary)+'</div></section>'+
+ '<section class="profile-section"><h3>Kelulusan akademik</h3>'+pChoices('academic',r.academic,f.academic)+'<h3>Kelulusan ikhtisas</h3>'+pChoices('professional',r.professional,f.professional)+pField('qualification','Butiran kelulusan (program / institusi)',f.qualification)+'</section>'+
+ Object.keys(P_TABLE).map(k=>pRows(k,f[k]||[],r.editable)).join('')+
+ '<p class="subtle">'+esc(a.jwStatus)+'</p>'+list('Pengajaran · automatik',a.teaching,[['subject','Subjek'],['classes','Kelas'],['periods','Waktu']])+
+ '<p class="subtle">'+esc(a.manualStatus)+'</p>'+list('Jawatan sekolah · automatik',a.duties,[['unit','Unit'],['role','Jawatan'],['committee','Jawatankuasa'],['portfolio','Portfolio']])+
+ (r.editable?'<label class="profile-confirm"><input id="profile-confirm" type="checkbox"> Saya mengaku maklumat yang diberikan adalah benar.</label>':'');
+ $('profile-actions').hidden=!r.editable;
+ if(!r.editable)$('profile-body').querySelectorAll('input,select,button').forEach(x=>x.disabled=true);
+ paintPhoto();
+ msg('profile-message',r.submittedAt?'Profil dimuktamadkan: '+fmtDate(r.submittedAt):'Belum dimuktamadkan. Profil lengkap dijana selepas pengesahan guru.');
+}
+function paintPhoto(){const e=$('profile-image');if(!e)return;e.replaceChildren();if(!profilePhoto){e.textContent='Gambar guru';return;}const img=document.createElement('img');img.alt='Gambar profil';img.src='data:image/'+(profilePhoto.startsWith('iVBOR')?'png':'jpeg')+';base64,'+profilePhoto;e.append(img);}
+async function loadProfile(id=''){
+ const seq=++profileSeq;profileState=null;profilePhoto='';$('profile-body').textContent='Memuatkan profil…';$('profile-actions').hidden=true;
+ try{const r=await request('efailProfileGet',id?{staffId:id}:{});if(seq!==profileSeq||!$('profile-dialog').open)return;renderProfile(r);if(r.canReview&&!id){const list=await request('efailProfileRoster');if(seq!==profileSeq||!$('profile-dialog').open)return;$('profile-person').innerHTML='<option value="">Profil saya</option>'+list.teachers.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('');$('profile-roster').hidden=false;}}catch(e){if(seq===profileSeq)msg('profile-message',e.message,true);}
+}
+async function openProfile(){if(!sessionValid()||suppBusy||$('profile-dialog').open)return;$('profile-roster').hidden=true;$('profile-dialog').showModal();await loadProfile();}
+function collectProfile(){const form={photo:profilePhoto};$('profile-body').querySelectorAll('[data-pfield]').forEach(x=>form[x.dataset.pfield]=x.value);for(const k of ['academic','professional'])form[k]=[...$('profile-body').querySelectorAll('[data-choice="'+k+'"]:checked')].map(x=>x.value);for(const k of Object.keys(P_TABLE))form[k]=[...$('profile-body').querySelectorAll('[data-prows="'+k+'"] .profile-repeat')].map(row=>Object.fromEntries([...row.querySelectorAll('[data-col]')].map(e=>[e.dataset.col,e.value])));return form;}
+async function saveProfile(mode){
+ if(!profileState?.editable||suppBusy)return;const confirm=!!$('profile-confirm')?.checked;if(mode==='submit'&&!confirm){msg('profile-message','Sila tandakan pengakuan maklumat benar.',true);return;}
+ suppBusy=true;const seq=profileSeq;$('profile-submit').disabled=$('profile-draft').disabled=true;
+ try{const r=await request('efailProfileSave',{mode,confirm,form:collectProfile(),expectedRevision:profileState.revision});
+ if(seq!==profileSeq)return;Object.assign(profileState,r);msg('profile-message',mode==='submit'?'Profil dimuktamadkan. PDF versi baharu akan dijana oleh pengarkiban automatik.':'Draf disimpan. Dokumen rasmi belum berubah.');
+ }catch(e){if(seq===profileSeq)msg('profile-message',e.message,true);}finally{suppBusy=false;$('profile-submit').disabled=$('profile-draft').disabled=false;}
+}
 $('tree').onclick=e=>{const exp=e.target.closest('[data-expand]'),f=e.target.closest('[data-folder]');if(exp){const id=exp.dataset.expand;expanded.has(id)?expanded.delete(id):expanded.add(id);renderTree();}else if(f)navigate(f.dataset.folder);};
 $('breadcrumbs').onclick=e=>{const b=e.target.closest('[data-path]');if(b)navigate(b.dataset.path);};
 $('collapse-tree').onclick=()=>{expanded.clear();renderTree();};$('tree-toggle').onclick=()=>$('explorer').classList.toggle('tree-open');
 $('up').onclick=()=>{const p=path(folder);if(p.length>1)navigate(p.at(-2).id);};
 $('files').onclick=e=>{const b=e.target.closest('[data-menu]');if(b){e.stopPropagation();menu(active(b.dataset.menu),b);return;}const row=e.target.closest('[data-id]'),n=row&&active(row.dataset.id);if(!n||busy||uploadActive)return;if(n.kind==='folder')navigate(n.id);else showFile(n);};
-$('files').onpointerover=e=>{const row=e.target.closest('[data-id]');if(row)schedulePrefetch(active(row.dataset.id));};
-$('files').onfocusin=e=>{const row=e.target.closest('[data-id]');if(row)schedulePrefetch(active(row.dataset.id));};
 $('files').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('[data-id]'))e.target.click();};
 $('layout').onclick=()=>{grid=!grid;$('layout').textContent=grid?'☷ Senarai':'▦ Grid';$('layout').setAttribute('aria-pressed',String(grid));renderEntries();};
 $('refresh').onclick=refresh;$('more').onclick=async()=>{try{await loadList(true);}catch(e){note(e.message,true);}};
@@ -320,9 +359,17 @@ $('drop-zone').ondragover=e=>{if(actor?.admin&&!busy&&!uploadActive&&Array.from(
 $('drop-zone').ondragleave=e=>{if(!$('drop-zone').contains(e.relatedTarget))$('drop-message').hidden=true;};$('drop-zone').ondrop=e=>{e.preventDefault();$('drop-message').hidden=true;if(actor?.admin&&!busy&&!uploadActive)uploadFiles([...e.dataTransfer.files]);};
 $('toggle-preview').onclick=()=>{setPreview(!previewVisible);if(previewVisible&&selected)$('explorer').classList.add('mobile-preview');};$('close-preview').onclick=()=>{clearPreview();setPreview(false);renderEntries();};$('expand').onclick=()=>$('preview-pane').classList.toggle('expanded');$('download').onclick=download;
 document.addEventListener('click',e=>{if(focusMenu&&!focusMenu.contains(e.target)&&!e.target.closest('[data-menu]'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();$('preview-pane').classList.remove('expanded');$('explorer').classList.remove('mobile-preview','tree-open');}});
-async function start(){if(starting||allowed)return;starting=true;const gen=++epoch;$('gate').textContent='Menyediakan direktori Explorer…';try{const r=await request('efailBootstrap',{index:true});if(gen!==epoch)return;actor=r.actor;system=r.system;max=r.max;part=r.part;batch=r.batch;fastUpload=r.fastUpload===true;indexSupported=r.indexSupported===true;readBatch=r.readBatch===8?8:4;cacheUid=parent.FiAuthenticatedUser?.uid||'';resetCaches();allowed=true;folder=system.panitia;expanded=new Set(['kurikulum',system.induk,system.panitia]);document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);let indexed=false;if(indexSupported){try{indexed=await syncIndex(r);}catch(_){indexComplete=false;}}
- if(!indexed)await loadFolders();if(gen!==epoch)return;$('gate').hidden=true;$('app').hidden=false;renderPath();if(!indexed||!paintIndex())await loadList(false,true);if(indexSupported)startIndexSync();}catch(e){if(gen===epoch){allowed=false;clearIndex();resetCaches();allFolders.clear();entries=[];$('app').hidden=true;$('gate').hidden=false;$('gate').textContent=e.message;const btn=document.createElement('button');btn.textContent='Cuba semula';btn.onclick=start;$('gate').append(' ',btn);}}finally{if(gen===epoch)starting=false;}}
-function revoke(){epoch++;allowed=false;starting=false;listSeq++;listLoading=false;cacheUid='';fastUpload=false;indexSupported=false;readBatch=4;clearIndex();resetCaches();clearPreview();closeMenu();allFolders.clear();entries=[];actor=null;system=null;busy=false;uploadQueue=[];uploadActive=false;uploadDestination='';$('upload-progress').hidden=true;$('file-input').value='';$('folder-input').value='';$('search').value='';$('app').hidden=true;$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun MOE aktif.';if($('edit-dialog').open)$('edit-dialog').close();}
+$('routes-open').onclick=openRoutes;$('routes-close').onclick=()=>{if(!suppBusy)$('routes-dialog').close();};$('routes-save').onclick=saveRoutes;
+$('profile-open').onclick=openProfile;$('profile-close').onclick=()=>{if(!suppBusy)$('profile-dialog').close();};$('profile-person').onchange=()=>loadProfile($('profile-person').value);
+$('profile-dialog').addEventListener?.('close',()=>{profileSeq++;profileState=null;profilePhoto='';$('profile-body').replaceChildren();$('profile-person').replaceChildren();$('profile-actions').hidden=true;});
+$('profile-dialog').addEventListener?.('cancel',e=>{if(suppBusy)e.preventDefault();});
+$('routes-dialog').addEventListener?.('cancel',e=>{if(suppBusy)e.preventDefault();});
+$('profile-body').onclick=e=>{if(!profileState?.editable||suppBusy)return;const add=e.target.closest('[data-padd]'),remove=e.target.closest('[data-premove]');if(add){const k=add.dataset.padd,box=$('profile-body').querySelector('[data-prows="'+k+'"]');if(box.children.length<(k==='courses'?80:40))box.insertAdjacentHTML('beforeend',pRow(k,{},true));}else if(remove)remove.closest('.profile-repeat').remove();else if(e.target.id==='profile-photo-remove'){profilePhoto='';paintPhoto();}};
+$('profile-body').onchange=async e=>{if(e.target.id!=='profile-photo-input'||!profileState?.editable)return;const file=e.target.files?.[0];if(!file)return;const seq=profileSeq;if(file.size>163840||!['image/jpeg','image/png'].includes(file.type)){msg('profile-message','Gambar JPEG/PNG maksimum 160 KiB.',true);return;}const b64=bytesB64(await file.arrayBuffer());if(seq!==profileSeq)return;profilePhoto=b64;paintPhoto();};
+$('profile-draft').onclick=()=>saveProfile('draft');$('profile-submit').onclick=()=>saveProfile('submit');
+async function start(){if(starting||allowed)return;starting=true;const gen=++epoch;$('gate').textContent='Menyediakan direktori Explorer…';try{const r=await request('efailBootstrap',{index:true});if(gen!==epoch)return;actor=r.actor;system=r.system;max=r.max;part=r.part;batch=r.batch;fastUpload=r.fastUpload===true;indexSupported=r.indexSupported===true;readBatch=r.readBatch===8?8:4;cacheUid=parent.FiAuthenticatedUser?.uid||'';resetCaches();allowed=true;folder='pentadbiran';expanded=new Set(['pentadbiran']);document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);let indexed=false;if(indexSupported){try{indexed=await syncIndex(r);}catch(_){indexComplete=false;}}
+ if(!indexed)await loadFolders();if(gen!==epoch)return;$('gate').hidden=true;$('app').hidden=false;renderPath();if(!indexed||!paintIndex())await loadList(false,true);if(indexSupported)startIndexSync();if(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&new URLSearchParams(location.search||'').get('profile')==='1')openProfile().catch(e=>note(e.message,true));}catch(e){if(gen===epoch){allowed=false;clearIndex();resetCaches();allFolders.clear();entries=[];$('app').hidden=true;$('gate').hidden=false;$('gate').textContent=e.message;const btn=document.createElement('button');btn.textContent='Cuba semula';btn.onclick=start;$('gate').append(' ',btn);}}finally{if(gen===epoch)starting=false;}}
+function revoke(){epoch++;allowed=false;starting=false;listSeq++;listLoading=false;cacheUid='';fastUpload=false;indexSupported=false;readBatch=4;clearIndex();resetCaches();clearPreview();closeMenu();allFolders.clear();entries=[];actor=null;system=null;busy=false;uploadQueue=[];uploadActive=false;uploadDestination='';$('upload-progress').hidden=true;$('file-input').value='';$('folder-input').value='';$('search').value='';$('app').hidden=true;$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun MOE aktif.';if($('edit-dialog').open)$('edit-dialog').close();resetSupplement();}
 window.addEventListener('message',e=>{if(parent===window||e.origin!==location.origin||e.source!==parent||e.data?.type!=='SEMAKMUR_EFAIL_ACCESS')return;if(e.data.allowed===true){if(allowed&&!sessionValid())revoke();start();}else revoke();});
 if(parent!==window){parent.postMessage({type:'SEMAKMUR_EFAIL_REQUEST'},location.origin);setTimeout(()=>{if(!allowed&&!starting)$('gate').textContent='Akses belum disahkan. Buka semula melalui Dashboard Guru.';},9000);}else revoke();
 })();
