@@ -29,7 +29,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     hrmis:{title:'HRMIS / CRK',icon:'fa-id-card',tone:'rose',url:'https://hrmis2.ecomponent.my'},
     eminit:{title:'e-Minit & Tindakan',icon:'fa-envelope-open-text',tone:'blue',url:null},
     eprogram:{title:'e-Program',icon:'fa-calendar-check',tone:'green',url:null},
-    profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.1-bb0063'},
+    profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064'},
     efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063'},
     eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2'},
     bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html'},
@@ -75,6 +75,22 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   // Smart e-Jejak V1.7: LIVE rasmi for authenticated, active teachers, GB and GPK.
   // Separate privileges: QR/simulation are Admin only; history tab is GB/GPK/Admin.
   let fiJejakAllowed=false,fiJejakAdminAllowed=false,fiJejakRecordsAllowed=false,fiJejakAccessUid='',fiJejakRoleSnapshot=null;
+  // BB-0064: cache RAM sahaja, dipisahkan mengikut identiti + peranan aktif.
+  const fiProfileCacheRefresh=90000;
+  let fiProfileCacheKey='',fiProfileCacheEpoch=0,fiProfileCacheWrite=0;
+  const fiProfileCache=new Map();
+  function fiProfileCacheClear_(){fiProfileCache.clear();fiProfileCacheKey='';fiProfileCacheEpoch++;fiProfileCacheWrite++;}
+  function fiProfileCacheIdentity_(){
+    const u=window.FiAuthenticatedUser,d=fiJejakRoleSnapshot,norm=v=>String(v||'').trim().toLowerCase();
+    if(!fiOprCanOpen()||!u?.uid||!norm(u.email)||d?.uid!==u.uid||norm(d.email)!==norm(u.email)||!Array.isArray(d.roles))return '';
+    return JSON.stringify([u.uid,norm(u.email),[...new Set(d.roles)].sort()]);
+  }
+  function fiProfileCacheSync_(){
+    const key=fiProfileCacheIdentity_();
+    if(key!==fiProfileCacheKey){fiProfileCacheClear_();fiProfileCacheKey=key;}
+    return key;
+  }
+  window.addEventListener('pagehide',fiProfileCacheClear_);
   let fiJejakView='monitor',fiJejakLivePending=null,fiJejakQuickCamera=null,fiJejakQuickPending=null,fiJejakMode='live',fiJejakFrameTimer=null;
   const fiJejakTeacherCategory=value=>/^(?:Guru (?:Besar|Akademik|BNK|Pemulihan|Pra ?Sekolah|Praktikal)|GB|GPK(?: (?:Pentadbiran|Hal Ehwal Murid|HEM|Ko ?kurikulum))?)$/i.test(String(value||'').trim());
   const fiJejakCanOpen=()=>fiJejakAllowed&&dashboardAuthenticated&&!!window.FiAuthenticatedUser&&fiJejakAccessUid===window.FiAuthenticatedUser.uid;
@@ -89,10 +105,14 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     admin=allow&&Boolean(admin);records=allow&&(Boolean(records)||admin);
     const changed=fiJejakAllowed!==allow||fiJejakAccessUid!==uid||fiJejakAdminAllowed!==admin||fiJejakRecordsAllowed!==records;
     if(!allow||changed){
+      fiProfileCacheClear_();
       fiJejakCloseQuick();closeOprWorkspace(true);closeJejakWorkspace(true);
       
     }
     fiJejakAllowed=allow;fiJejakAccessUid=uid;fiJejakAdminAllowed=admin;fiJejakRecordsAllowed=records;
+    const previousProfileKey=fiProfileCacheKey;
+    const nextProfileKey=fiProfileCacheSync_();
+    if(previousProfileKey&&previousProfileKey!==nextProfileKey&&oprWorkspaceMode==='profil')closeOprWorkspace(true);
     fiJejakRefreshNav();
     if(changed&&document.getElementById('home-modules')){renderShortcuts(activePage);if(activePage!=='laman_utama')renderCategories(activePage);}
   }
@@ -1434,7 +1454,7 @@ function watchSchool(){
  },error=>{console.warn('Ringkasan Kehadiran belum tersedia:',error.code||error.message);window.fiApplySchoolSummary?.(null);});
 }
 setInterval(()=>{if(user&&schoolDate!==dateMY())watchSchool();},60000);
-async function logout(){if(stop)stop();if(schoolStop)schoolStop();if(absenceStop)absenceStop();stop=schoolStop=absenceStop=null;if(auth)await signOut(auth);user=null;window.FiAuthenticatedUser=null;location.replace('../Fi-LoginSession.html');}
+async function logout(){fiProfileCacheClear_();if(stop)stop();if(schoolStop)schoolStop();if(absenceStop)absenceStop();stop=schoolStop=absenceStop=null;if(auth)await signOut(auth);user=null;window.FiAuthenticatedUser=null;location.replace('../Fi-LoginSession.html');}
 function login(){location.replace('../Fi-LoginSession.html');}
 // V1.5: authenticated request uses the existing Fi-Sync form/iframe protocol.
 // The Firebase ID token stays in the Dashboard-to-backend form, not the Jejak iframe.
@@ -1517,7 +1537,52 @@ function fiOPRScope_(uid,source){
  const pane=$('opr-workspace'),frame=$('opr-workspace-frame');
  return !!(pane&&!pane.hidden&&frame?.contentWindow===source&&fiOprCanOpen()&&auth?.currentUser?.uid===uid);
 }
+// Cache layer is only for own profile + authorised roster; other modules use the original transport.
 async function fiOPRRequest_(query,uid,source){
+ if(oprWorkspaceMode!=='profil')return fiOPRNetworkRequest_(query,uid,source);
+ if(!fiOPRScope_(uid,source)||!query||!['efailProfileGet','efailProfileSave','efailProfileRoster'].includes(query.operation))throw Error('Akses modul tidak sah.');
+ const key=fiProfileCacheSync_();
+ if(!key||auth?.currentUser?.uid!==uid||String(auth.currentUser.email||'').trim().toLowerCase()!==String(window.FiAuthenticatedUser.email||'').trim().toLowerCase())throw Error('Sesi profil tidak sah.');
+ const generation=oprWorkspaceEpoch,cacheEpoch=fiProfileCacheEpoch;
+ const scope=()=>oprWorkspaceMode==='profil'&&oprWorkspaceEpoch===generation&&fiOPRScope_(uid,source)&&fiProfileCacheSync_()===key&&fiProfileCacheEpoch===cacheEpoch;
+ const {forceFresh,...q}=query;
+ const own=q.operation==='efailProfileGet'&&!q.staffId;
+ const roster=q.operation==='efailProfileRoster';
+ const slot=own?'own':roster?'roster':'';
+ if(roster&&!fiJejakRoleSnapshot.roles.some(x=>['GB','ADMIN_SISTEM'].includes(x)))throw Error('Akses senarai guru ditolak.');
+ const clone=v=>JSON.parse(JSON.stringify(v));
+ const pack=(entry,cached)=>({...clone(entry.data),__profileCache:{cached,ageMs:Math.max(0,Date.now()-entry.at),refresh:!!entry.refresh||Date.now()-entry.at>=fiProfileCacheRefresh}});
+ if(slot&&!forceFresh){
+  const hit=fiProfileCache.get(slot);
+  if(hit&&(!roster||Date.now()-hit.at<fiProfileCacheRefresh)&&scope())return pack(hit,true);
+ }
+ const isSave=q.operation==='efailProfileSave';
+ const isOwnSave=isSave&&!q.staffId;
+ const before=isOwnSave?fiProfileCache.get('own'):null;
+ // A save is a write barrier: older reads may never overwrite a confirmed edit.
+ if(isSave){fiProfileCacheWrite++;if(before)before.refresh=true;}
+ const write=fiProfileCacheWrite;
+ const r=await fiOPRNetworkRequest_(q,uid,source);
+ if(!scope())throw Error('Sesi berubah.');
+ if(r?.build!=='EFAIL-V2.0-UAT')return r;
+ if(isSave){
+  fiProfileCacheWrite++;
+  if(isOwnSave&&before?.data?.revision===q.expectedRevision&&Number.isSafeInteger(r.revision)&&r.revision===q.expectedRevision+1){
+   // The saved form is confirmed, but backend normalisation/automatic fields are revalidated later.
+   const data={...before.data,form:clone(q.form),revision:r.revision,submittedRevision:r.submittedRevision,submittedAt:r.submittedAt};
+   fiProfileCache.set('own',{data,at:Date.now(),refresh:true});
+  }else fiProfileCache.delete('own');
+  return r;
+ }
+ if(slot&&write===fiProfileCacheWrite&&(!own||r.editable===true)){
+  const entry={data:clone(r),at:Date.now(),refresh:false};
+  fiProfileCache.set(slot,entry);return pack(entry,false);
+ }
+ // If a write overtook this read, never return old own data over a newer profile.
+ if(own&&write!==fiProfileCacheWrite)throw Error('Profil sedang dikemas kini. Cuba muat semula.');
+ return r;
+}
+async function fiOPRNetworkRequest_(query,uid,source){
  const mode=oprWorkspaceMode,generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode===mode&&oprWorkspaceEpoch===generation&&fiOPRScope_(uid,source);
  const operations=mode==='profil'?['efailProfileGet','efailProfileSave','efailProfileRoster']:mode==='efail'?['efailBootstrap','efailFolders','efailList','efailSearch','efailRead','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
  if(!scope()||!query||!operations.includes(query.operation))throw Error('Akses modul tidak sah.');
@@ -1571,8 +1636,8 @@ try{
  const app=initializeApp(config,'semakmur-fi-dashboard');auth=getAuth(app);db=getFirestore(app);
  window.fiBridgeResolve?.(window.FiDashboard);
  onAuthStateChanged(auth,u=>{
-   if(!u){if(stop)stop();if(absenceStop)absenceStop();stop=absenceStop=null;window.FiAuthenticatedUser=null;login();return;}
-   if(u.uid!==user?.uid||!stop){user=u;window.FiAuthenticatedUser={uid:u.uid,email:u.email};watch();}
+   if(!u){fiProfileCacheClear_();if(stop)stop();if(absenceStop)absenceStop();stop=absenceStop=null;window.FiAuthenticatedUser=null;login();return;}
+   if(u.uid!==user?.uid||!stop){if(u.uid!==user?.uid)fiProfileCacheClear_();user=u;window.FiAuthenticatedUser={uid:u.uid,email:u.email};watch();}
  },fail);
 }catch(e){fail(e);window.fiBridgeReject?.(e);}
 
