@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0067'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0072'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
