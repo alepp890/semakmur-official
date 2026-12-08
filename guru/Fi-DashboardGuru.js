@@ -1582,6 +1582,11 @@ async function fiOPRRequest_(query,uid,source){
  if(own&&write!==fiProfileCacheWrite)throw Error('Profil sedang dikemas kini. Cuba muat semula.');
  return r;
 }
+// BB-0071: reserve action for Fi-Sync routing; transmit the RPH command separately.
+function fiOPRPayload_(query,mode,idToken,nonce){
+ const rph=mode==='erph'&&['erphSave','erphReview','erphTestAttendanceSave'].includes(query.operation)?{rphAction:query.action}:{};
+ return JSON.stringify({...query,...rph,action:'fiOPR',idToken,nonce});
+}
 async function fiOPRNetworkRequest_(query,uid,source){
  const mode=oprWorkspaceMode,generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode===mode&&oprWorkspaceEpoch===generation&&fiOPRScope_(uid,source);
  const operations=mode==='erph'?['erphBoot','erphWeek','erphLesson','erphSave','erphReview','erphBank','erphBankSave','erphConfig','erphConfigSave','erphHistory','erphArchive','erphPdf','erphRelief','erphTestAttendance','erphTestAttendanceSave']:mode==='profil'?['efailProfileGet','efailProfileSave','efailProfileRoster']:mode==='efail'?['efailBootstrap','efailFolders','efailList','efailSearch','efailRead','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
@@ -1590,7 +1595,7 @@ async function fiOPRNetworkRequest_(query,uid,source){
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
  const idToken=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');
- const nonce='opr-'+crypto.randomUUID(),payload=JSON.stringify({...query,action:'fiOPR',idToken,nonce});
+ const nonce='opr-'+crypto.randomUUID(),payload=fiOPRPayload_(query,mode,idToken,nonce);
  if(payload.length>3500000)throw Error('Muatan OPR terlalu besar.');
  return new Promise((resolve,reject)=>{
   const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
