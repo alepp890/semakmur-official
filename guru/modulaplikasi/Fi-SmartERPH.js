@@ -51,7 +51,7 @@ async function read90Token(gen){
 }
 function read90Decode(v){if(!v||Object.hasOwn(v,'nullValue'))return null;if(Object.hasOwn(v,'stringValue'))return v.stringValue;if(Object.hasOwn(v,'timestampValue'))return v.timestampValue;if(Object.hasOwn(v,'booleanValue'))return v.booleanValue;if(Object.hasOwn(v,'integerValue'))return Number(v.integerValue);if(Object.hasOwn(v,'doubleValue'))return Number(v.doubleValue);if(v.arrayValue)return (v.arrayValue.values||[]).map(read90Decode);if(v.mapValue)return read90Fields(v.mapValue.fields);throw Error('Jenis Firestore tidak disokong.');}
 function read90Fields(fields){return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,read90Decode(v)]));}
-async function read90Fetch(token,path,signal,body,missing=false){const res=await fetch(read90Base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',signal,...(body?{body:JSON.stringify(body)}:{})});if(missing&&res.status===404)return null;if(!res.ok)throw Error('Firestore read HTTP '+res.status);return res.json();}
+async function read90Fetch(token,path,signal,body,missing=false){const res=await fetch(read90Base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',signal,...(body?{body:JSON.stringify(body)}:{})});if(missing&&res.status===404)return null;if(!res.ok){const err=Error('Firestore HTTP '+res.status);err.httpStatus=res.status;try{const body=await res.json();const code=body?.error?.status;if(typeof code==='string'&&/^[A-Z_]{1,60}$/.test(code))err.firestoreStatus=code;}catch(ignore){}throw err;}return res.json();}
 async function read90Get(token,col,id,signal,missing=false){const raw=await read90Fetch(token,'/'+encodeURIComponent(col)+'/'+encodeURIComponent(id),signal,null,missing);return raw?read90Fields(raw.fields):null;}
 async function read90Query(token,query,signal){const raw=await read90Fetch(token,':runQuery',signal,{structuredQuery:query});if(!Array.isArray(raw))throw Error('Respons query tidak sah.');const rows=raw.filter(x=>x.document).map(x=>read90Fields(x.document.fields));const clockMs=Date.parse(raw.find(x=>x.readTime)?.readTime||'');return {rows,clockMs};}
 // Strict deadline for read-only operations. Abort network on deadline; no write is attempted here.
@@ -75,8 +75,13 @@ async function queue93Submit(payload){if(test||!boot?.context?.admin)return null
  const d={schema:1,ownerUid:uid,ownerEmail:current.ownerEmail,staffId:current.staffId,year,weekId:week,status:'PENDING',requestId:crypto.randomUUID(),payload};const name='projects/semakmur-official/databases/(default)/documents/semakmur_erph_queue93/'+id;
  try{await read90Fetch(token,':commit',ctl.signal,{writes:[{update:{name,fields:queue93Fields(d)},updateTransforms:[{fieldPath:'receivedAt',setToServerValue:'REQUEST_TIME'}],currentDocument:old?{updateTime:old.updateTime}:{exists:false}}]});}
  catch(e){ // Do not resubmit blindly. Try a fresh exact receipt lookup once.
-  try{const checkCtl=new AbortController();const checkTimer=setTimeout(()=>checkCtl.abort(),3000);let checked;try{checked=await read90Get(token,'semakmur_erph_queue93',id,checkCtl.signal,true);}finally{clearTimeout(checkTimer);}if(checked?.requestId===d.requestId){queue93ReadSeq++;queue93Rows.set(payload.key,checked);return {id,receipt:checked};}}catch(ignore){}
-  throw Error('Penerimaan belum dapat dipastikan. Kandungan dikekalkan; muat semula Ringkasan dan semak status sebelum menghantar semula.');
+  let lookup='BELUM_PASTI';
+  try{const checkCtl=new AbortController();const checkTimer=setTimeout(()=>checkCtl.abort(),3000);let checked;try{checked=await read90Get(token,'semakmur_erph_queue93',id,checkCtl.signal,true);}finally{clearTimeout(checkTimer);}if(checked?.requestId===d.requestId){queue93ReadSeq++;queue93Rows.set(payload.key,checked);return {id,receipt:checked};}lookup=checked?'REKOD_LAIN':'TIADA_REKOD';}catch(ignore){}
+  // BB0095: only safe status metadata; never print payload, IDs, emails or tokens.
+  const http=Number.isInteger(e?.httpStatus)?e.httpStatus:0,code=typeof e?.firestoreStatus==='string'&&/^[A-Z_]{1,60}$/.test(e.firestoreStatus)?e.firestoreStatus:'',diag=http?'HTTP '+http+(code?' '+code:''):e?.name==='AbortError'?'TIMEOUT':'NETWORK / ENCODING';
+  console.warn('[ERPH-BB0095]',JSON.stringify({phase:'queue-commit',http,code,lookup}));
+  const advice=lookup==='TIADA_REKOD'?'Semakan selepas cubaan: tiada rekod ditemui.':lookup==='REKOD_LAIN'?'Rekod lain ditemui; semak Ringkasan.':'Semakan penerimaan juga belum pasti.';
+  throw Error('Penerimaan belum dapat dipastikan ['+diag+']. '+advice+' Kandungan dikekalkan; semak status sebelum menghantar semula.');
  }
  read90Check(gen);queue93ReadSeq++;queue93Rows.set(payload.key,d);return {id,receipt:d};
  }finally{clearTimeout(timer);}}
