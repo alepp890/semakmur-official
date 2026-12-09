@@ -68,3 +68,32 @@ return function create({video,canvas,mediaDevices,decode,onState=()=>{},onResult
  return {start,stop,get phase(){return status;}};
 };
 });
+
+// BB0082: read-only, in-memory preview. A local hash match is NOT proof of attendance.
+// Only current server-produced projection is accepted, never persist token or preview.
+;(function(root){
+ 'use strict';
+ function clock(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {date:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute,stamp:p.hour+':'+p.minute+':'+p.second};}
+ function valid(m,c=clock()){
+  const age=Date.now()-Number(m?.capturedAtMs);
+  return m?.schemaVersion===2&&m.date===c.date&&m.officialEnabled===true&&m.attendanceRecorded===false&&Number.isFinite(age)&&age>=-30000&&age<=600000&&m.previewIndex&&typeof m.previewIndex==='object'&&!Array.isArray(m.previewIndex)&&typeof m.timelineJson==='string';
+ }
+ async function resolve(qr,m,c=clock()){
+  if(!valid(m,c)||!/^SMJ1[.][0-9A-F]{32}$/.test(qr)||!root.crypto?.subtle)return null;
+  try{
+   const bytes=await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode('SMJ-PREVIEW-BB0082|'+c.date+'|'+qr));
+   const key=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+   if(!valid(m)||!Object.prototype.hasOwnProperty.call(m.previewIndex,key))return null;
+   const id=m.previewIndex[key],timeline=JSON.parse(m.timelineJson);
+   if(!Array.isArray(timeline)||timeline.length>64)return null;
+   const v=timeline.find(t=>t.from<=c.time&&c.time<t.to);
+   const row=Array.isArray(v?.rows)?v.rows.find(x=>x.id===id):null;
+   if(!row||typeof row.name!=='string')return null;
+   const d=Array.isArray(row.details)?row.details:[];
+   // Schedule location only; it is not the scanner's confirmed teaching assignment.
+   const unique=key=>[...new Set(d.map(x=>x[key]).filter(x=>typeof x==='string'&&x))].join(' / ');
+   return {location:row.name,className:unique('className'),subject:unique('subject'),from:row.from||'',to:row.to||'',time:c.stamp};
+  }catch(e){return null;}
+ }
+ root.SeMAKMURJejakPreview={clock,valid,resolve};
+})(typeof globalThis==='object'?globalThis:this);

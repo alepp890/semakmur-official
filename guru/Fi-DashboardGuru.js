@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0072'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0075'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -339,14 +339,14 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       $('fi-keberadaan-loading').hidden=true;
     }else{
       kbWorkspaceStatus('Membuka e-Keberadaan…','Menyediakan borang dan status akaun MOE.');
-      if(!frame.getAttribute('src'))frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=5.0.0');
+      if(!frame.getAttribute('src'))frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082');
     }
     fiV6Header();
   }
   function retryKeberadaanWorkspace(){
     const frame=$('keberadaan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';kbWorkspaceStatus('Memuat semula e-Keberadaan…','Menjalankan semula semakan Firebase.');
-    frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=5.0.0&retry='+Date.now());
+    frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&retry='+Date.now());
   }
   function closeKeberadaanWorkspace(keepHash){
     const pane=$('keberadaan-workspace');if(!pane||pane.hidden)return;
@@ -523,11 +523,20 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('jejak-workspace-frame');if(!$('jejak-workspace').hidden)frame?.contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_SUSPEND_CAMERA'},location.origin);
     const dlg=$('fi-jejak-quick-dialog'),status=$('jq-status'),video=$('jq-video'),detail=$('jq-detail'),retry=$('jq-retry');
     dlg.showModal();status.textContent='Membuka kamera…';retry.disabled=true;video.hidden=true;
+    const previewUid=window.FiAuthenticatedUser?.uid;
+    const preview=Promise.resolve(window.FiDashboard?.jejakPreviewRead?.(previewUid)).catch(()=>null);
     const qrResult=async qr=>{
       if(!dlg.open)return;video.hidden=true;
       if(!fiJejakQueryValid({operation:'scan',qr})){status.textContent='QR lama atau format tidak sah. Gunakan kad lokasi sebenar V1.4.';retry.disabled=false;return;}
       const ctl=new AbortController(),uid=window.FiAuthenticatedUser.uid;fiJejakQuickPending=ctl;
-      status.textContent='Mengesahkan dan merekod imbasan…';retry.disabled=true;
+      status.textContent='QR dibaca · pengesahan rasmi sedang dibuat';retry.disabled=true;
+      const showPreview=(p)=>{if(fiJejakQuickPending!==ctl||!dlg.open||window.FiAuthenticatedUser?.uid!==uid||!fiJejakCanOpen())return;
+       detail.replaceChildren();
+       const values=[['Masa peranti',p?.time||window.SeMAKMURJejakPreview?.clock().stamp],['Lokasi (pratonton)',p?.location],['Kelas dijadualkan',p?.className],['Subjek dijadualkan',p?.subject],['Waktu jadual',p?.from&&p?.to?p.from+' – '+p.to:'']];
+       for(const [label,value] of values)if(value){const line=document.createElement('div');line.textContent=label+': '+value;detail.append(line);}detail.hidden=!detail.children.length;
+      };
+      showPreview(null);
+      preview.then(m=>uid===previewUid?window.SeMAKMURJejakPreview?.resolve(qr,m):null).then(p=>{if(p)showPreview(p);}).catch(()=>{});
       try{const r=await window.FiDashboard.jejakLiveCheck({operation:'scan',qr},ctl.signal,uid);
         if(fiJejakQuickPending!==ctl||!dlg.open||!fiJejakCanOpen()||window.FiAuthenticatedUser?.uid!==uid)return;
         status.textContent=r.message||r.status;detail.replaceChildren();
@@ -576,7 +585,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
     fiJejakMonitorStop();fiJejakStopFrameTimer();fiJejakMode='live';fiJejakFrameStatus('Memuatkan Smart e-Jejak');
     fiJejakFrameTimer=setTimeout(()=>{fiJejakFrameTimer=null;if(!pane.hidden)fiJejakFrameStatus('Modul belum memberi respons. Cuba buka semula.',true);fiJejakHeaderMode();},25000);
-    frame.src=MODULES.jejak.url+'?embed=1&v=1.7'+(retry?'&retry='+Date.now():'');
+    frame.src=MODULES.jejak.url+'?embed=1&v=bb0082'+(retry?'&retry='+Date.now():'');
     fiJejakHeaderMode();
   }
   window.retryJejakWorkspace=()=>fiJejakStartFrame(true);
@@ -615,6 +624,12 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     else if(e.data?.type==='SEMAKMUR_JEJAK_MODE_STATE'&&pane&&!pane.hidden&&fiJejakCanOpen()){fiJejakMode=fiJejakAdminAllowed&&e.data.mode==='dummy'?'dummy':'live';fiJejakHeaderMode();}
     else if(e.data?.type==='SEMAKMUR_JEJAK_UAT_BACK')closeJejakWorkspace();
     else if(e.data?.type==='SEMAKMUR_JEJAK_MONITOR_UNSUBSCRIBE'){fiJejakMonitorStop();}
+    else if(e.data?.type==='SEMAKMUR_JEJAK_PREVIEW_REQUEST'&&pane&&!pane.hidden&&fiJejakCanOpen()){
+      const uid=window.FiAuthenticatedUser?.uid,nonce=e.data.nonce;if(typeof nonce!=='string'||!/^preview-[0-9a-f-]{36}$/.test(nonce))return;
+      Promise.resolve(window.FiDashboard?.jejakPreviewRead?.(uid)).then(data=>{
+       if(!pane.hidden&&frame.contentWindow===e.source&&fiJejakCanOpen()&&window.FiAuthenticatedUser?.uid===uid)frame.contentWindow.postMessage({type:'SEMAKMUR_JEJAK_PREVIEW',nonce,data},location.origin);
+      }).catch(()=>{});
+    }
     else if(e.data?.type==='SEMAKMUR_JEJAK_MONITOR_SUBSCRIBE'&&pane&&!pane.hidden&&fiJejakCanOpen()&&typeof e.data.date==='string'){fiJejakMonitorSubscribe(frame,pane,e.data.date);}
     else if(e.data?.type==='SEMAKMUR_JEJAK_HISTORY_REQUEST'&&fiJejakCanOpen()&&fiJejakRecordsAllowed&&pane&&!pane.hidden&&typeof e.data.date==='string'){
       fiJejakMonitorStop();const date=e.data.date,gen=fiJejakMonitorGeneration,uid=window.FiAuthenticatedUser?.uid;
@@ -1404,7 +1419,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
 (async function FiFirebaseDashboard(){
   const {initializeApp} = await import("https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js");
   const {getAuth,onAuthStateChanged,signOut} = await import("https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js");
-  const {getFirestore,doc,collection,onSnapshot} = await import("https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js");
+  const {getFirestore,doc,collection,onSnapshot,getDocFromServer} = await import("https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js");
 /** SeMAKMUR Fi Dashboard V4 — Firebase sahaja untuk Fi Dashboard/Kehadiran. */
 
 
@@ -1493,6 +1508,16 @@ async function fiJejak15Transport_(query,signal,uid){
  });
 }
 // Use the existing Firebase user and read the date-scoped teacher projection.
+// Prefetch only the current official, read-only staff monitor as camera opens.
+async function fiJejak82PreviewRead_(uid){
+ if(!fiJejakCanOpen()||auth?.currentUser?.uid!==uid||window.FiAuthenticatedUser?.uid!==uid)return null;
+ const date=dateMY();
+ try{
+  const snap=await getDocFromServer(doc(db,'semakmur_fi_jejak_monitor',date));
+  if(!fiJejakCanOpen()||auth?.currentUser?.uid!==uid||window.FiAuthenticatedUser?.uid!==uid||date!==dateMY()||!snap.exists()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return null;
+  const d=snap.data();return window.SeMAKMURJejakPreview?.valid(d)?d:null;
+ }catch(e){return null;}
+}
 function fiJejakMonitorWatch(date,uid,callback,presenceCallback){
  if(!fiJejakCanOpen()||!auth?.currentUser||auth.currentUser.uid!==uid||date!==dateMY()){callback(null,'INVALID_SCOPE');presenceCallback(null,'INVALID_SCOPE');return ()=>{};}
  let stopped=false,mirror=null,reliefKnown=false,reliefMs=null;
@@ -1627,6 +1652,7 @@ window.FiDashboard={
  jejakMonitorWatch:fiJejakMonitorWatch,
  jejakHistoryWatch:fiJejakHistoryWatch,
  jejakLiveCheck:fiJejak15Transport_,
+ jejakPreviewRead:fiJejak82PreviewRead_,
  load:async()=>{if(!auth)throw new Error('Firebase belum dimulakan.');await auth.authStateReady();if(!auth.currentUser){login();return;}user=auth.currentUser;window.FiAuthenticatedUser={uid:user.uid,email:user.email};if(!stop)watch();},
  read:async()=>{watch();},importData:async()=>{watch();},
  // Modul legacy boleh mengekalkan semakan pelayannya sendiri. Tiada panggilan Apps Script untuk Fi.
@@ -2271,12 +2297,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     {id:'dalam_tanpa',label:'Rasmi Dalam Sekolah · Tak Perlu Relief',icon:'fa-school'},
     {id:'dalam_sekat',label:'Rasmi Dalam Sekolah · Tak Boleh Direliefkan',icon:'fa-user-shield'},
     {id:'luar',label:'Rasmi Luar Sekolah · Perlu Relief',icon:'fa-briefcase'},
+    {id:'pindah',label:'Guru Berpindah · Jadual LIVE',icon:'fa-user-clock'},
     {id:'lain',label:'Keberadaan Lain / Belum Diperincikan',icon:'fa-circle-info'}
   ];
   function groupFor(x){
     const type=normalize(x.category||x.type||x.jenis);
     const scope=normalize(x.scope||x.lokasi||x.location||x.tempat);
     const task=normalize(x.task||x.effect||x.tujuan||x.assignmentMode);
+    if(type==='GURU_PINDAH')return 'pindah';
     if(['CRK','CTR','MC','CUTI_SAKIT','CUTI'].includes(type))return 'cuti';
     // Do NOT guess scope from 'URUSAN_RASMI' alone: that would mislabel teachers.
     const official=type.includes('RASMI')||type.includes('PROGRAM')||type.includes('TUGAS');
@@ -2290,6 +2318,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   function categoryText(x){
     const type=normalize(x.category||x.type||x.jenis);
+    if(type==='GURU_PINDAH')return 'Guru berpindah / tamat perkhidmatan';
     if(type==='CRK'||type==='CTR')return type;
     if(type==='MC'||type==='CUTI_SAKIT')return 'Cuti'; // Tidak dedah status kesihatan dalam dashboard umum.
     if(type.includes('RASMI')||type.includes('TUGAS')||type.includes('PROGRAM'))return 'Urusan rasmi';

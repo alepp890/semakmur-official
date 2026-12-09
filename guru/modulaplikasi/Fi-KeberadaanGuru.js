@@ -285,7 +285,34 @@ function renderMine(){
  const x=myRecords.filter(r=>filter==='SEMUA'||(filter==='AKTIF'?needAttention(r):completed(r))).sort((a,b)=>b.createdMs-a.createdMs);
  $('status-total').textContent=x.length+' rekod';showList('my-list',x,'mine');
 }
+// Independent projection from the existing read-only daily staffing document.
+let kb82Unsub=null,kb82Scope='',kb82Data=null,kb82Date='';
+function kb82Clear(){if(kb82Unsub)kb82Unsub();kb82Unsub=null;kb82Scope='';kb82Data=null;kb82Date='';$('kb82-auto-count').textContent='—';$('kb82-list').replaceChildren();$('kb82-date').value='';$('kb82-auto').hidden=true;}
+function kb82Draw(){
+ const box=$('kb82-auto');box.hidden=!isAdmin()||listFilterValue.tindakan==='AKTIF';
+ if(box.hidden)return;
+ const dest=$('kb82-list'),n=$('kb82-auto-count'),data=kb82Data;
+ if(!data||data.departureSchema!==1||data.date!==kb82Date){n.textContent='—';dest.innerHTML='<div class="empty">Rekod automatik belum tersedia untuk tarikh ini.</div>';return;}
+ if(data.departureStatus==='PERLU SEMAKAN'){n.textContent='—';dest.innerHTML='<div class="empty">Sumber jadual belum dapat disahkan.</div>';return;}
+ const a=Array.isArray(data.departures)?data.departures.filter(x=>x.category==='GURU_PINDAH'&&x.source==='MASTER_STAF_LIVE'&&typeof x.name==='string'&&Number.isInteger(x.slots)&&x.slots>0):[];
+ n.textContent=a.length+' rekod';
+ dest.innerHTML=a.length?a.map(x=>'<div class="item"><div class="item-main"><div class="item-heading"><strong class="item-title">'+esc(x.name)+' · Guru berpindah</strong><span class="pill success">Automatik · Tiada tindakan</span></div><div class="item-date-new">'+esc(niceDay(kb82Date)+' · '+x.slots+' waktu LIVE')+' · '+esc(String(x.vacant||0))+' waktu perlu perlindungan · '+esc(String(x.pairContinues||0))+' waktu pasangan kekal</div></div></div>').join(''):'<div class="empty">Tiada guru berpindah yang mempunyai jadual LIVE pada tarikh ini.</div>';
+}
+function kb82Watch(){
+ if(!isAdmin()||!user||!db||!fns){kb82Clear();return;}
+ const input=$('kb82-date'),today=localDay();input.max=today;if(!input.value||input.value>today)input.value=today;
+ const date=input.value,uid=user.uid,scope=uid+'|'+date;
+ if(scope===kb82Scope){kb82Draw();return;}
+ if(kb82Unsub)kb82Unsub();kb82Scope=scope;kb82Date=date;kb82Data=null;
+ kb82Draw();
+ kb82Unsub=fns.onSnapshot(fns.doc(db,'semakmur_fi_keberadaan_hari_ini',date),{includeMetadataChanges:true},snap=>{
+   if(kb82Scope!==scope||user?.uid!==uid||!isAdmin())return;
+   kb82Data=!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites&&snap.exists()?snap.data():null;kb82Draw();
+ },()=>{if(kb82Scope===scope){kb82Data=null;kb82Draw();}});
+}
+$('kb82-date').addEventListener('change',kb82Watch);
 function renderActions(){
+ kb82Watch();
  const filt=listFilterValue.tindakan;
  let x=[...records];
  if(filt==='AKTIF')x=x.filter(r=>has('GB')?r.lifecycle!=='DIBATALKAN':needActionForRole(r));
@@ -502,7 +529,7 @@ function handlers(){document.addEventListener('click',ev=>{
 async function init(){handlers();$('start').min=localDay();$('end').min=localDay();$('start').value=localDay();$('end').value=localDay();syncForm();
  try{const cfg=window.SeMAKMURFirebasePilotConfig;if(!cfg?.projectId)throw Error('Konfigurasi Firebase tidak tersedia.');const [app,authlib,dbLib]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js')]);
  const fb=app.getApps().find(a=>a.name==='semakmur-fi-dashboard')||app.initializeApp(cfg,'semakmur-fi-dashboard');const auth=authlib.getAuth(fb);db=dbLib.getFirestore(fb);fns={...dbLib};
- authlib.onAuthStateChanged(auth,async u=>{unsubs.forEach(fn=>fn());unsubs=[];user=null;roles=[];realRoles=[];window.KB61?.clear();records=[];myRecords=[];myRelief=[];reliefQueue=[];todayReliefRows=null;statsLoaded=false;renderStats();if(!u){$('user-label').textContent='Belum log masuk';showMessage('Sila log masuk melalui Fi-LoginSession.html.','error');tellDashboard('semakmur-fi-kb-error','Sesi log masuk tidak tersedia.');return;}try{const staff=await dbLib.getDoc(dbLib.doc(db,'semakmur_dashboard_fi',u.uid));const raw=staff.data();if(!staff.exists()||raw?.active!==true||str(raw.ownerEmail).toLowerCase()!==str(u.email).toLowerCase()||raw.profile?.email?.toLowerCase()!==u.email.toLowerCase())throw Error('Akaun guru tidak sah atau belum aktif.');user={uid:u.uid,email:u.email,name:str(raw.profile?.namaPenuh)||u.displayName||'Guru'};profile=raw;$('user-label').textContent=user.name;
+ authlib.onAuthStateChanged(auth,async u=>{kb82Clear();unsubs.forEach(fn=>fn());unsubs=[];user=null;roles=[];realRoles=[];window.KB61?.clear();records=[];myRecords=[];myRelief=[];reliefQueue=[];todayReliefRows=null;statsLoaded=false;renderStats();if(!u){$('user-label').textContent='Belum log masuk';showMessage('Sila log masuk melalui Fi-LoginSession.html.','error');tellDashboard('semakmur-fi-kb-error','Sesi log masuk tidak tersedia.');return;}try{const staff=await dbLib.getDoc(dbLib.doc(db,'semakmur_dashboard_fi',u.uid));const raw=staff.data();if(!staff.exists()||raw?.active!==true||str(raw.ownerEmail).toLowerCase()!==str(u.email).toLowerCase()||raw.profile?.email?.toLowerCase()!==u.email.toLowerCase())throw Error('Akaun guru tidak sah atau belum aktif.');user={uid:u.uid,email:u.email,name:str(raw.profile?.namaPenuh)||u.displayName||'Guru'};profile=raw;$('user-label').textContent=user.name;
  try{const roleSnap=await dbLib.getDoc(dbLib.doc(db,'semakmur_fi_keberadaan_roles',u.uid));const roleData=roleSnap.data();realRoles=roleSnap.exists()&&roleData.active===true&&roleData.ownerEmail===u.email?(roleData.roles||[]):[];}catch{realRoles=[];}
  roles=realRoles.filter(r=>['GB','GPK','ADMIN_SISTEM','RELIEF_PEMANTAU'].includes(r));
  $('mode-label').textContent='RASMI';

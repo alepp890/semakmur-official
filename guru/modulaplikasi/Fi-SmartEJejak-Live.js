@@ -3,6 +3,23 @@
  const $=id=>document.getElementById(id),embedded=window.parent!==window,send=(v)=>window.parent.postMessage(v,location.origin);
  let gate=false,admin=false,records=false,mode='dummy',tab='monitor',camera=null,pending=null,clockTimer=null,monitorRows=[],snapshot=null,qrRows=[],selected=new Set(),history=[];
  let presence=null,presenceLoaded=false,historyDate="",historyLoaded=false;
+ let scanPreview=null,previewNonce='',previewAt=0,activeScan=null;
+ function clearPreview(){scanPreview=null;previewNonce='';previewAt=0;activeScan=null; $('live-camera-start').disabled=false;}
+ function preloadPreview(){
+  if(!gate||mode!=='live'||tab!=='scan')return;
+  if(Date.now()-previewAt<15000&&previewNonce)return;
+  previewAt=Date.now();previewNonce='preview-'+crypto.randomUUID();send({type:'SEMAKMUR_JEJAK_PREVIEW_REQUEST',nonce:previewNonce});
+ }
+ function displayPreview(p){if(!activeScan||!pending||mode!=='live'||tab!=='scan'||!p)return;
+  txt('live-result-title','QR dibaca');txt('live-result-message',p.location?'Pratonton jadual · menunggu pengesahan rasmi.':'Pengesahan rasmi sedang dibuat.');
+  $('live-scan-confirmation').hidden=true;
+  const d=$('live-result-detail');d.replaceChildren();
+  [['Masa peranti',p.time],['Lokasi (pratonton)',p.location],['Kelas dijadualkan',p.className],['Subjek dijadualkan',p.subject],['Waktu jadual',p.from&&p.to?p.from+' – '+p.to:null]].forEach(([k,v])=>{if(v){const x=el('div');x.append(el('small',k),el('strong',String(v)));d.append(x);}});d.hidden=!d.children.length;
+ }
+ function tryPreview(){
+  const task=activeScan,m=scanPreview;if(!task||!m||!window.SeMAKMURJejakPreview)return;
+  window.SeMAKMURJejakPreview.resolve(task.qr,m).then(p=>{if(activeScan===task&&p)displayPreview(p);}).catch(()=>{});
+ }
  let mirror=null,watchDate="",fallbackTimer=null,lastFallback=0,monitorEpoch=0,renderKey="";
  const mobile=matchMedia("(max-width:767px)");
  const UI=window.SeMAKMURJejakMonitorUI;
@@ -45,16 +62,17 @@
  function setTab(next){
   if(!gate||mode!=='live'||!['monitor','scan','history','qr'].includes(next))return;
   if((next==='history'&&!records)||(next==='qr'&&!admin)||(next==='scan'&&!admin&&!mobile.matches))next='monitor';
-  if(next!==tab){stopCamera();cancel();stopMonitor();}
+  if(next!==tab){stopCamera();cancel();stopMonitor();clearPreview();}
   tab=next;
   document.querySelectorAll('[data-live-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.liveTab===tab)));
   for(const k of ['monitor','history','qr','scan'])$('live-tab-'+k).hidden=tab!==k;
   if(tab==='monitor')startMonitor();
+  if(tab==='scan')preloadPreview();
   if(tab==='qr')loadQR();if(tab==='history'){const input=$('live-history-date');input.max=localClock().date;if(!input.value||input.value>input.max)input.value=input.max;startHistory();}
  }
  function setMode(next,view='monitor'){
   if(!gate||!['live','dummy'].includes(next)||(next==='dummy'&&!admin))return;
-  stopCamera();cancel();stopMonitor();snapshot=null;monitorRows=[];window.fiJejakDummySuspend?.();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode=next;
+  stopCamera();cancel();stopMonitor();clearPreview();snapshot=null;monitorRows=[];window.fiJejakDummySuspend?.();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode=next;
   $('jejak-dummy-stage').hidden=mode==='live';$('jejak-dummy-nav').hidden=mode==='live';$('jejak-live-panel').hidden=mode!=='live';$('jejak-live-nav').hidden=mode!=='live';
   $('jejak-mode-switch').setAttribute('aria-checked',String(mode==='dummy'));txt('jejak-header-mode',mode==='dummy'?'Simulasi · Ujian':'LIVE · Rasmi');
   $('jejak-mode-switch').setAttribute('aria-label',mode==='dummy'?'Matikan simulasi pentadbir':'Hidupkan Mod Ujian Pentadbir');
@@ -214,11 +232,16 @@
  }
  async function scan(qr){if(!gate||mode!=='live'||tab!=='scan'||pending)return;
   if(!/^SMJ1\.[0-9A-F]{32}$/.test(qr)){showScan({status:'QR TIDAK SAH',message:'Gunakan kad lokasi sebenar V1.4.'});return;}
-  $('live-camera-start').disabled=true;txt('live-result-title','Menyemak LIVE…');txt('live-result-message','Pengesahan QR dan jadual…');$('live-result-detail').hidden=true;
-  try{const r=await request({operation:'scan',qr});if(mode==='live'&&tab==='scan')showScan(r);}
-  catch(e){if(mode==='live'&&tab==='scan')showScan({message:e.message});}finally{$('live-camera-start').disabled=false;}
+  $('live-camera-start').disabled=true;txt('live-result-title','QR dibaca');txt('live-result-message','Pengesahan rasmi sedang dibuat.');$('live-scan-confirmation').hidden=true;$('live-result-detail').replaceChildren();$('live-result-detail').hidden=true;
+  const task={qr};activeScan=task;
+  try{
+   const verification=request({operation:'scan',qr});
+   displayPreview({time:window.SeMAKMURJejakPreview?.clock().stamp||localClock().stamp});tryPreview();preloadPreview();
+   const r=await verification;if(activeScan===task&&mode==='live'&&tab==='scan')showScan(r);
+  }
+  catch(e){if(activeScan===task&&mode==='live'&&tab==='scan')showScan({message:e.message});}finally{if(activeScan===task){activeScan=null;$('live-camera-start').disabled=false;}}
  }
- function startCamera(){if(!gate||mode!=='live'||tab!=='scan'||pending)return;try{
+ function startCamera(){if(!gate||mode!=='live'||tab!=='scan'||pending)return;preloadPreview();try{
   if(!camera)camera=window.SeMAKMURJejakCamera({video:$('live-video'),canvas:$('live-canvas'),mediaDevices:navigator.mediaDevices,decode:window.jsQR,secure:window.isSecureContext===true,onState:e=>{txt('live-camera-status',e.message);$('live-camera-preview').hidden=e.phase!=='scanning';$('live-camera-stop').hidden=!['requesting','scanning'].includes(e.phase);$('live-camera-start').disabled=['requesting','scanning'].includes(e.phase)||!!pending;},onResult:scan});camera.start();
  }catch(e){showScan({message:'Pustaka kamera belum tersedia.'});}}
  $('jejak-mode-switch').onclick=()=>{if(admin)setMode(mode==='live'?'dummy':'live');};
@@ -236,10 +259,11 @@
    adminUI();
    if(gate&&!was){setMode('live',d.view);send({type:'SEMAKMUR_JEJAK_UI_READY'});}
    else if(gate&&((oldAdmin&&!admin)||(oldRecords&&!records))){history=[];qrRows=[];selected.clear();$('live-qr-list').replaceChildren();$('live-history-list').replaceChildren();setMode('live');}
-   else if(!gate){stopCamera();cancel();stopMonitor();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode='dummy';$('jejak-live-panel').hidden=true;$('jejak-dummy-stage').hidden=true;$('jejak-live-nav').hidden=true;$('jejak-dummy-nav').hidden=true;history=[];snapshot=null;monitorRows=[];qrRows=[];selected.clear();$('live-monitor-body').replaceChildren();$('live-qr-list').replaceChildren();$('live-history-list').replaceChildren();modeState();}
+   else if(!gate){stopCamera();cancel();stopMonitor();clearPreview();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode='dummy';$('jejak-live-panel').hidden=true;$('jejak-dummy-stage').hidden=true;$('jejak-live-nav').hidden=true;$('jejak-dummy-nav').hidden=true;history=[];snapshot=null;monitorRows=[];qrRows=[];selected.clear();$('live-monitor-body').replaceChildren();$('live-qr-list').replaceChildren();$('live-history-list').replaceChildren();modeState();}
   }else if(d?.type==='SEMAKMUR_JEJAK_UI_MODE'&&gate&&admin)setMode(d.mode==='dummy'?'dummy':'live');
   else if(d?.type==='SEMAKMUR_JEJAK_UAT_VIEW'&&gate&&mode==='live')setTab(d.view==='scan'?'scan':'monitor');
   else if(d?.type==='SEMAKMUR_JEJAK_SUSPEND_CAMERA'){stopCamera();window.fiJejakDummySuspend?.();if(pending?.query.operation==='scan')cancel();}
+  else if(d?.type==='SEMAKMUR_JEJAK_PREVIEW'&&gate&&mode==='live'&&tab==='scan'&&d.nonce===previewNonce){scanPreview=window.SeMAKMURJejakPreview?.valid(d.data)?d.data:null;tryPreview();}
   else if(d?.type==='SEMAKMUR_JEJAK_MONITOR_SNAPSHOT')acceptMirror(d);
   else if(d?.type==='SEMAKMUR_JEJAK_PRESENCE_SNAPSHOT')acceptPresence(d);
   else if(d?.type==='SEMAKMUR_JEJAK_HISTORY'&&gate&&records&&mode==='live'&&tab==='history'&&d.date===historyDate){historyLoaded=true;history=d.reason==='READY'&&Array.isArray(d.records)?d.records.filter(r=>r.official===true&&r.date===historyDate&&typeof r.time==='string'):null;drawHistory();}

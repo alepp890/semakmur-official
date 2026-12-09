@@ -39,7 +39,12 @@
 <div class="formbar"><span id="form-status" role="status"></span><button class="primary" id="submit" type="submit">Hantar Keberadaan</button></div>
 </form></section>
 <section class="panel" hidden="" id="panel-status"><div class="panelhead"><h2>Status Permohonan</h2><span id="status-total">0 rekod</span></div><div class="compact-list" id="my-list"></div><a class="fi51-relief-link" href="Fi-eReliefGuru.html?embed=1">Buka Modul Smart e-Relief →</a><details class="relief-box" id="my-relief-box"><summary>Jadual Relief Saya</summary><div class="compact-list" id="my-relief-list"></div></details></section>
-<section class="panel" hidden="" id="panel-tindakan"><div class="panelhead"><h2 id="action-title">Tindakan / Makluman</h2><span id="action-total">0 rekod</span></div><div class="compact-list" id="action-list"></div><a class="fi51-relief-link" href="Fi-eReliefGuru.html?embed=1">Buka Jadual Smart e-Relief →</a>
+<section class="panel" hidden="" id="panel-tindakan"><div class="panelhead"><h2 id="action-title">Tindakan / Makluman</h2><span id="action-total">0 rekod</span></div><section id="kb82-auto" class="relief-box" hidden>
+ <div class="panelhead"><h3>Rekod automatik · Guru berpindah</h3><span id="kb82-auto-count">—</span></div>
+ <div class="fieldrow"><label for="kb82-date">Tarikh rekod</label><input type="date" id="kb82-date"></div>
+ <p class="relief-caption">Guru berpindah / tamat perkhidmatan tetapi masih mempunyai waktu LIVE. Tiada tindakan GPK diperlukan.</p>
+ <div id="kb82-list" class="compact-list" aria-live="polite"></div>
+ </section><div class="compact-list" id="action-list"></div><a class="fi51-relief-link" href="Fi-eReliefGuru.html?embed=1">Buka Jadual Smart e-Relief →</a>
 <details class="relief-box" hidden="" id="relief-box"><summary>Smart e-Relief Automatik <span class="kb-unread" hidden id="relief-alert-count"></span><span id="relief-total">0</span></summary>
 <div class="compact-list" id="relief-queue"></div>
 <p class="relief-caption">Agihan automatik dijalankan setiap 5 minit. Kelas tanpa guru ganti memerlukan tindakan GPK.</p></details></section>
@@ -83,5 +88,5 @@
 </main>
 <nav aria-label="Navigasi mudah alih" class="kb-bottom-nav"><a href="../Fi-DashboardGuru.html"><span aria-hidden="true">⌂</span>Utama</a><a aria-current="page" class="active" href="#tabs"><span aria-hidden="true">▤</span>Keberadaan</a><a href="../Fi-DashboardGuru.html#pentadbiran"><span aria-hidden="true">☷</span>Menu</a></nav>
 
-<script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><script src="Fi-KeberadaanGuru.js?v=kr-live12a-label" type="module"></script>
+<script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><script src="Fi-KeberadaanGuru.js?v=bb0082" type="module"></script>
 </body></html>
