@@ -41,14 +41,14 @@ return function create({video,canvas,mediaDevices,decode,onState=()=>{},onResult
      return;
     }
    }
-  }catch(_e){stop('Pengimbas tidak dapat membaca imej kamera. Cuba semula atau gunakan simulasi manual.','error');return;}
+  }catch(_e){stop('Pengimbas tidak dapat membaca imej kamera. Cuba semula.','error');return;}
   schedule(curr);
  }
  async function start(){
   if(status==='requesting'||status==='scanning')return false;
   if(!secure){stop('Kamera memerlukan laman HTTPS (atau localhost). Buka PWA melalui alamat HTTPS.','error');return false;}
-  if(!mediaDevices||typeof mediaDevices.getUserMedia!=='function'){stop('Browser ini tidak menyediakan akses kamera. Gunakan Safari/Chrome terkini atau simulasi manual.','error');return false;}
-  if(typeof decode!=='function'){stop('Pustaka pengimbas QR tidak dapat dimuatkan. Muat semula halaman atau gunakan simulasi manual.','error');return false;}
+  if(!mediaDevices||typeof mediaDevices.getUserMedia!=='function'){stop('Browser ini tidak menyediakan akses kamera. Gunakan Safari/Chrome terkini.','error');return false;}
+  if(typeof decode!=='function'){stop('Pustaka pengimbas QR tidak dapat dimuatkan. Muat semula halaman dan cuba semula.','error');return false;}
   stop('', 'idle');const curr=generation;
   publish('requesting','Menunggu kebenaran kamera…');
   deadline=setTimer(()=>{if(curr===generation)stop('Masa imbasan tamat. Tekan Buka kamera untuk cuba lagi.','error');},timeout);
@@ -89,10 +89,13 @@ return function create({video,canvas,mediaDevices,decode,onState=()=>{},onResult
    const v=timeline.find(t=>t.from<=c.time&&c.time<t.to);
    const row=Array.isArray(v?.rows)?v.rows.find(x=>x.id===id):null;
    if(!row||typeof row.name!=='string')return null;
-   const d=Array.isArray(row.details)?row.details:[];
-   // Schedule location only; it is not the scanner's confirmed teaching assignment.
-   const unique=key=>[...new Set(d.map(x=>x[key]).filter(x=>typeof x==='string'&&x))].join(' / ');
-   return {location:row.name,className:unique('className'),subject:unique('subject'),from:row.from||'',to:row.to||'',time:c.stamp};
+   const norm=x=>String(x||'').trim().toUpperCase().replace(/\s+/g,' ');
+   const own=norm(m.previewTeacherName);
+   // The own current class comes from CLASS rows, not the scanned room's other lessons.
+   const candidates=own?v.rows.filter(x=>x.category==='Kelas'&&x.status==='Belum direkod').flatMap(x=>(x.details||[]).filter(d=>norm(d.name)===own&&d.currentFrom<=c.time&&c.time<d.currentTo).map(d=>({...d,classId:x.id}))):[];
+   const match=candidates.length===1?candidates[0]:null;
+   const eligible=match&&(row.category==='Bilik khas'||row.id===match.classId);
+   return {location:row.name,className:eligible?match.className:'',subject:eligible?match.subject:'',from:eligible?match.from:'',to:eligible?match.to:'',time:c.stamp};
   }catch(e){return null;}
  }
  root.SeMAKMURJejakPreview={clock,valid,resolve};

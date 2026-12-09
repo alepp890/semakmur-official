@@ -74,7 +74,7 @@
   if(!gate||!['live','dummy'].includes(next)||(next==='dummy'&&!admin))return;
   stopCamera();cancel();stopMonitor();clearPreview();snapshot=null;monitorRows=[];window.fiJejakDummySuspend?.();if($('jejak-detail-dialog').open)$('jejak-detail-dialog').close();mode=next;
   $('jejak-dummy-stage').hidden=mode==='live';$('jejak-dummy-nav').hidden=mode==='live';$('jejak-live-panel').hidden=mode!=='live';$('jejak-live-nav').hidden=mode!=='live';
-  $('jejak-mode-switch').setAttribute('aria-checked',String(mode==='dummy'));txt('jejak-header-mode',mode==='dummy'?'Simulasi · Ujian':'LIVE · Rasmi');
+  $('jejak-mode-switch').setAttribute('aria-checked',String(mode==='dummy'));txt('jejak-header-mode',mode==='dummy'?'Simulasi · Ujian':'Rasmi');
   $('jejak-mode-switch').setAttribute('aria-label',mode==='dummy'?'Matikan simulasi pentadbir':'Hidupkan Mod Ujian Pentadbir');
   modeState();if(mode==='live')setTab(view==='scan'?'scan':'monitor');
  }
@@ -85,22 +85,49 @@
   return h&&h.official===true&&h.date===snapshot.date&&h.version===snapshot.version&&h.from===d.from&&h.to===d.to&&
    typeof h.time==='string'&&h.time.slice(0,5)>=d.from&&h.time.slice(0,5)<d.to&&h.time<=now.stamp&&now.time>=d.from&&now.time<d.to?h:null;
  }
+ // BB0083: class rows retain the scheduled class. A confirmed marker supplies
+ // the physical QR location; no movement is inferred from an unconfirmed preview.
+ function fi83Location(h,d,rows=monitorRows){
+  return (h?.locationId&&rows.find(r=>r.id===h.locationId)?.name)||d.location||'';
+ }
+ function fi83MonitorRows(rows){
+  const classes=rows.filter(r=>r.category==='Kelas'&&r.status==='Belum direkod');
+  const actual=new Map();
+  for(const r of classes)for(const d of r.details||[]){
+   const h=evidence(d);if(!h?.locationId||h.locationId===r.id)continue;
+   if(!actual.has(h.locationId))actual.set(h.locationId,[]);
+   actual.get(h.locationId).push(d);
+  }
+  return rows.map(r=>{
+   if(r.category!=='Bilik khas')return r;
+   const arrived=actual.get(r.id)||[];
+   // No official status change when presence is unavailable/stale.
+   if(!arrived.length)return r;
+   const old=r.status==='Belum direkod'?(r.details||[]):[];
+   const extra=arrived.filter(d=>!old.some(x=>x.scanKey===d.scanKey));
+   if(!extra.length)return r;
+   const details=[...old,...extra];
+   return {...r,status:'Belum direkod',details,teachers:details.map(d=>({name:d.name,shortName:d.shortName,role:d.role,subject:d.subject})),from:details[0]?.from,to:details[0]?.to};
+  });
+ }
  function displayRow(r){
   const details=Array.isArray(r.details)?r.details:[],teachers=Array.isArray(r.teachers)?r.teachers:[];
-  const confirmations=r.status==='Belum direkod'?details.map(evidence):details.map(()=>null),count=confirmations.filter(Boolean).length;
+  const confirmations=r.status==='Belum direkod'?details.map(d=>{const h=evidence(d);return r.category==='Bilik khas'&&h?.locationId&&h.locationId!==r.id?null:h;}):details.map(()=>null),count=confirmations.filter(Boolean).length;
   const current=details.length>0&&details.some(d=>d.from<=localClock().time&&localClock().time<d.to);
   const status=r.status==='Belum direkod'?(!current?'Perlu semakan':!presence?'Rekod belum tersedia':count===0?'Tiada Guru':count===details.length?'Ada Guru':'Ada Guru '+count+'/'+details.length):r.status;
   const names=teachers.map(t=>[t.shortName||t.name,/Relief|Dialihkan/i.test(t.role)?'(Relief)':''].filter(Boolean).join(' ')).join(' / ');
   const subjects=[...new Set(teachers.map(t=>UI.subjectLabel(t.subject)).filter(Boolean))].join(' / ');
-  return {status,tone:tone(status),time:UI.timeLabel(r.from||details[0]?.from,r.to||details[0]?.to),summary:[subjects,names].filter(Boolean).join(' - ')||'—',details,confirmations};
+  const locs=[...new Set(details.map((d,i)=>confirmations[i]?fi83Location(confirmations[i],d):'').filter(x=>x&&x!==r.name))];
+  const classes=r.category==='Bilik khas'?[...new Set(details.map(d=>d.className).filter(Boolean))].join(' / '):'';
+  return {status,tone:tone(status),time:UI.timeLabel(r.from||details[0]?.from,r.to||details[0]?.to),summary:[subjects,names,classes,locs.length?'@ '+locs.join(' / '):''].filter(Boolean).join(' - ')||'—',details,confirmations};
  }
  function drawMonitor(){
   const q=$('live-search').value.trim().toLowerCase(),kind=$('live-kind').value,body=$('live-monitor-body');body.replaceChildren();
-  const filtered=monitorRows.filter(r=>(!kind||r.category===kind)&&(!q||[r.name,r.status,...(r.teachers||[]).flatMap(t=>[t.name,t.shortName,t.subject,UI.subjectLabel(t.subject),t.role])].join(' ').toLowerCase().includes(q))).sort(UI.sortLocations);
+  const filtered=fi83MonitorRows(monitorRows).filter(r=>(!kind||r.category===kind)&&(!q||[r.name,r.status,...(r.teachers||[]).flatMap(t=>[t.name,t.shortName,t.subject,UI.subjectLabel(t.subject),t.role])].join(' ').toLowerCase().includes(q))).sort(UI.sortLocations);
   for(const r of filtered){const v=displayRow(r);
    body.append(UI.monitorCard({name:r.name,time:v.time,summary:v.summary,status:v.status,tone:v.tone},()=>detail(UI.locationName(r.name),[
-    {title:UI.displayStatus(v.status),text:[r.category,v.time==='—'?null:v.time,r.location?'Lokasi PdPc: '+r.location:null,r.status==='Belum direkod'?'Status berdasarkan imbasan QR rasmi untuk blok semasa.':null].filter(Boolean).join(' · ')},
-    ...v.details.map((d,i)=>({title:d.name+' · '+d.role,text:[d.className,UI.subjectLabel(d.subject),UI.timeLabel(d.from,d.to),(d.periods||[]).map(n=>'W'+String(n).replace(/^W/i,'')).join(', '),d.currentFrom&&d.currentTo?'Waktu semasa: '+UI.timeLabel(d.currentFrom,d.currentTo):null,d.location,'Masa imbasan: '+(v.confirmations[i]?.time||'Belum diimbas')].filter(Boolean).join(' · ')}))
+    {title:UI.displayStatus(v.status),text:[r.category,v.time==='—'?null:v.time,r.location?'Lokasi dijadualkan: '+r.location:null,r.status==='Belum direkod'?'Status berdasarkan imbasan QR rasmi untuk blok semasa.':null].filter(Boolean).join(' · ')},
+    ...v.details.map((d,i)=>({title:d.name+' · '+d.role,text:[d.className,UI.subjectLabel(d.subject),UI.timeLabel(d.from,d.to),(d.periods||[]).map(n=>'W'+String(n).replace(/^W/i,'')).join(', '),d.currentFrom&&d.currentTo?'Waktu semasa: '+UI.timeLabel(d.currentFrom,d.currentTo):null,v.confirmations[i]?'Lokasi direkod: '+fi83Location(v.confirmations[i],d):'Lokasi jadual: '+d.location,'Masa imbasan: '+(v.confirmations[i]?.time||'Belum diimbas di lokasi ini')].filter(Boolean).join(' · ')}))
    ])));
   }
   if(!filtered.length){const p=el('p',monitorRows.length?'Tiada lokasi sepadan.':snapshot?'Tiada lokasi tersedia.':'Tiada data untuk dipaparkan.','jejak-empty');body.append(p);}
@@ -227,8 +254,8 @@
   }
   if(snapshot){drawMonitor();loading(false);}
  }
- function showScan(r){txt('live-result-title',r.attendanceRecorded===true?(r.status==='SUDAH DIREKOD'?'Sudah direkod':'Imbasan berjaya'):r.qrValid?'QR sah · '+r.status:'Semakan tidak lengkap');txt('live-result-message',r.message||r.status);$('live-scan-confirmation').hidden=r.attendanceRecorded!==true;const d=$('live-result-detail');d.replaceChildren();
-  [['Lokasi',r.location?.name],['Guru',r.teacher],['Masa imbasan',r.scanTime||r.time],['Takwim',r.calendar],['Kelas',r.block?.className],['Subjek',r.block?.subject],['Peranan',r.block?.role],['Blok PdPc',r.block?r.block.from+' – '+r.block.to:null],['Kod',r.code]].forEach(([k,v])=>{if(v){const x=el('div');x.append(el('small',k),el('strong',String(v)));d.append(x);}});d.hidden=!d.children.length;
+ function showScan(r){txt('live-result-title',r.attendanceRecorded===true?(r.status==='SUDAH DIREKOD'?'Sudah direkod':'Imbasan berjaya'):r.status==='SIMPANAN BELUM DISAHKAN'?'Simpanan belum disahkan':'Imbasan tidak berjaya');txt('live-result-message',r.message||r.status);$('live-scan-confirmation').hidden=r.attendanceRecorded!==true;const d=$('live-result-detail');d.replaceChildren();
+  [['Lokasi QR',r.location?.name],['Lokasi direkod',r.recordedLocation!==r.location?.name?r.recordedLocation:null],['Guru',r.teacher],['Masa imbasan',r.scanTime||r.time],['Takwim',r.calendar],['Kelas',r.block?.className],['Subjek',r.block?.subject],['Peranan',r.block?.role],['Blok PdPc',r.block?r.block.from+' – '+r.block.to:null],['Kod',r.code]].forEach(([k,v])=>{if(v){const x=el('div');x.append(el('small',k),el('strong',String(v)));d.append(x);}});d.hidden=!d.children.length;
  }
  async function scan(qr){if(!gate||mode!=='live'||tab!=='scan'||pending)return;
   if(!/^SMJ1\.[0-9A-F]{32}$/.test(qr)){showScan({status:'QR TIDAK SAH',message:'Gunakan kad lokasi sebenar V1.4.'});return;}

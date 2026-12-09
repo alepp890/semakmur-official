@@ -82,16 +82,33 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
  #fi-v15-mobile-category .shortcut-arrow{position:absolute;right:12px;top:12px;color:#4a72a7}
  #fi-v15-mobile-category .shortcut-inactive{opacity:.55}
 }
-#fi-jejak-quick-dialog{margin:auto;width:min(94vw,440px);max-height:90dvh;overflow:auto;padding:20px;border:0;border-radius:20px;background:#fff;color:#172e52;font-family:inherit;box-shadow:0 18px 70px #102b4b44}
-#fi-jejak-quick-dialog::backdrop{background:#101d37ba}
-#fi-jejak-quick-dialog h2{font-size:21px;font-weight:800;margin:0}
-#fi-jejak-quick-dialog p{font-size:13px;color:#536782;line-height:1.5;margin:8px 0}
-#fi-jejak-quick-dialog .jq-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#fi-jejak-quick-dialog button{font-size:13px;font-weight:750;border:1px solid #c9d9ed;border-radius:10px;padding:10px 14px;background:#ecf3ff;color:#184c8a}
-#fi-jejak-quick-dialog video{width:100%;max-height:50dvh;object-fit:cover;border-radius:12px;background:#102b4b}
-#fi-jejak-quick-dialog #jq-detail{display:grid;gap:6px;margin-top:10px;font-size:13px}
+#fi-jejak-quick-dialog{margin:auto;width:min(calc(100vw - 28px),440px);max-height:90dvh;overflow:auto;padding:20px;border:0;border-radius:20px;background:#fff;color:#071b2b;font-family:inherit;box-shadow:0 18px 70px #102b4b44}
+#fi-jejak-quick-dialog::backdrop{background:#071b2baf;backdrop-filter:blur(3px)}
+#fi-jejak-quick-dialog h2{font-size:19px;font-weight:800;margin:0;letter-spacing:-.02em}
+#fi-jejak-quick-dialog p{font-size:13px;line-height:1.5;margin:4px 0;color:#536782}
+#fi-jejak-quick-dialog .jq-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+#fi-jejak-quick-dialog .jq-kicker{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#167d8d;margin-bottom:4px}
+#fi-jejak-quick-dialog button{font-family:inherit;font-size:13px;font-weight:750;border:1px solid #d8e3e9;border-radius:10px;padding:11px 14px;background:#f3f7f8;color:#071b2b;min-height:42px}
+#fi-jejak-quick-dialog button:disabled{opacity:.5;cursor:not-allowed}
+#fi-jejak-quick-dialog #jq-close{flex:none;width:40px;min-height:40px;padding:0;font-size:19px;line-height:1}
+#fi-jejak-quick-dialog .jq-state{--jq-tone:#167d8d;--jq-bg:#eaf6f7;display:flex;align-items:flex-start;gap:12px;padding:13px;border-radius:13px;background:var(--jq-bg);color:var(--jq-tone);border:1px solid color-mix(in srgb,var(--jq-tone) 15%,white)}
+#fi-jejak-quick-dialog[data-state=success] .jq-state{--jq-tone:#096747;--jq-bg:#e8f7ef}
+#fi-jejak-quick-dialog[data-state=error] .jq-state{--jq-tone:#a2273d;--jq-bg:#fff0f1}
+#fi-jejak-quick-dialog[data-state=warning] .jq-state{--jq-tone:#875400;--jq-bg:#fff5dd}
+#fi-jejak-quick-dialog .jq-symbol{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--jq-tone);color:#fff;font-size:21px;font-weight:800}
+#fi-jejak-quick-dialog .jq-state strong{display:block;font-size:15px;line-height:1.35;margin-top:1px}
+#fi-jejak-quick-dialog #jq-status{font-size:13px;color:#354957;line-height:1.45}
+#fi-jejak-quick-dialog video{margin-top:14px;width:100%;max-height:42dvh;object-fit:cover;border-radius:12px;background:#071b2b}
+#fi-jejak-quick-dialog #jq-detail{display:grid;gap:0;margin-top:12px;border:1px solid #e0e8eb;border-radius:12px;overflow:hidden}
+#fi-jejak-quick-dialog .jq-field{display:grid;grid-template-columns:minmax(70px,.8fr) minmax(0,1.2fr);gap:10px;align-items:start;padding:10px 12px;font-size:13px;border-bottom:1px solid #ebeff0}
+#fi-jejak-quick-dialog .jq-field:last-child{border-bottom:0}
+#fi-jejak-quick-dialog .jq-field span{color:#566875}
+#fi-jejak-quick-dialog .jq-field strong{text-align:right;overflow-wrap:anywhere;color:#071b2b}
 #fi-jejak-quick-dialog #jq-detail[hidden],#fi-jejak-quick-dialog #jq-video[hidden]{display:none!important}
 #fi-jejak-quick-dialog .jq-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+#fi-jejak-quick-dialog #jq-retry{flex:1;background:#167d8d;border-color:#167d8d;color:white}
+#fi-jejak-quick-dialog #jq-done{flex:1}
+.fi51-widget-small .fi83-relief-line{display:block;line-height:1.45;margin-top:5px;overflow-wrap:anywhere}
 </style><style id="fi-jejak-v16">
 #fi-jejak-header-toggle{display:none}
 #jejak-workspace .fi-keberadaan-frame-wrap{position:relative}
@@ -441,10 +458,10 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 
 
 
-<dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title"><div class="jq-head"><h2 id="jq-title">Imbas QR</h2><button id="jq-close" type="button" aria-label="Tutup kamera">Tutup</button></div><p>Ujian LIVE · Tiada rekod rasmi ditulis</p><p id="jq-status" role="status">Membuka kamera…</p><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden aria-live="polite"></div><div class="jq-actions"><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
+<dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title" data-state="ready"><div class="jq-head"><div><span class="jq-kicker">Smart e-Jejak · Rasmi</span><h2 id="jq-title">Imbas QR PdPc</h2></div><button id="jq-close" type="button" aria-label="Tutup kamera">×</button></div><div class="jq-state" role="status" aria-live="polite"><span id="jq-symbol" class="jq-symbol" aria-hidden="true">⌖</span><div><strong id="jq-outcome">Imbas kad lokasi</strong><p id="jq-status">Membuka kamera…</p></div></div><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden></div><div class="jq-actions"><button id="jq-done" type="button">Tutup</button><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
-<script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=bb0082"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0082"></script>
+<script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=bb0083"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->
