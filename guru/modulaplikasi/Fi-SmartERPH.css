@@ -7,5 +7,23 @@
 .test-heading,.test-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.test-heading{margin-bottom:14px}.test-fields{display:grid;grid-template-columns:minmax(120px,1fr) minmax(190px,2fr) minmax(180px,1.5fr) minmax(138px,1fr) minmax(110px,1fr);gap:12px}.test-fields select,.test-fields input{width:100%}.test-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub)}.test-foot b{color:var(--ink)}.tag.test-label,.tag.late{background:#FFF1D8;color:#815512}.tag.locked{background:#EDF0F2;color:#627079}.tag.ready{background:#DDF1E6;color:#176347}.timing-cell{display:flex;flex-direction:column;gap:2px;min-width:150px;font-size:13px}.time-open{color:#176347;font-weight:700}.test-controls input:disabled{background:#F1F4F4;color:#66747A}
 @media(max-width:1050px){.test-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:500px){.test-fields{grid-template-columns:1fr}.test-controls{padding:12px}.test-heading .actions{width:100%;gap:8px}.test-heading .actions button{flex:1}.test-foot{display:block}.test-foot span{display:block}}
 
-/* BB-0072: concise reflection status and accessible action grouping. */
+/* BB-0073: concise reflection status and accessible action grouping. */
 .ref-time{display:block;font-size:12px;color:#52616b;margin-top:5px;white-space:nowrap}.row-actions{flex-wrap:wrap;justify-content:flex-end}.row-actions button{white-space:nowrap}#reflectionPanel{scroll-margin-top:12px}
+
+/* BB-0081 — responsive personal summary, topic selector, daily PDF explorer. */
+.topic-dropdown{border:1px solid var(--line);border-radius:9px;background:#fff;position:relative;min-width:0}
+.topic-dropdown summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px;min-height:44px;list-style:none;font-weight:700}
+.topic-dropdown summary::-webkit-details-marker{display:none}.topic-dropdown summary::after{content:'⌄';margin-left:auto;color:var(--accent)}
+.topic-options{max-height:min(45vh,340px);overflow:auto;border-top:1px solid var(--line);padding:5px}
+.topic-option{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:7px;min-height:44px;font-weight:600}
+.topic-option.selected{background:#E6F4F5}.topic-option:hover,.topic-option:focus-visible{background:#F0F7F8}
+.topic-dot{width:11px;height:11px;border-radius:50%;flex:0 0 11px;border:1px solid #9CAEB7;background:#fff}
+.topic-dot.used{background:#82A9AE;border-color:#5B858A}.topic-dot.latest{background:var(--accent);border-color:#085A65;box-shadow:0 0 0 3px #B9E4E8}.topic-display{display:flex;align-items:center;gap:10px;padding:12px;background:#F6F8F9;border-radius:8px}
+.directory-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:14px;align-items:start}
+.directory-tree,.directory-preview{min-width:0}.dir-list{margin-top:12px;max-height:70vh;overflow:auto;padding-right:4px}
+.dir-folder{border-bottom:1px solid #EDF1F3;padding:4px 0}.dir-week,.dir-file{display:flex;gap:12px;width:100%;align-items:center;text-align:left;border:0;padding:10px 8px;min-height:44px}
+.dir-week small,.dir-file small{display:block;font-size:12px;font-weight:500;color:var(--sub)}.dir-week.selected,.dir-file.selected{background:#E6F4F5;color:var(--accent)}
+.dir-file{padding-left:28px;font-weight:500}.dir-file:disabled{opacity:.55}.dir-icon{color:#A4762B;font-size:17px;white-space:nowrap}.file-icon{font-size:19px;color:var(--accent)}
+.pdf-frame{display:block;width:100%;height:70vh;min-height:420px;border:1px solid var(--line);border-radius:8px;background:#F6F8F9}
+.pdf-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--ink);font-weight:700;background:white}.pdf-link.primary{background:var(--accent);color:white;border-color:var(--accent)}
+@media(max-width:760px){.directory-layout{grid-template-columns:1fr}.dir-list{max-height:45vh}.pdf-frame{height:60vh;min-height:360px}.topic-options{max-height:45vh}.directory-preview .actions{gap:6px}.directory-preview .pdf-link{flex:1}}
