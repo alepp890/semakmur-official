@@ -246,7 +246,7 @@
         <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div><h2 class="font-display text-xl font-extrabold">Statistik Agihan Jawatan</h2><p class="text-xs text-slate-500 mt-1">Sesi <b class="lblTahunSpan">2027</b> · Semua pengisian aktif mengikut unit, termasuk pelantikan yang belum bermula. Tanpa mata merit.</p></div>
-            <button type="button" id="v737StatsCsv" onclick="v737StatsCsv()" class="v6-button-alt" disabled><i class="fa-solid fa-file-csv"></i> Muat turun CSV semua guru</button>
+            <div class="flex flex-wrap gap-2"><button type="button" onclick="v84PrintStats()" class="v6-button-main"><i class="fa-solid fa-print"></i> Cetak paparan</button><button type="button" id="v737StatsCsv" onclick="v737StatsCsv()" class="v6-button-alt" disabled><i class="fa-solid fa-file-csv"></i> Muat turun CSV semua guru</button></div>
           </div>
           <div class="flex flex-wrap items-end gap-3">
             <label class="text-xs font-bold">Unit<select id="v737StatsUnit" class="v6-input block mt-2" onchange="v737StatsRender()"><option value="">Keseluruhan sekolah</option></select></label>
@@ -1059,6 +1059,6 @@
     <div class="v8-drawer-head"><div><small>MANUAL PENGURUSAN</small><h2 id="v8DrawerTitle">Analisis guru</h2></div><button type="button" class="v8-secondary" onclick="v8CloseDrawer()" aria-label="Tutup panel">Tutup ×</button></div>
     <div id="v8DrawerBody" class="v8-drawer-body"></div>
   </dialog>
-  <script src="e-ManualPengurusan.js?v=8.0.3-bb0058"></script>
+  <script src="e-ManualPengurusan.js?v=8.0.4-bb0084"></script>
 </body>
 </html>
