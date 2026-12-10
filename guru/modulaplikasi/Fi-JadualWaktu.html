@@ -34,6 +34,57 @@
 
   <link rel="stylesheet" href="Fi-JadualWaktu-Dekstop.css?v=3.0-UAT2" />
   <link rel="stylesheet" href="Fi-JadualWaktu-PWA.css?v=3.0-UAT2" />
+<style id="jw-r3-agihan-style">
+/* BB0101 R3 — only Agihan Guru quota workspace. */
+#viewAgihanTugas{overflow:visible;min-width:0}
+#jwAgihanPane_quota .jw-agihan-review{min-width:0}
+#jwAgihanPane_quota .jw-r3-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,280px);gap:14px;align-items:start}
+#jwAgihanPane_quota .jw-r3-main{min-width:0;display:grid;gap:9px;container-type:inline-size}
+#jwAgihanPane_quota .jw-r3-sectionbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+#jwAgihanPane_quota .jw-r3-sidebar{position:sticky;top:var(--jw-r3-offset,125px);min-width:0;background:#fff;border:1px solid var(--a-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px;max-height:calc(100dvh - var(--jw-r3-offset,125px) - 12px)}
+#jwAgihanPane_quota .jw-r3-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:14px;color:#174d42}
+#jwAgihanPane_quota #jwR3TeacherNavCount{font-size:12px;color:#536b62;white-space:nowrap}
+#jwAgihanPane_quota .jw-r3-search-label{font-size:12px;color:#536b62}
+#jwAgihanPane_quota .jw-r3-sidebar input,#jwAgihanPane_quota .jw-r3-quota-filters input,#jwAgihanPane_quota .jw-r3-quota-filters select{border:1px solid #cbdad3;border-radius:8px;background:#fff;padding:8px 10px;font-size:13px;color:#1c342c;width:100%;min-width:0}
+#jwAgihanPane_quota .jw-r3-nav{overflow-y:auto;min-height:0;overscroll-behavior:contain;max-height:55vh;display:flex;flex-direction:column;gap:4px}
+#jwAgihanPane_quota .jw-r3-nav-item{flex:none;display:flex;align-items:center;gap:8px;justify-content:space-between;text-align:left;width:100%;padding:9px 8px;border:1px solid transparent;border-bottom-color:#edf2ef;border-radius:7px;background:white;cursor:pointer;font-size:13px;color:#213b31}
+#jwAgihanPane_quota .jw-r3-nav-item>*{pointer-events:none}
+#jwAgihanPane_quota .jw-r3-nav-name{min-width:0;overflow-wrap:anywhere;font-weight:650;line-height:1.35}
+#jwAgihanPane_quota .jw-r3-nav-name small{display:block;font-size:11px;color:#65796e;font-weight:400;margin-top:4px}
+#jwAgihanPane_quota .jw-r3-nav-item:hover,#jwAgihanPane_quota .jw-r3-nav-item.is-selected{background:#e9f6f0;border-color:#89bca5;color:#125849}
+#jwAgihanPane_quota .jw-r3-nav-item:disabled{opacity:.5;cursor:not-allowed}
+#jwAgihanPane_quota .jw-r3-nav-item:focus-visible{outline:2px solid #136f5c;outline-offset:-2px}
+#jwAgihanPane_quota .jw-agihan-teacher,#jwAgihanPane_quota #jwR3QuotaReview,#jwAgihanPane_quota .jw-r3-workspace{scroll-margin-top:var(--jw-r3-offset,125px)}
+#jwAgihanPane_quota .jw-agihan-teacher.is-open{border:2px solid #26826c}
+#jwAgihanPane_quota .jw-agihan-teacher-name{white-space:normal;overflow-wrap:anywhere}
+#jwAgihanPane_quota .jw-agihan-teacher-head{flex-wrap:wrap}
+@container (max-width:680px){#jwAgihanPane_quota .jw-agihan-quota-main{grid-template-columns:repeat(2,minmax(0,1fr))}#jwAgihanPane_quota .jw-agihan-quota-main .jw-agihan-delete{grid-column:2;justify-self:end}}
+#jwAgihanPane_quota #jwAgihanCoverage{display:flex;flex-direction:column;gap:12px}
+#jwAgihanPane_quota .jw-r3-coverage-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+#jwAgihanPane_quota .jw-r3-metric{padding:11px;background:#f5f9f7;border:1px solid #dce8e1;border-radius:9px;display:grid;gap:5px}
+#jwAgihanPane_quota .jw-r3-metric span{font-size:12px;color:#536b62}
+#jwAgihanPane_quota .jw-r3-metric strong{font-size:22px;font-variant-numeric:tabular-nums;color:#174d42}
+#jwAgihanPane_quota .jw-r3-progress{height:8px;background:#e3ebe6;border-radius:20px;overflow:hidden}
+#jwAgihanPane_quota .jw-r3-progress span{display:block;height:100%;background:#27816b;border-radius:20px}
+#jwAgihanPane_quota .jw-r3-note{font-size:13px;color:#536b62;line-height:1.5}
+#jwAgihanPane_quota .jw-r3-quota-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+#jwAgihanPane_quota .jw-r3-quota-filters label{display:grid;gap:5px;min-width:135px;flex:1;font-size:12px;font-weight:600}
+#jwAgihanPane_quota .jw-r3-quota-filters>span{font-size:12px;color:#536b62;padding:8px 0}
+#jwAgihanPane_quota .jw-r3-table-scroll{overflow-x:auto;border:1px solid #dce8e1;border-radius:9px}
+#jwAgihanPane_quota .jw-r3-quota-table{width:100%;min-width:660px;border-collapse:collapse;font-size:13px;background:white}
+#jwAgihanPane_quota .jw-r3-quota-table th{background:#edf5f1;color:#254b3c;text-align:center;font-weight:700;padding:10px 8px;white-space:nowrap}
+#jwAgihanPane_quota .jw-r3-quota-table td{padding:10px 8px;border-bottom:1px solid #e6ede8;text-align:center;font-variant-numeric:tabular-nums;vertical-align:middle}
+#jwAgihanPane_quota .jw-r3-quota-table td:first-child,#jwAgihanPane_quota .jw-r3-quota-table th:first-child{text-align:left;min-width:180px}
+#jwAgihanPane_quota .jw-r3-quota-table td small{display:block;color:#60766a;font-size:12px;line-height:1.4;margin-top:4px}
+#jwAgihanPane_quota .jw-r3-quota-table .jw-r3-issue{color:#a23b32;font-weight:600}
+#jwAgihanPane_quota .jw-r3-status{font-weight:700;font-size:12px;white-space:normal;color:#9b342e}
+#jwAgihanPane_quota .jw-r3-status.lengkap{color:#17653e}#jwAgihanPane_quota .jw-r3-status.lebih{color:#96630d}
+#jwAgihanPane_quota .jw-r3-extra{border:1px solid #dce8e1;border-radius:9px;padding:12px;display:grid;gap:8px;font-size:13px}
+#jwAgihanPane_quota .jw-r3-extra summary{cursor:pointer;font-weight:700}#jwAgihanPane_quota .jw-r3-extra p{padding:5px 0}
+#jwAgihanPane_quota .jw-r3-related .jw-agihan-muted{font-size:13px;line-height:1.65}
+#jwAgihanPane_quota .jw-r3-extra .jw-agihan-coverage-list{max-height:none}#jwAgihanPane_quota .jw-r3-extra .jw-agihan-coverage-item{grid-template-columns:minmax(120px,1fr) 2fr auto;font-size:12px}#jwAgihanPane_quota .jw-r3-extra .jw-agihan-coverage-item strong{font-size:12px}
+@media(max-width:1000px){#jwAgihanPane_quota .jw-r3-workspace{grid-template-columns:minmax(0,1fr)}#jwAgihanPane_quota .jw-r3-sidebar{grid-row:1;position:static;max-height:none}#jwAgihanPane_quota .jw-r3-nav{max-height:240px}}
+</style>
 </head>
 <body class="min-h-screen text-slate-800 bg-slate-100">
 
@@ -323,11 +374,23 @@
             <div class="jw-agihan-field"><label for="jwAgihanFilter">Paparan</label><select id="jwAgihanFilter" onchange="jwAgihanRenderTeachers()"><option value="all">Semua guru aktif</option><option value="assigned">Ada tugasan</option><option value="empty">Belum ada tugasan</option><option value="homeroom">Guru Kelas</option></select></div>
             <span id="jwAgihanTeacherCount" class="jw-agihan-count"></span>
           </div>
+          <div class="jw-r3-workspace">
+            <div class="jw-r3-main">
+              <div class="jw-r3-sectionbar"><strong>Senarai &amp; tetapan guru</strong><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR3Scroll(document.getElementById('jwR3QuotaReview'))"><i class="fa-solid fa-list-check"></i> Semak Kuota</button></div>
           <div id="jwAgihanTeachers" class="jw-agihan-teacher-list" aria-live="polite"></div>
-          <section class="jw-agihan-review">
-            <div class="jw-agihan-section-head"><h3>Semakan Kuota &amp; Kesediaan Padanan</h3><span class="jw-agihan-muted">Kuota tetap dan Auto · Padanan teori mengikut kelas aktif · Co-Teaching: 2 guru setiap kelas</span></div>
+          <section id="jwR3QuotaReview" class="jw-agihan-review">
+            <div class="jw-agihan-section-head"><h3>Semakan Kuota &amp; Kesediaan Padanan</h3><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR3Scroll(document.querySelector('.jw-r3-workspace'))">Kembali ke Senarai Guru</button></div>
             <div id="jwAgihanCoverage" class="jw-agihan-coverage"></div>
           </section>
+            </div>
+            <aside class="jw-r3-sidebar" aria-label="Direktori guru">
+              <div class="jw-r3-sidebar-head"><strong><i class="fa-solid fa-users" aria-hidden="true"></i> Senarai Guru</strong><span id="jwR3TeacherNavCount"></span></div>
+              <label class="jw-r3-search-label" for="jwR3TeacherSearch">Cari nama penuh guru</label><input type="search" id="jwR3TeacherSearch" placeholder="Nama / ID staf" oninput="jwR3Directory()">
+              <div id="jwR3TeacherNav" class="jw-r3-nav" onclick="jwR3NavClick(event)"></div>
+              <button type="button" class="jw-agihan-btn jw-agihan-btn-light jw-r3-quota-jump" onclick="jwR3Scroll(document.getElementById('jwR3QuotaReview'))">Lihat Semakan Kuota</button>
+            </aside>
+          </div>
+
         </section>
         <section id="jwAgihanPane_history" class="jw-agihan-pane hidden">
           <div class="jw-agihan-panel">
@@ -480,6 +543,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=BB0101-R2-KP27-UAT" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R3-AGIHAN-UI" defer></script>
 </body>
 </html>

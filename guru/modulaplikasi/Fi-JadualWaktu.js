@@ -2769,16 +2769,60 @@ function jwAgihanEligibleHomerooms(r){
   return jwAgihanHomerooms(r.teacherId).filter(c=>years.includes(c.classYear)&&
     (!hasQuota||Number(r.yearQuota[String(c.classYear)]||0)>0)&&(r.strategy!=='TETAP'||(r.fixedClassIds||[]).includes(c.classId)));
 }
-function jwAgihanRenderTeachers(){
-  const wrap=document.getElementById('jwAgihanTeachers');if(!wrap)return;
-  const query=String(document.getElementById('jwAgihanFind')?.value||'').toLowerCase().trim();
-  const filter=document.getElementById('jwAgihanFilter')?.value||'all';
+// BB0101 R3 — presentation-only directory, one expanded teacher, no data mutation.
+function jwR3AllTeachers(){
   const activeIds=new Set(JW_AGIHAN_CORE.staff.map(t=>t.id));
   const inactive=JW_AGIHAN_CORE.historyStaff.filter(t=>!activeIds.has(t.id)&&JW_AGIHAN_CORE.rows.some(r=>r.teacherId===t.id))
     .map(t=>({...t,role:'Tidak aktif — semak penugasan',inactive:true}));
   const known=new Set([...activeIds,...inactive.map(t=>t.id)]);
   const missing=[...new Set(JW_AGIHAN_CORE.rows.map(r=>r.teacherId))].filter(id=>!known.has(id)).map(id=>({id,name:id,role:'Tiada dalam Master_Staf — semak',inactive:true}));
-  const teachers=[...JW_AGIHAN_CORE.staff,...inactive,...missing].sort(jwAgihanTeacherOrder).filter(t=>{
+  return [...JW_AGIHAN_CORE.staff,...inactive,...missing].sort(jwAgihanTeacherOrder);
+}
+function jwR3Offset(){const pane=document.getElementById('jwAgihanPane_quota'),top=document.querySelector('.jw-topbar');if(pane)pane.style.setProperty('--jw-r3-offset',Math.ceil(top?.getBoundingClientRect().height||0)+12+'px');}
+function jwR3Scroll(el){jwR3Offset();if(el)el.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start',inline:'nearest'});}
+function jwR3OpenTeacher(id){
+  if(!jwR3AllTeachers().some(t=>t.id===id)||!JW_AGIHAN_CORE.subjectSet)return;
+  const f=document.getElementById('jwAgihanFind'),g=document.getElementById('jwAgihanFilter');
+  // The directory is complete even when the original list is filtered. Reveal the target first.
+  if(f)f.value='';if(g)g.value='all';
+  JW_AGIHAN_CORE.openTeachers.clear();JW_AGIHAN_CORE.openTeachers.add(id);
+  jwAgihanRenderTeachers();
+  const article=[...document.querySelectorAll('#jwAgihanTeachers [data-teacher-id]')].find(e=>e.dataset.teacherId===id);
+  if(article){article.querySelector('.jw-agihan-expand')?.focus({preventScroll:true});requestAnimationFrame(()=>jwR3Scroll(article));}
+}
+function jwR3Directory(){
+  const list=document.getElementById('jwR3TeacherNav');if(!list)return;
+  const scroll=list.scrollTop,q=(document.getElementById('jwR3TeacherSearch')?.value||'').trim().toLowerCase();
+  const all=jwR3AllTeachers(),shown=all.filter(t=>(t.name+' '+t.id).toLowerCase().includes(q));
+  const esc=jwAgihanEscape,active=[...JW_AGIHAN_CORE.openTeachers].at(-1);
+  const html=shown.map(t=>{const rows=jwAgihanRowsFor(t.id),hours=rows.map(jwAgihanEstimate),n=hours.reduce((a,b)=>a+(b||0),0),unknown=hours.some(x=>x===null);return `<button type="button" class="jw-r3-nav-item ${t.id===active?'is-selected':''}" data-nav-teacher="${esc(t.id)}" aria-pressed="${t.id===active}" ${JW_AGIHAN_CORE.subjectSet?'':'disabled'}><span class="jw-r3-nav-name">${esc(t.name)}<small>${t.inactive?'Tidak aktif · ':''}${rows.length?rows.length+' agihan · '+n+(unknown?'+':'')+' waktu':'Belum ada agihan'}</small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>`;}).join('')||'<p class="jw-agihan-muted">Tiada guru sepadan.</p>';
+  // Keep existing directory buttons mounted: editing a numeric field commits on blur,
+  // which can re-render while the user is in the middle of clicking the next teacher.
+  const tpl=document.createElement('template');tpl.innerHTML=html;
+  if(!shown.length)list.innerHTML=html;
+  else{
+    const previous=new Map([...list.querySelectorAll('[data-nav-teacher]')].map(b=>[b.dataset.navTeacher,b]));
+    const desired=[...tpl.content.children].map(fresh=>{
+      const node=previous.get(fresh.dataset.navTeacher);if(!node)return fresh;
+      node.className=fresh.className;node.setAttribute('aria-pressed',fresh.getAttribute('aria-pressed'));node.disabled=fresh.disabled;
+      if(node.innerHTML!==fresh.innerHTML)node.innerHTML=fresh.innerHTML;return node;
+    });
+    const wanted=new Set(desired);[...list.children].filter(node=>!wanted.has(node)).forEach(node=>node.remove());
+    desired.forEach((node,i)=>{if(list.children[i]!==node)list.insertBefore(node,list.children[i]||null);});
+  }
+  list.scrollTop=scroll;
+  const count=document.getElementById('jwR3TeacherNavCount');if(count)count.textContent=shown.length+' / '+all.length+' guru';
+}
+function jwR3NavClick(event){const button=event.target.closest('[data-nav-teacher]');if(button&&!button.disabled)jwR3OpenTeacher(button.dataset.navTeacher);}
+function jwAgihanRenderTeachers(){
+  const wrap=document.getElementById('jwAgihanTeachers');if(!wrap)return;
+  jwR3Offset();
+  const query=String(document.getElementById('jwAgihanFind')?.value||'').toLowerCase().trim();
+  const filter=document.getElementById('jwAgihanFilter')?.value||'all';
+  // Legacy reload/recall/error paths can request several open panels; keep the latest target.
+  const last=[...JW_AGIHAN_CORE.openTeachers].at(-1);JW_AGIHAN_CORE.openTeachers.clear();if(last)JW_AGIHAN_CORE.openTeachers.add(last);
+  jwR3Directory();
+  const teachers=jwR3AllTeachers().filter(t=>{
     const rows=jwAgihanRowsFor(t.id);
     const rooms=jwAgihanHomerooms(t.id);
     return (!query||(t.name+' '+t.id+' '+rooms.map(c=>c.className).join(' ')).toLowerCase().includes(query))&&
@@ -2841,12 +2885,12 @@ function jwAgihanRowHTML(r){
   </div>`;
 }
 function jwAgihanToggleTeacher(id){
-  if(JW_AGIHAN_CORE.openTeachers.has(id))JW_AGIHAN_CORE.openTeachers.delete(id);else JW_AGIHAN_CORE.openTeachers.add(id);
-  jwAgihanRenderTeachers();
+  const wasOpen=JW_AGIHAN_CORE.openTeachers.has(id);JW_AGIHAN_CORE.openTeachers.clear();
+  if(!wasOpen)return jwR3OpenTeacher(id);jwAgihanRenderTeachers();
 }
 function jwAgihanAddRow(id){
   JW_AGIHAN_CORE.rows.push({teacherId:id,subjectId:'',choiceId:'',scope:'T1',count:1,yearQuota:{},strategy:'AUTO',fixedClassIds:[],homeroom:false,note:''});
-  JW_AGIHAN_CORE.openTeachers.add(id);jwAgihanSetDirty(true);jwAgihanRenderTeachers();jwAgihanRenderStats();jwAgihanRenderCoverage();
+  JW_AGIHAN_CORE.openTeachers.clear();JW_AGIHAN_CORE.openTeachers.add(id);jwAgihanSetDirty(true);jwAgihanRenderTeachers();jwAgihanRenderStats();jwAgihanRenderCoverage();
 }
 function jwAgihanChangeRow(idx,field,value){
   const r=JW_AGIHAN_CORE.rows[idx];if(!r||r.relation?.role==='SECOND')return;
@@ -2978,30 +3022,35 @@ function jwAgihanCoverageAudit(core){
   });
   return {groups:result.sort((a,b)=>a.label.localeCompare(b.label,'ms')),invalid};
 }
+// BB0101 R3 — read-only coverage presentation. Existing max-flow audit remains authoritative.
+const JW_R3_COVER={year:'all',status:'all',query:''};
+function jwR3CoverageChange(key,value){JW_R3_COVER[key]=value;jwAgihanRenderCoverage();}
 function jwAgihanRenderCoverage(){
   const el=document.getElementById('jwAgihanCoverage');if(!el)return;
   if(!JW_AGIHAN_CORE.subjects.length){el.innerHTML='<div class="jw-agihan-empty">Aktifkan Tetapan Subjek CORE untuk menyemak kuota kelas.</div>';return;}
-  const audit=jwAgihanCoverageAudit(JW_AGIHAN_CORE),groups=audit.groups.filter(g=>g.required>0||g.supplied>0||g.issues.length);
+  const audit=jwAgihanCoverageAudit(JW_AGIHAN_CORE),groups=audit.groups.filter(g=>g.required>0||g.supplied>0||g.issues.length),esc=jwAgihanEscape;
   const total=groups.reduce((n,g)=>n+g.required,0),supplied=groups.reduce((n,g)=>n+g.supplied,0),matched=groups.reduce((n,g)=>n+g.matched,0),complete=groups.filter(g=>g.feasible).length;
   const missingPra=JW_AGIHAN_CORE.subjects.some(s=>s.year===0)&&!jwAgihanYearClasses(0).length;
-  const ok=groups.length>0&&complete===groups.length&&!audit.invalid.length&&!missingPra;
   const label={lengkap:'Mencukupi',kurang:'Kurang',lebih:'Lebihan',konflik:'Konflik skop / rekod'};
-  const css={lengkap:'lengkap',kurang:'kurang',lebih:'lebih',konflik:'kurang'};
-  let html=`<details class="jw-agihan-coverage-year" style="grid-column:1/-1" open><summary><strong>1. Kecukupan Kuota Mengikut Konfigurasi Subjek</strong><span>${complete}/${groups.length} konfigurasi mencukupi · ${supplied}/${total} kuota sah diisi · ${matched}/${total} boleh dipadankan${audit.invalid.length?' · '+audit.invalid.length+' baris perlu semakan':''}</span></summary><div class="jw-agihan-coverage-list"><div class="jw-agihan-muted">${ok?'Kuota mencukupi dan padanan kelas secara teori boleh dibuat.':'Semak kekurangan, lebihan atau konflik skop di bawah.'} Semakan ini tidak menetapkan kelas sebenar atau menjamin jadual bebas konflik masa / pairing tetap / pautan subjek.</div>`;
-  html+=groups.map(g=>`<div class="jw-agihan-coverage-item"><strong>${jwAgihanEscape(g.label)}</strong><span>${g.supplied}/${g.required} kuota · ${g.matched} boleh dipadankan${g.shortage?' · kurang '+g.shortage:''}${g.excess?' · lebih '+g.excess:''}${g.unmatched?' · '+g.unmatched+' tidak boleh dipadankan':''}${g.issues.length?' · '+jwAgihanEscape(g.issues[0]):''}</span><em class="jw-agihan-status is-${css[g.status]}">${label[g.status]}</em></div>`).join('');
-  if(audit.invalid.length)html+=`<div class="jw-agihan-muted">Baris tidak sah dikecualikan: ${audit.invalid.slice(0,8).map(jwAgihanEscape).join(' · ')}${audit.invalid.length>8?' · dan '+(audit.invalid.length-8)+' lagi':''}</div>`;
-  html+='</div></details>';
-  for(let year=0;year<=6;year++){
-    const rows=groups.flatMap(g=>g.years.filter(y=>y.year===year&&y.required>0).map(y=>({...y,g})));
-    if(!rows.length)continue;
-    const exact=rows.filter(r=>r.g.feasible&&r.flex===0).length,auto=rows.filter(r=>r.g.feasible&&r.flex>0).length,review=rows.length-exact-auto;
-    html+=`<details class="jw-agihan-coverage-year" ${year===1?'open':''}><summary><strong>${jwYearLabel(year)}</strong><span>${exact+auto}/${rows.length} kuota mencukupi · ${auto} Auto · ${review} perlu semakan</span></summary><div class="jw-agihan-coverage-list">`;
-    html+=rows.map(r=>{const ready=r.g.feasible,auto=r.flex>0;return `<div class="jw-agihan-coverage-item"><strong>${jwAgihanEscape(r.g.label)}</strong><span>${r.exact} kuota ditetapkan${auto?' · '+r.flex+' kuota Auto (contoh padanan)':''} · ${r.matched}/${r.required} boleh dipadankan${!ready?' · semak keseluruhan skop':''}</span><em class="jw-agihan-status is-${ready?'lengkap':'kurang'}">${ready?(auto?'Cukup · Auto':'Cukup'):'Semak'}</em></div>`;}).join('');
-    html+='</div></details>';
-  }
-  html+=jwF2AuditHTML(JW_AGIHAN_CORE);
-  html+=jw3LinkedQuotaHTML(JW_AGIHAN_CORE);
-  el.innerHTML=(missingPra?'<div class="jw-agihan-empty">Kelas Prasekolah aktif tidak dikesan. Semak Master_Kelas_Bilik.</div>':'')+html;
+  const order={konflik:0,kurang:1,lebih:2,lengkap:3};
+  const all=JW_R3_COVER.year==='all',year=Number(JW_R3_COVER.year);
+  const rows=groups.flatMap(g=>all?[{g,required:g.required,supplied:g.supplied,matched:g.matched,status:g.status,scope:g.years.filter(y=>y.required>0).map(y=>jwYearLabel(y.year)).join(', ')}]:g.years.filter(y=>y.year===year&&y.required>0).map(y=>({g,required:y.required,supplied:y.exact,matched:y.matched,flex:y.flex,status:g.feasible?'lengkap':g.status==='konflik'?'konflik':y.matched<y.required?'kurang':g.status==='lengkap'?'konflik':g.status,scope:jwYearLabel(y.year)})));
+  const q=JW_R3_COVER.query.toLowerCase().trim(),visible=rows.filter(r=>(JW_R3_COVER.status==='all'||(JW_R3_COVER.status==='review'?r.status!=='lengkap':r.status===JW_R3_COVER.status))&&(!q||(r.g.label+' '+r.scope).toLowerCase().includes(q))).sort((a,b)=>order[a.status]-order[b.status]||a.g.label.localeCompare(b.g.label,'ms'));
+  // Preserve search focus and caret across render.
+  const focused=document.activeElement?.id,search=document.getElementById('jwR3QuotaSearch'),caret=search?.selectionStart;
+  const opt=(v,t,sel)=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(t)}</option>`;
+  const pct=total?Math.round(matched*100/total):0;
+  const cards=[['Konfigurasi mencukupi',complete+' / '+groups.length],['Kuota sah diisi',supplied+' / '+total],['Boleh dipadankan',matched+' / '+total],['Belum boleh dipadankan',Math.max(0,total-matched)],['Baris tidak sah',audit.invalid.length]];
+  let html=`<div class="jw-r3-coverage-summary">${cards.map(([t,v])=>`<div class="jw-r3-metric"><span>${esc(t)}</span><strong>${esc(v)}</strong></div>`).join('')}</div><div class="jw-r3-progress" role="progressbar" aria-label="Kuota boleh dipadankan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div><p class="jw-r3-note">${pct}% kuota boleh dipadankan secara teori. Ini bukan pengesahan pairing, pautan subjek atau konflik masa. Ringkasan di atas merangkumi semua tahun.</p>`;
+  if(missingPra)html+='<div class="jw-agihan-empty">Kelas Prasekolah aktif tidak dikesan. Semak Master_Kelas_Bilik.</div>';
+  html+=`<div class="jw-r3-quota-filters"><label>Tahun<select id="jwR3QuotaYear" onchange="jwR3CoverageChange('year',this.value)">${opt('all','Semua konfigurasi',JW_R3_COVER.year)}${[0,1,2,3,4,5,6].map(y=>opt(y,jwYearLabel(y),JW_R3_COVER.year)).join('')}</select></label><label>Status<select id="jwR3QuotaStatus" onchange="jwR3CoverageChange('status',this.value)">${[['all','Semua status'],['review','Perlu semakan'],['kurang','Kurang'],['lebih','Lebihan'],['konflik','Konflik'],['lengkap','Mencukupi']].map(([v,t])=>opt(v,t,JW_R3_COVER.status)).join('')}</select></label><label>Cari subjek<input type="search" id="jwR3QuotaSearch" value="${esc(JW_R3_COVER.query)}" placeholder="Nama subjek" oninput="jwR3CoverageChange('query',this.value)"></label><span>${visible.length} / ${rows.length} konfigurasi</span></div>`;
+  if(!all)html+='<p class="jw-r3-note">Kuota ditetapkan = kuota khusus tahun. Auto ialah contoh padanan merentas tahun, bukan agihan kelas muktamad. Status mengambil kira keseluruhan konfigurasi.</p>';
+  html+=`<div class="jw-r3-table-scroll"><table class="jw-r3-quota-table"><thead><tr><th>Konfigurasi subjek / kohort</th><th>Perlu</th><th>${all?'Diisi':'Ditetapkan'}</th>${all?'':'<th>Auto</th>'}<th>Padanan</th><th>Baki padanan</th><th>Status</th></tr></thead><tbody>${visible.map(r=>{const g=r.g,delta=r.required-r.matched;return `<tr><td><strong>${esc(g.label)}</strong><small>${esc(r.scope)}</small>${g.issues.length?`<small class="jw-r3-issue">${g.issues.map(esc).join(' · ')}</small>`:''}${all&&(g.shortage||g.excess||g.unmatched)?`<small class="jw-r3-issue">${g.shortage?'Kurang kuota '+g.shortage+' · ':''}${g.excess?'Lebih kuota '+g.excess+' · ':''}${g.unmatched?'Tidak dipadankan '+g.unmatched:''}</small>`:''}</td><td>${r.required}</td><td>${r.supplied}</td>${all?'':`<td>${r.flex||0}</td>`}<td>${r.matched}</td><td class="${delta?'jw-r3-issue':''}">${delta}</td><td><span class="jw-r3-status ${r.status}">${esc(label[r.status])}</span></td></tr>`;}).join('')||`<tr><td colspan="${all?6:7}">Tiada konfigurasi sepadan.</td></tr>`}</tbody></table></div>`;
+  if(audit.invalid.length)html+=`<details class="jw-r3-extra" open><summary>Baris tidak sah (${audit.invalid.length}) — dikecualikan daripada kiraan</summary><div>${audit.invalid.map(x=>`<p>${esc(x)}</p>`).join('')}</div></details>`;
+  html+=`<div class="jw-r3-extra"><div class="jw-r3-related">${jwF2AuditHTML(JW_AGIHAN_CORE)}</div>${jw3LinkedQuotaHTML(JW_AGIHAN_CORE)}</div>`;
+  el.innerHTML=html;
+  if(focused==='jwR3QuotaSearch'){const n=document.getElementById(focused);n?.focus({preventScroll:true});try{if(caret!==null&&caret!==undefined)n?.setSelectionRange(caret,caret);}catch(e){}}
+  else if(focused==='jwR3QuotaYear'||focused==='jwR3QuotaStatus')document.getElementById(focused)?.focus({preventScroll:true});
 }
 function jwAgihanErrors(){
   const errors=[],bySub=new Map(JW_AGIHAN_CORE.subjects.map(s=>[s.id+'|'+s.year,s]));
@@ -3028,7 +3077,7 @@ function jwAgihanErrorPopup(errors){
   errors.forEach(x=>document.querySelector(`[data-quota-row="${x.index}"]`)?.classList.add('is-error'));
   jwAgihanNotice(errors.map(x=>x.text).slice(0,5).join(' • '),true);
   const id=JW_AGIHAN_CORE.rows[errors[0]?.index]?.teacherId;
-  if(id){JW_AGIHAN_CORE.openTeachers.add(id);document.getElementById('jwAgihanFind').value='';
+  if(id){JW_AGIHAN_CORE.openTeachers.clear();JW_AGIHAN_CORE.openTeachers.add(id);document.getElementById('jwAgihanFind').value='';
     document.getElementById('jwAgihanFilter').value='all';jwAgihanRenderTeachers();
     errors.forEach(x=>document.querySelector(`[data-quota-row="${x.index}"]`)?.classList.add('is-error'));
     document.querySelector(`[data-quota-row="${errors[0].index}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});
@@ -3061,7 +3110,7 @@ async function jwAgihanRefreshMetadata(){
 }
 function jwAgihanOpenError(e){
   const text=String(e.message||e);const m=text.match(/BARIS\[(\d+)(?:,\d+)?\]/);
-  if(m){const idx=Number(m[1])-1,r=JW_AGIHAN_CORE.rows[idx];if(r){JW_AGIHAN_CORE.openTeachers.add(r.teacherId);jwAgihanRenderTeachers();
+  if(m){const idx=Number(m[1])-1,r=JW_AGIHAN_CORE.rows[idx];if(r){jwR3OpenTeacher(r.teacherId);
     document.querySelector(`[data-quota-row="${idx}"]`)?.classList.add('is-error');}}
   return jwAgihanDialog({title:'Tindakan belum berjaya',text,icon:'error'});
 }
