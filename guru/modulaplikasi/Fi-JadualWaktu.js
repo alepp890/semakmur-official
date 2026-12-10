@@ -3486,3 +3486,68 @@ async function jw101AgihanDraft(){
  if(!await jwAgihanConfirm('Salin cadangan KSSR dari LIVE 2026?','Gantikan editor Agihan sahaja, bukan set tersimpan. Tahun 1 belum diisi. Semua guru, kelas, pasangan dan pautan 2027 perlu disahkan.','Buka cadangan'))return;
  try{await jwAgihanReload(true);if(!JW_AGIHAN_CORE.loaded)throw Error('Agihan belum sedia.');const r=await jwAgihanRequest('fiJW101AgihanPreview',{},true);if(!r.success||r.subjectSetId!==JW_AGIHAN_CORE.subjectSet?.id)throw Error('Tetapan Subjek berubah. Muat semula.');JW_AGIHAN_CORE.rows=jwGridClone(r.rows);JW_AGIHAN_CORE.currentId='';JW_AGIHAN_CORE.needsResave=false;document.getElementById('jwAgihanYear').value=2027;document.getElementById('jwAgihanSetName').value='Cadangan Agihan KP2027';jwAgihanSetDirty(true);jwAgihanRenderAll();await Swal.fire('Cadangan sahaja',r.rows.length+' baris KSSR/PRA; '+r.issues.length+' isu pemetaan. Liputan guru-kelas '+r.coverage.reduce((n,x)=>n+x.provided,0)+'/'+r.coverage.reduce((n,x)=>n+x.required,0)+'. Kekurangan: '+(r.coverage.filter(x=>x.provided!==x.required).map(x=>(x.year===0?'PRA':'Y'+x.year)+' '+x.code+' '+x.provided+'/'+x.required).join('; ')||'Tiada')+'. Tahun 1 kosong. Semak audit liputan dan pasangan sebelum simpan.','info');}catch(e){Swal.fire('BB0101',e.message,'error');}
 }
+
+// BB-0101 R4 — salinan kerja Agihan ke fail peribadi; BUKAN set rasmi.
+// Tiada panggilan backend atau localStorage. Semua syarat Simpan Versi kekal.
+function jwR4DraftSnapshot(){
+  const s=JW_AGIHAN_CORE;
+  if(!s.loaded||s.loading||!s.subjectSet?.id||!fiJWAuthContext?.uid)throw Error('Agihan atau sesi pengguna belum sedia.');
+  return {schema:1,type:'SEMAKMUR_AGIHAN_DRAF',uid:fiJWAuthContext.uid,savedAt:new Date().toISOString(),
+    name:document.getElementById('jwAgihanSetName').value,year:Number(document.getElementById('jwAgihanYear').value),
+    subjectSetId:s.subjectSet.id,rows:JSON.parse(JSON.stringify(s.rows))};
+}
+function jwR4DraftValidate(d){
+  const s=JW_AGIHAN_CORE;
+  if(!s.loaded||s.loading||!s.subjectSet?.id||!fiJWAuthContext?.uid)throw Error('Agihan atau sesi pengguna belum sedia.');
+  if(!d||d.schema!==1||d.type!=='SEMAKMUR_AGIHAN_DRAF'||!Array.isArray(d.rows)||d.rows.length>5000)throw Error('Format fail draf tidak sah.');
+  if(d.uid!==fiJWAuthContext.uid)throw Error('Draf ini milik akaun lain. Gunakan akaun asal.');
+  if(d.subjectSetId!==s.subjectSet.id||Number(d.year)!==Number(s.subjectSet.year))throw Error('Sesi atau Tetapan Subjek berbeza. Aktifkan semula versi Subjek yang sepadan sebelum membuka draf.');
+  if(typeof d.name!=='string'||d.name.length>100)throw Error('Nama draf tidak sah.');
+  // Validasi bentuk fail sahaja, bukan kesempurnaan kuota, pairing atau skop.
+  // ID dipakai dalam handler HTML sedia ada; elak aksara yang boleh memecahkan handler.
+  const safeId=x=>typeof x==='string'&&x.length<=300&&!/[<>&'"\\\x00-\x1f\x7f]/.test(x);
+  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  const fields=['id','teacherId','subjectId','choiceId','code','scope','strategy'];
+  const arrFields=['fixedClassIds','settingIds'];
+  const rows=d.rows.map((r,i)=>{
+    const fail=()=>{throw Error('Struktur baris '+(i+1)+' tidak sah. Draf semasa tidak diganti.');};
+    if(!obj(r)||!safeId(r.teacherId)||!r.teacherId||!fields.every(k=>r[k]===undefined||safeId(r[k])))fail();
+    if(r.count!==undefined&&r.count!==null&&(typeof r.count!=='number'||!Number.isFinite(r.count)))fail();
+    if(r.yearQuota!==undefined&&(!obj(r.yearQuota)||!Object.entries(r.yearQuota).every(([k,v])=>/^[0-6]$/.test(k)&&(v===null||typeof v==='number'&&Number.isFinite(v)))))fail();
+    if(!arrFields.every(k=>r[k]===undefined||Array.isArray(r[k])&&r[k].every(safeId)))fail();
+    if(r.configurationYears!==undefined&&(!Array.isArray(r.configurationYears)||!r.configurationYears.every(y=>Number.isInteger(y)&&y>=0&&y<=6)))fail();
+    if(r.relation!=null&&(!obj(r.relation)||!safeId(r.relation.id)||!['PAIR','LINK'].includes(r.relation.type)||!['MAIN','SECOND'].includes(r.relation.role)))fail();
+    if(r.note!==undefined&&(typeof r.note!=='string'||r.note.length>10000))fail();
+    const copy={};for(const k of [...fields,...arrFields,'count','yearQuota','configurationYears','coTeaching','homeroom','needsReview','note','relation'])if(Object.hasOwn(r,k))copy[k]=r[k];
+    // Baris belum lengkap boleh disimpan dan dibuka; jangan baiki kuota secara senyap.
+    return copy;
+  });
+  return {name:d.name,year:Number(d.year),rows};
+}
+function jwR4SaveDraftFile(){
+  try{
+    document.activeElement?.blur();
+    const d=jwR4DraftSnapshot();
+    const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='SeMAKMUR_Agihan_Draf_'+d.year+'_'+d.savedAt.replace(/[:.]/g,'-')+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    jwAgihanNotice('Permintaan muat turun draf '+d.rows.length+' baris dihantar. Pastikan fail JSON ada dalam Downloads. Draf bukan versi aktif; jangan padam fail.',false);
+  }catch(e){jwAgihanNotice(e.message,true);}
+}
+async function jwR4LoadDraftFile(input){
+  const f=input.files?.[0];input.value='';if(!f)return;
+  try{
+    if(f.size>5*1024*1024)throw Error('Fail draf terlalu besar (maksimum 5 MB).');
+    const d=JSON.parse(await f.text()),v=jwR4DraftValidate(d);
+    if(!await jwAgihanConfirm('Buka draf Agihan?',`${v.rows.length} baris daripada fail akan menggantikan editor sahaja. Simpan salinan editor semasa terlebih dahulu jika diperlukan. Set aktif dan versi tersimpan tidak berubah.`,'Buka Draf'))return;
+    // Semak semula selepas dialog untuk mengelak pertukaran set subjek semasa menunggu.
+    const fresh=jwR4DraftValidate(d),s=JW_AGIHAN_CORE;
+    const old={rows:s.rows,currentId:s.currentId,dirty:s.dirty,needsResave:s.needsResave,open:[...s.openTeachers],name:document.getElementById('jwAgihanSetName').value,year:document.getElementById('jwAgihanYear').value};
+    try{
+      s.rows=fresh.rows;s.currentId='';s.needsResave=false;s.openTeachers.clear();
+      document.getElementById('jwAgihanSetName').value=fresh.name;document.getElementById('jwAgihanYear').value=fresh.year;
+      jwAgihanSetDirty(true);jwAgihanRenderAll();jwAgihanTab('quota');
+      jwAgihanNotice('Draf '+fresh.rows.length+' baris dibuka. Konflik yang masih ada mesti dibetulkan sebelum Simpan Versi. Belum aktif.',false);
+    }catch(e){s.rows=old.rows;s.currentId=old.currentId;s.needsResave=old.needsResave;s.openTeachers.clear();old.open.forEach(x=>s.openTeachers.add(x));document.getElementById('jwAgihanSetName').value=old.name;document.getElementById('jwAgihanYear').value=old.year;jwAgihanSetDirty(old.dirty);try{jwAgihanRenderAll();}catch(_){}throw e;}
+  }catch(e){jwAgihanNotice('Draf tidak dibuka: '+e.message,true);}
+}

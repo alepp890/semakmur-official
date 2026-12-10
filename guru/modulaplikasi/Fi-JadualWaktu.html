@@ -364,6 +364,9 @@
             <div class="jw-agihan-toolbar-buttons">
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw101AgihanDraft()">Cadangan Agihan 2027 (UAT)</button>
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwAgihanNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
+              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR4SaveDraftFile()"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (Fail)</button>
+              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR4DraftInput').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (Fail)</button>
+              <input id="jwR4DraftInput" type="file" accept=".json,application/json" hidden onchange="jwR4LoadDraftFile(this)">
               <button id="jwAgihanBtnSave" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jwAgihanSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
               <button id="jwAgihanBtnActivate" type="button" class="jw-agihan-btn jw-agihan-btn-outline" onclick="jwAgihanActivate()" disabled><i class="fa-solid fa-check"></i> Aktifkan Set</button>
             </div>
@@ -543,6 +546,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=BB0101-R3-AGIHAN-UI" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R4-AGIHAN-DRAF" defer></script>
 </body>
 </html>
