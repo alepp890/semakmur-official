@@ -188,7 +188,7 @@
         <section id="jwGridPanel_controller" class="bg-white p-4 lg:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <div class="flex flex-wrap justify-between gap-3">
             <div><h3 class="font-extrabold text-lg text-slate-800">Controller Grid Masa</h3></div>
-            <button onclick="jwGridSaveController()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-floppy-disk"></i> Simpan Controller</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('controller')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_controller').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_controller" type="file" accept=".json,application/json" hidden onchange="jwR7Import('controller',this)">            <button onclick="jwGridSaveController()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-floppy-disk"></i> Simpan Controller</button>
           </div>
           <div class="jw-grid-controller-stats">
             <label>Jam mula persekolahan (lalai)
@@ -225,7 +225,7 @@
             <div class="flex gap-2 flex-wrap">
               <button onclick="jwGridEditAsCopy()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-pen"></i> Edit Grid</button>
               <button onclick="jwGridCancelEdit()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-xmark"></i> Batal</button>
-              <button onclick="simpanGridMasa()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-box-archive"></i> Simpan Versi Grid</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('grid')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_grid').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_grid" type="file" accept=".json,application/json" hidden onchange="jwR7Import('grid',this)">              <button onclick="simpanGridMasa()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-box-archive"></i> Simpan Versi Grid</button>
               <button onclick="jwGridApplyActive()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-circle-check"></i> Aktifkan Grid</button>
             </div>
           </div>
@@ -274,7 +274,7 @@
             <span id="jwSubjectSelectedLabel" class="jw-grid-active-inline">Belum ada Tetapan Subjek Aktif</span>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwSubjectNew()"><i class="fa-solid fa-plus-circle"></i> Tetapan Baharu</button>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw101SubjectDraft()">Draf Subjek KP2027 (UAT)</button>
-            <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Aktifkan</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('subject')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_subject').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_subject" type="file" accept=".json,application/json" hidden onchange="jwR7Import('subject',this)">            <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Aktifkan</button>
           </div>
         </div>
         <p id="jwSubjectStatus" class="jw-subject-status" role="status" aria-live="polite"></p>
@@ -466,8 +466,8 @@
             <div class="jw-agihan-field jw-agihan-year"><label for="jwConYear">Sesi</label><input id="jwConYear" readonly type="number" title="Sesi Tetapan Subjek CORE aktif"></div>
             <div class="jw-agihan-toolbar-buttons">
               <button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jwConNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
-              <button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw3Preset()"><i class="fa-solid fa-sliders"></i> Isi Tetapan Sekolah</button>
-              <button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jwConSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
+              <button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jwR7SchoolPreset()"><i class="fa-solid fa-sliders"></i> Isi Constraints 2027 R7</button>
+<button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR7Export('constraints')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR7File_constraints').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_constraints" type="file" accept=".json,application/json" hidden onchange="jwR7Import('constraints',this)">              <button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jwConSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
               <button id="jwConActivate" class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jwConActivate()" disabled><i class="fa-solid fa-check"></i> Aktifkan Set</button>
             </div>
           </div>
@@ -482,6 +482,7 @@
               <div class="jw-con-checklist">
                 <label class="jw-agihan-check jw-con-check"><input id="jwConBalance" type="checkbox" checked onchange="jwConDirty()"><span><strong>Seimbangkan beban mengajar sepanjang minggu</strong><small>Keutamaan sangat tinggi · 30 waktu / 5 hari = sasaran 6 waktu sehari.</small></span></label>
                 <label class="jw-agihan-check jw-con-check"><input id="jwConCover" type="checkbox" checked onchange="jwConDirty()"><span><strong>Minimum satu sesi PdPc setiap hari</strong><small>Wajib bersyarat · jika bilangan sesi dan kekangan wajib membenarkan. Jika tidak, maksimumkan liputan hari dan laporkan pengecualian.</small></span></label>
+                <label class="jw-agihan-check jw-con-check"><input id="jwR7StrictCover" type="checkbox" onchange="jwConDirty()"><span><strong>Liputan hari ketat (R7)</strong><small>Jika sasaran minimum hari tidak dapat dipenuhi, laporkan sebagai ralat, bukan pengecualian automatik. Had individu seperti GB dikekalkan.</small></span></label>
               </div>
               <p class="jw-con-info"><i class="fa-solid fa-circle-info"></i><span>Semakan mengikut masa sebenar. Rehat kelas lain tidak bermaksud guru sedang berehat.</span></p>
             </section>
@@ -515,7 +516,7 @@
 
       <!-- ================= 5. ENJIN GENERATOR & GRID ================= -->
       <div id="viewGeneratorConsole" class="space-y-6">
-        <div class="jw-agihan-core jw-con-core"><div class="jw-agihan-pane space-y-3"><div class="jw-agihan-quota-row jw3-sim"><div class="jw3-toolbar"><div><h2 class="font-display font-extrabold text-lg">Pengurusan Jadual Waktu</h2><p class="jw-agihan-muted">Jadual rasmi mengikut tarikh kuat kuasa.</p></div><button id="jw3Run" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jw3RunSimulation()"><i class="fa-solid fa-wand-magic-sparkles"></i> Jana Jadual Baharu</button></div><p id="jw3Status" role="status" class="jw-agihan-muted">Memuatkan jadual rasmi…</p><div id="jw3Output" class="space-y-3"></div></div></div></div>
+        <div class="jw-agihan-core jw-con-core"><div class="jw-agihan-pane space-y-3"><div class="jw-agihan-quota-row jw3-sim"><div class="jw3-toolbar"><div><h2 class="font-display font-extrabold text-lg">Pengurusan Jadual Waktu</h2><p class="jw-agihan-muted">Jadual rasmi mengikut tarikh kuat kuasa.</p></div><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR7Export('generator')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR7File_generator').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_generator" type="file" accept=".json,application/json" hidden onchange="jwR7Import('generator',this)"><button id="jw3Run" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jw3RunSimulation()"><i class="fa-solid fa-wand-magic-sparkles"></i> Jana Jadual Baharu</button></div><p id="jw3Status" role="status" class="jw-agihan-muted">Memuatkan jadual rasmi…</p><div id="jw3Output" class="space-y-3"></div></div></div></div>
         <div class="hidden" aria-hidden="true"><button id="btnShuffleJW" type="button" disabled></button><button id="btnGenerateJW" type="button" disabled></button></div>
         <div id="boxClashReport" class="hidden bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 toolbar-no-print">
           <div class="flex items-center justify-between border-b pb-2">
@@ -554,6 +555,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=BB0101-R5-KONFLIK-NAMA" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R7-DRAF-CONSTRAINTS" defer></script>
 </body>
 </html>
