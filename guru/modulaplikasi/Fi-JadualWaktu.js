@@ -2790,12 +2790,62 @@ function jwR3OpenTeacher(id){
   const article=[...document.querySelectorAll('#jwAgihanTeachers [data-teacher-id]')].find(e=>e.dataset.teacherId===id);
   if(article){article.querySelector('.jw-agihan-expand')?.focus({preventScroll:true});requestAnimationFrame(()=>jwR3Scroll(article));}
 }
+// BB-0101 R5: surface allocation issues on teacher names. Not a timetable clash checker.
+let JW_R5_SERVER=null;
+function jwR5ConflictMap(){
+  const core=JW_AGIHAN_CORE, map=new Map();
+  if(!core.subjectSet||!core.subjects.length)return map;
+  const add=(id,msg)=>{if(!id)return; if(!map.has(id))map.set(id,new Set());map.get(id).add(msg);};
+  const rowIssue=(index,msg)=>add(core.rows[index]?.teacherId,msg);
+  for(const e of jwAgihanErrors())rowIssue(e.index,e.text);
+  const a=jwAgihanCoverageAudit(core), fromText=msg=>{const m=String(msg).match(/^Baris (\d+):/i);if(m)rowIssue(Number(m[1])-1,msg);};
+  a.invalid.forEach(fromText);
+  for(const g of a.groups){
+    g.issues.forEach(fromText);
+    // Shared quota conflicts cannot reliably be attributed to a single teacher.
+    if(g.excess>0||g.unmatched>0){
+      core.rows.filter(r=>r.choiceId===g.id).forEach(r=>add(r.teacherId,'Semakan bersama: '+g.label+' — '+(g.excess>0?'lebihan '+g.excess+' kuota':'padanan belum selesai ('+g.unmatched+' kuota)')));
+    }
+  }
+  const rels=new Map();
+  for(const r of core.rows){if(!r.relation)continue;const id=r.relation.id;if(!rels.has(id))rels.set(id,[]);rels.get(id).push(r);}
+  for(const g of rels.values()){
+    const a=g.find(r=>r.relation.role==='MAIN'),b=g.find(r=>r.relation.role==='SECOND');
+    const valid=g.length===2&&a&&b&&a.relation.type===b.relation.type&&jwF2Sig(a)===jwF2Sig(b)&&
+      (a.relation.type==='PAIR'?a.coTeaching&&b.coTeaching&&a.choiceId===b.choiceId&&a.teacherId!==b.teacherId:a.code==='PJ'&&b.code==='PK'&&!a.coTeaching&&!b.coTeaching&&a.teacherId===b.teacherId);
+    if(!valid)g.forEach(r=>add(r.teacherId,'Hubungan pairing / pautan tidak sepadan.'));
+  }
+  const eligible=r=>jwAgihanYears(r.scope).filter(y=>!Object.keys(r.yearQuota||{}).length||Number(r.yearQuota[y])>0);
+  for(const rule of (core.constraints?.rules?.specific||[]).filter(r=>r.type==='LINKED_CO')){
+    const roots=core.rows.filter(r=>r.choiceId===rule.mainChoiceId);
+    const label=id=>core.subjects.find(s=>s.id===id)?.label||id;
+    for(const id of new Set(roots.map(r=>r.teacherId))){
+      const own=roots.filter(r=>r.teacherId===id), need=own.reduce((n,r)=>n+Number(r.count||0),0);
+      for(const child of rule.linkedChoiceIds||[]){
+        const childRows=core.rows.filter(r=>r.teacherId===id&&r.choiceId===child), got=childRows.reduce((n,r)=>n+Number(r.count||0),0);
+        if(got<need)add(id,'Pautan '+label(child)+': '+got+' daripada '+need+' kuota guru utama.');
+        else for(const r of own){const ys=eligible(r);const possible=childRows.filter(q=>eligible(q).some(y=>ys.includes(y))).reduce((n,q)=>n+Number(q.count||0),0);if(possible<Number(r.count))add(id,'Pautan '+label(child)+': kuota tidak cukup dalam '+jwAgihanScopeLabel(r.scope)+'.');}
+      }
+    }
+  }
+  if(core.constraints?.rules?.linkPJPK){
+    for(const r of core.rows.filter(r=>r.code==='PJ'&&!jwAgihanYears(r.scope).every(y=>y===1))){
+      const ys=eligible(r).filter(y=>y!==1), matches=core.rows.filter(q=>q.teacherId===r.teacherId&&q.code==='PK'&&eligible(q).some(y=>ys.includes(y))), got=matches.reduce((n,q)=>n+Number(q.count||0),0);
+      if(got<Number(r.count)&&!jwAgihanYears(r.scope).includes(1))add(r.teacherId,'Pautan PJ–PK: kuota PK tidak mencukupi dalam skop PJ.');
+    }
+  }
+  if(JW_R5_SERVER&&JW_R5_SERVER.signature===JSON.stringify(core.rows))for(const index of JW_R5_SERVER.indexes)rowIssue(index,JW_R5_SERVER.text);
+  return map;
+}
+function jwR5IssueText(map,id){return [...(map.get(id)||[])].join(' • ');}
+function jwR5IssueFilter(){jwR3Directory();}
 function jwR3Directory(){
   const list=document.getElementById('jwR3TeacherNav');if(!list)return;
   const scroll=list.scrollTop,q=(document.getElementById('jwR3TeacherSearch')?.value||'').trim().toLowerCase();
-  const all=jwR3AllTeachers(),shown=all.filter(t=>(t.name+' '+t.id).toLowerCase().includes(q));
+  const all=jwR3AllTeachers(),issues=jwR5ConflictMap(),only=!!document.getElementById('jwR5ConflictOnly')?.checked,shown=all.filter(t=>(t.name+' '+t.id).toLowerCase().includes(q)&&(!only||issues.has(t.id)));
+  const counter=document.getElementById('jwR5ConflictCount');if(counter){counter.textContent=issues.size+' guru perlu semakan';counter.classList.toggle('is-conflict',issues.size>0);}
   const esc=jwAgihanEscape,active=[...JW_AGIHAN_CORE.openTeachers].at(-1);
-  const html=shown.map(t=>{const rows=jwAgihanRowsFor(t.id),hours=rows.map(jwAgihanEstimate),n=hours.reduce((a,b)=>a+(b||0),0),unknown=hours.some(x=>x===null);return `<button type="button" class="jw-r3-nav-item ${t.id===active?'is-selected':''}" data-nav-teacher="${esc(t.id)}" aria-pressed="${t.id===active}" ${JW_AGIHAN_CORE.subjectSet?'':'disabled'}><span class="jw-r3-nav-name">${esc(t.name)}<small>${t.inactive?'Tidak aktif · ':''}${rows.length?rows.length+' agihan · '+n+(unknown?'+':'')+' waktu':'Belum ada agihan'}</small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>`;}).join('')||'<p class="jw-agihan-muted">Tiada guru sepadan.</p>';
+  const html=shown.map(t=>{const rows=jwAgihanRowsFor(t.id),hours=rows.map(jwAgihanEstimate),n=hours.reduce((a,b)=>a+(b||0),0),unknown=hours.some(x=>x===null);return `<button type="button" class="jw-r3-nav-item ${t.id===active?'is-selected':''} ${issues.has(t.id)?'is-conflict':''}" data-nav-teacher="${esc(t.id)}" title="${esc(jwR5IssueText(issues,t.id))}" aria-pressed="${t.id===active}" ${JW_AGIHAN_CORE.subjectSet?'':'disabled'}><span class="jw-r3-nav-name">${esc(t.name)}${issues.has(t.id)?`<small class="jw-r5-conflict-detail">${esc(jwR5IssueText(issues,t.id))}</small>`:''}<small>${t.inactive?'Tidak aktif · ':''}${rows.length?rows.length+' agihan · '+n+(unknown?'+':'')+' waktu':'Belum ada agihan'}</small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>`;}).join('')||'<p class="jw-agihan-muted">Tiada guru sepadan.</p>';
   // Keep existing directory buttons mounted: editing a numeric field commits on blur,
   // which can re-render while the user is in the middle of clicking the next teacher.
   const tpl=document.createElement('template');tpl.innerHTML=html;
@@ -2804,7 +2854,7 @@ function jwR3Directory(){
     const previous=new Map([...list.querySelectorAll('[data-nav-teacher]')].map(b=>[b.dataset.navTeacher,b]));
     const desired=[...tpl.content.children].map(fresh=>{
       const node=previous.get(fresh.dataset.navTeacher);if(!node)return fresh;
-      node.className=fresh.className;node.setAttribute('aria-pressed',fresh.getAttribute('aria-pressed'));node.disabled=fresh.disabled;
+      node.className=fresh.className;node.setAttribute('aria-pressed',fresh.getAttribute('aria-pressed'));node.title=fresh.title;node.disabled=fresh.disabled;
       if(node.innerHTML!==fresh.innerHTML)node.innerHTML=fresh.innerHTML;return node;
     });
     const wanted=new Set(desired);[...list.children].filter(node=>!wanted.has(node)).forEach(node=>node.remove());
@@ -2822,6 +2872,7 @@ function jwAgihanRenderTeachers(){
   // Legacy reload/recall/error paths can request several open panels; keep the latest target.
   const last=[...JW_AGIHAN_CORE.openTeachers].at(-1);JW_AGIHAN_CORE.openTeachers.clear();if(last)JW_AGIHAN_CORE.openTeachers.add(last);
   jwR3Directory();
+  const issues=jwR5ConflictMap();
   const teachers=jwR3AllTeachers().filter(t=>{
     const rows=jwAgihanRowsFor(t.id);
     const rooms=jwAgihanHomerooms(t.id);
@@ -2836,11 +2887,11 @@ function jwAgihanRenderTeachers(){
     const roomNames=jwAgihanHomerooms(t.id).map(c=>c.className).join(', ');
     const roleBadge=roomNames?` <span class="jw-agihan-tag" style="padding:1px 5px" title="${jwAgihanEscape('Guru Kelas · '+roomNames)}">Guru Kelas · ${jwAgihanEscape(roomNames)}</span>`:'';
     const periods=rows.map(jwAgihanEstimate),unknown=periods.some(v=>v===null),total=periods.reduce((s,v)=>s+(v||0),0);
-    return `<article class="jw-agihan-teacher ${open?'is-open':''} ${t.inactive?'is-inactive':''}" data-teacher-id="${jwAgihanEscape(t.id)}">
+    return `<article class="jw-agihan-teacher ${open?'is-open':''} ${t.inactive?'is-inactive':''} ${issues.has(t.id)?'jw-r5-teacher-conflict':''}" data-teacher-id="${jwAgihanEscape(t.id)}">
       <div class="jw-agihan-teacher-head">
         <button type="button" class="jw-agihan-expand" onclick="jwAgihanToggleTeacher('${jwAgihanEscape(t.id)}')" aria-expanded="${open}">
           <i class="fa-solid fa-chevron-${open?'down':'right'}" aria-hidden="true"></i>
-          <span class="jw-agihan-teacher-name">${jwAgihanEscape(t.name)}<small>${roleBadge}${roleBadge?' · ':''}${jwAgihanEscape(t.id)} · ${jwAgihanEscape(t.role)}</small></span>
+          <span class="jw-agihan-teacher-name">${jwAgihanEscape(t.name)}${issues.has(t.id)?` <small class="jw-r5-conflict-detail">${jwAgihanEscape(jwR5IssueText(issues,t.id))}</small>`:''}<small>${roleBadge}${roleBadge?' · ':''}${jwAgihanEscape(t.id)} · ${jwAgihanEscape(t.role)}</small></span>
         </button>
         <div class="jw-agihan-teacher-metrics"><span>${rows.length} subjek/agihan</span><strong>${rows.length?(unknown?`${total}+`:total)+' waktu anggaran':'Belum ditetapkan'}</strong></div>
         ${t.inactive?'<span class="jw-agihan-tag jw-agihan-tag-muted">Tidak Aktif</span>':`<button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwAgihanAddRow('${jwAgihanEscape(t.id)}')"><i class="fa-solid fa-plus"></i> Subjek</button>`}
@@ -3073,16 +3124,11 @@ function jwAgihanErrors(){
   });return errors;
 }
 function jwAgihanErrorPopup(errors){
-  document.querySelectorAll('[data-quota-row]').forEach(el=>el.classList.remove('is-error'));
-  errors.forEach(x=>document.querySelector(`[data-quota-row="${x.index}"]`)?.classList.add('is-error'));
-  jwAgihanNotice(errors.map(x=>x.text).slice(0,5).join(' • '),true);
+  const named=errors.map(e=>{const r=JW_AGIHAN_CORE.rows[e.index],name=JW_AGIHAN_CORE.staff.find(t=>t.id===r?.teacherId)?.name||r?.teacherId||'Agihan';return name+' — '+e.text;});
+  jwAgihanNotice(named.slice(0,5).join(' • '),true);
   const id=JW_AGIHAN_CORE.rows[errors[0]?.index]?.teacherId;
-  if(id){JW_AGIHAN_CORE.openTeachers.clear();JW_AGIHAN_CORE.openTeachers.add(id);document.getElementById('jwAgihanFind').value='';
-    document.getElementById('jwAgihanFilter').value='all';jwAgihanRenderTeachers();
-    errors.forEach(x=>document.querySelector(`[data-quota-row="${x.index}"]`)?.classList.add('is-error'));
-    document.querySelector(`[data-quota-row="${errors[0].index}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});
-  }
-  return jwAgihanDialog({title:'Semak kuota guru',html:`<div class="jw-agihan-dialog-errors">${errors.slice(0,8).map(x=>`<p>${jwAgihanEscape(x.text)}</p>`).join('')}</div>`,icon:'warning'});
+  if(id)jwR3OpenTeacher(id);else jwAgihanRenderTeachers();
+  return jwAgihanDialog({title:'Semak kuota guru',html:`<div class="jw-agihan-dialog-errors">${named.map(x=>`<p>${jwAgihanEscape(x)}</p>`).join('')}</div>`,icon:'warning'});
 }
 async function jwAgihanNew(){
   if(JW_AGIHAN_CORE.dirty&&!(await jwAgihanConfirm('Buka set baharu?','Perubahan yang belum disimpan akan hilang.','Set Baharu')))return;
@@ -3109,9 +3155,9 @@ async function jwAgihanRefreshMetadata(){
   jwAgihanSetDirty(JW_AGIHAN_CORE.dirty);jwAgihanRenderTeachers();jwAgihanRenderHistory();jwAgihanRenderTakeover();jwAgihanRenderPlan();
 }
 function jwAgihanOpenError(e){
-  const text=String(e.message||e);const m=text.match(/BARIS\[(\d+)(?:,\d+)?\]/);
-  if(m){const idx=Number(m[1])-1,r=JW_AGIHAN_CORE.rows[idx];if(r){jwR3OpenTeacher(r.teacherId);
-    document.querySelector(`[data-quota-row="${idx}"]`)?.classList.add('is-error');}}
+  const text=String(e.message||e),indexes=[...text.matchAll(/BARIS\[([\d,\s]+)\]/gi)].flatMap(m=>m[1].split(',').map(x=>Number(x.trim())-1)).filter(i=>Number.isInteger(i)&&JW_AGIHAN_CORE.rows[i]);
+  if(indexes.length){JW_R5_SERVER={signature:JSON.stringify(JW_AGIHAN_CORE.rows),indexes,text};jwR3OpenTeacher(JW_AGIHAN_CORE.rows[indexes[0]].teacherId);}
+  else jwAgihanRenderTeachers();
   return jwAgihanDialog({title:'Tindakan belum berjaya',text,icon:'error'});
 }
 async function jwAgihanActivate(){

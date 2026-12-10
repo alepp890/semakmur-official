@@ -84,6 +84,14 @@
 #jwAgihanPane_quota .jw-r3-related .jw-agihan-muted{font-size:13px;line-height:1.65}
 #jwAgihanPane_quota .jw-r3-extra .jw-agihan-coverage-list{max-height:none}#jwAgihanPane_quota .jw-r3-extra .jw-agihan-coverage-item{grid-template-columns:minmax(120px,1fr) 2fr auto;font-size:12px}#jwAgihanPane_quota .jw-r3-extra .jw-agihan-coverage-item strong{font-size:12px}
 @media(max-width:1000px){#jwAgihanPane_quota .jw-r3-workspace{grid-template-columns:minmax(0,1fr)}#jwAgihanPane_quota .jw-r3-sidebar{grid-row:1;position:static;max-height:none}#jwAgihanPane_quota .jw-r3-nav{max-height:240px}}
+
+/* BB-0101 R5 — status guru, bukan perubahan data. */
+#jwAgihanPane_quota .jw-r3-nav-item.is-conflict{background:#fff4f3;border-color:#e8a49e;color:#a32020}
+#jwAgihanPane_quota .jw-r3-nav-item.is-conflict.is-selected{outline:2px solid #b52a2a;outline-offset:-2px}
+#jwAgihanPane_quota .jw-r5-teacher-conflict .jw-agihan-teacher-name,#jwAgihanPane_quota .jw-r5-conflict-detail,#jwAgihanPane_quota #jwR5ConflictCount.is-conflict{color:#a32020!important;font-weight:650}
+#jwAgihanPane_quota .jw-r5-conflict-detail{font-size:11px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+#jwAgihanPane_quota .jw-r5-conflict-filter{display:flex;align-items:center;gap:7px;font-size:12px;flex-wrap:wrap}
+#jwAgihanPane_quota .jw-r5-conflict-filter input{width:auto;min-width:auto;accent-color:#a32020}
 </style>
 </head>
 <body class="min-h-screen text-slate-800 bg-slate-100">
@@ -389,7 +397,7 @@
             <aside class="jw-r3-sidebar" aria-label="Direktori guru">
               <div class="jw-r3-sidebar-head"><strong><i class="fa-solid fa-users" aria-hidden="true"></i> Senarai Guru</strong><span id="jwR3TeacherNavCount"></span></div>
               <label class="jw-r3-search-label" for="jwR3TeacherSearch">Cari nama penuh guru</label><input type="search" id="jwR3TeacherSearch" placeholder="Nama / ID staf" oninput="jwR3Directory()">
-              <div id="jwR3TeacherNav" class="jw-r3-nav" onclick="jwR3NavClick(event)"></div>
+              <div class="jw-r5-conflict-filter"><label><input id="jwR5ConflictOnly" type="checkbox" onchange="jwR5IssueFilter()"> Guru bermasalah sahaja</label><span id="jwR5ConflictCount" aria-live="polite"></span></div><div id="jwR3TeacherNav" class="jw-r3-nav" onclick="jwR3NavClick(event)"></div>
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light jw-r3-quota-jump" onclick="jwR3Scroll(document.getElementById('jwR3QuotaReview'))">Lihat Semakan Kuota</button>
             </aside>
           </div>
@@ -546,6 +554,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=BB0101-R4-AGIHAN-DRAF" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R5-KONFLIK-NAMA" defer></script>
 </body>
 </html>
