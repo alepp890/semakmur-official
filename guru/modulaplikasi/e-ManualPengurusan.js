@@ -130,7 +130,9 @@ async function fiManualRequest(request) {
     let CURRENT_JK_FILTER = 'Semua';
     let currentDetailStafId = '';
 
-    let statePengurusanKelas = {}; 
+    let statePengurusanKelas = {};
+    // BB-0102: penyelaras tersimpan dipilih secara eksplisit; kosong = ikut guru kelas pertama.
+    let statePenyelarasAliran = Object.create(null); 
     let stateBilikKhas = {};      
     let kumpulanBertugasState = {}; 
     let statePenghantaranRph = {};
@@ -1124,6 +1126,7 @@ async function fiManualRequest(request) {
 
     function hydrateStateFromPerananData() {
       statePengurusanKelas = {};
+      statePenyelarasAliran = Object.create(null);
       stateBilikKhas = {};
       kumpulanBertugasState = Object.fromEntries(v4ActiveGroups().map(g=>[Number(g.Nombor_Kumpulan),[]]));
       statePenghantaranRph = {};
@@ -1148,6 +1151,11 @@ async function fiManualRequest(request) {
           if (!statePengurusanKelas[skop]) statePengurusanKelas[skop] = { gk: '', gpk: '' };
           if (peranan === 'Guru Kelas') statePengurusanKelas[skop].gk = idStaf;
           if (peranan === 'Guru Pembantu') statePengurusanKelas[skop].gpk = idStaf;
+        }
+
+        if (jk === 'Pengurusan Aliran' && peranan === 'Penyelaras Aliran') {
+          const match = skop.match(/^Aliran\s+(.+)$/i);
+          if (match) statePenyelarasAliran[match[1].trim()] = idStaf;
         }
 
         if (jk === 'Pengurusan Bilik Khas') {
@@ -2337,6 +2345,42 @@ async function fiManualRequest(request) {
       ));
     }
 
+    // Gunakan susunan kelas asal, sama seperti auto sebelum BB-0102.
+    function bb102StreamMap(classes){
+      const map=Object.create(null);
+      classes.forEach(k=>{const key=getStreamKey(k.Nama_Lokasi);(map[key]||(map[key]=[])).push(k.Nama_Lokasi);});
+      return map;
+    }
+    function bb102StreamTeacher(key, firstClass){
+      return statePenyelarasAliran[key] || (statePengurusanKelas[firstClass]||{}).gk || '';
+    }
+    function bb102UpdateStream(key,val){
+      const classes=ALL_LOKASI.filter(l=>String(l.Kategori||'').toLowerCase()==='kelas'&&String(l.Status||'Aktif').toLowerCase()==='aktif');
+      if(!Object.prototype.hasOwnProperty.call(bb102StreamMap(classes),key))return;
+      if(val&&!v51AssignableTeachers().some(g=>g.ID_Staf===val)){
+        Swal.fire('Guru tidak layak','Sila pilih guru aktif yang bukan pentadbir sekolah.','warning');renderTableKelas();return;
+      }
+      if((statePenyelarasAliran[key]||'')!==val){
+        if(val)statePenyelarasAliran[key]=val;else delete statePenyelarasAliran[key];
+        markManualV3Dirty();
+      }
+      renderTableKelas();
+    }
+    function bb102StreamOptions(key,firstClass,teachers){
+      const saved=statePenyelarasAliran[key]||'';
+      const autoId=(statePengurusanKelas[firstClass]||{}).gk||'';
+      const autoTeacher=teachers.find(g=>g.ID_Staf===autoId);
+      const autoLabel=autoTeacher?autoTeacher.Nama_Penuh:('Guru Kelas '+firstClass+' (belum diisi / perlu semak)');
+      let opts=`<option value="" ${saved?'':'selected'}>Auto: ${manualV3Escape(autoLabel)}</option>`;
+      teachers.forEach(g=>{opts+=`<option value="${manualV3Escape(g.ID_Staf)}" ${saved===g.ID_Staf?'selected':''}>${manualV3Escape(g.Nama_Penuh)}</option>`;});
+      if(saved&&!teachers.some(g=>g.ID_Staf===saved))opts+=`<option selected value="${manualV3Escape(saved)}">⚠ ${manualV3Escape(manualV3StaffName(saved))} (perlu semak)</option>`;
+      return `<select aria-label="Penyelaras Aliran ${manualV3Escape(key)}" data-stream="${manualV3Escape(key)}" onchange="bb102UpdateStream(this.dataset.stream,this.value)" class="w-full p-2 border border-slate-200 rounded-xl bg-white font-semibold text-xs text-slate-800">${opts}</select><div class="mt-1 text-[10px] font-medium ${saved?'text-rose-700':'text-slate-500'}">${saved?'Pilihan tersimpan / manual':'Auto · ikut guru kelas '+manualV3Escape(firstClass)}</div>`;
+    }
+    function bb102StreamPrintRows(classes){
+      const map=bb102StreamMap(classes);
+      return Object.keys(map).map(key=>{const id=bb102StreamTeacher(key,map[key][0]);return ['Aliran '+key,id?manualV3StaffName(id):'BELUM DIISI'];});
+    }
+
     function v51ValidateAssignments(module){
       const allowed=new Set(v51AssignableTeachers().map(s=>s.ID_Staf));
       const problems=[];
@@ -2349,6 +2393,10 @@ async function fiManualRequest(request) {
           if(st.gk && st.gk===st.gpk)problems.push(name+': Guru Kelas dan Guru Pembantu tidak boleh sama.');
           if(st.gk){if(owners.has(st.gk))problems.push(name+': Guru Kelas sama seperti '+owners.get(st.gk)+'.');else owners.set(st.gk,name);}
         });
+      }
+      if(module==='semua'||module==='kelas'){
+        const map=bb102StreamMap(ALL_LOKASI.filter(l=>String(l.Kategori||'').toLowerCase()==='kelas'&&String(l.Status||'Aktif').toLowerCase()==='aktif'));
+        Object.keys(map).forEach(key=>{const id=bb102StreamTeacher(key,map[key][0]);if(id&&!allowed.has(id))problems.push('Aliran '+key+': Penyelaras bukan staf aktif yang layak.');});
       }
       if(module==='semua'||module==='bilik'){
         ALL_LOKASI.filter(l=>String(l.Kategori||'').toLowerCase()==='bilik khas'&&String(l.Status||'Aktif').toLowerCase()==='aktif').forEach(l=>{
@@ -2372,12 +2420,7 @@ async function fiManualRequest(request) {
         return;
       }
 
-      const streamMap = {};
-      senaraiKelas.forEach(k => {
-        const streamKey = getStreamKey(k.Nama_Lokasi);
-        if (!streamMap[streamKey]) streamMap[streamKey] = [];
-        streamMap[streamKey].push(k.Nama_Lokasi);
-      });
+      const streamMap = bb102StreamMap(senaraiKelas);
 
       tbody.innerHTML = '';
       senaraiKelas.forEach((k, idx) => {
@@ -2385,9 +2428,7 @@ async function fiManualRequest(request) {
         const streamKey = getStreamKey(namaKelas);
         const kelasPertamaAliran = streamMap[streamKey][0];
 
-        const idGuruKelasPertama = (statePengurusanKelas[kelasPertamaAliran] || {}).gk || '';
-        const objGuruPenyelaras = sortedGuru.find(g => g.ID_Staf === idGuruKelasPertama);
-        const namaPenyelarasAliran = objGuruPenyelaras ? `${objGuruPenyelaras.Nama_Penuh}` : '<span class="text-slate-400 italic">Auto: Guru Kelas ' + kelasPertamaAliran + '</span>';
+        const namaPenyelarasAliran = namaKelas===kelasPertamaAliran ? bb102StreamOptions(streamKey,kelasPertamaAliran,sortedGuru) : '';
 
         const currentGk = (statePengurusanKelas[namaKelas] || {}).gk || '';
         const currentGpk = (statePengurusanKelas[namaKelas] || {}).gpk || '';
@@ -2531,12 +2572,7 @@ async function fiManualRequest(request) {
       const tahunAktif = document.getElementById('selTahunAktif')?.value || '2026';
 
       const senaraiKelas = ALL_LOKASI.filter(l => String(l.Kategori || '').toLowerCase() === 'kelas' && String(l.Status||'Aktif').toLowerCase()==='aktif');
-      const streamMap = {};
-      senaraiKelas.forEach(k => {
-        const key = getStreamKey(k.Nama_Lokasi);
-        if (!streamMap[key]) streamMap[key] = [];
-        streamMap[key].push(k.Nama_Lokasi);
-      });
+      const streamMap = bb102StreamMap(senaraiKelas);
 
       senaraiKelas.forEach(k => {
         const namaKelas = k.Nama_Lokasi;
@@ -2571,15 +2607,15 @@ async function fiManualRequest(request) {
 
       Object.keys(streamMap).forEach(stKey => {
         const kelasPertama = streamMap[stKey][0];
-        const idGuruKelasPertama = (statePengurusanKelas[kelasPertama] || {}).gk;
-        if (idGuruKelasPertama) {
+        const idPenyelaras = bb102StreamTeacher(stKey,kelasPertama);
+        if (idPenyelaras) {
           payloadBatch.push({
             kategori_pengurusan: 'Pentadbiran',
             jk_induk: 'Pengurusan Sekolah',
             nama_jawatankuasa: 'Pengurusan Aliran',
             peranan: 'Penyelaras Aliran',
             skop_tugas_kelas: `Aliran ${stKey}`,
-            id_staf: idGuruKelasPertama,
+            id_staf: idPenyelaras,
             tahun: tahunAktif,
             status: 'Aktif'
           });
@@ -2693,6 +2729,7 @@ async function fiManualRequest(request) {
         }
       }
       if(!await manualV3ConfirmSave(scopes,payloadBatch,modulDipilih==='semua'?'Semua Pengurusan Sekolah':modulDipilih.toUpperCase()))return;
+      if(String(tahunAktif)!==manualV3Year()||String(tahunAktif)!==MANUAL73_LOADED_YEAR)return;
       const payload = {
         action: 'savePerananStafV2', target_year: tahunAktif,
         allow_empty: payloadBatch.length === 0,
@@ -4216,6 +4253,7 @@ window.v4PrintManualBook=async function(){
   });
   const kelas=ALL_LOKASI.filter(l=>String(l.Kategori||'').toLowerCase()==='kelas'&&String(l.Status||'Aktif').toLowerCase()==='aktif');
   add('Pengurusan Kelas','Pengurusan Kelas',table(['Kelas','Guru Kelas','Guru Pembantu'],kelas.map(x=>{const z=statePengurusanKelas[x.Nama_Lokasi]||{};return [x.Nama_Lokasi,z.gk?manualV3StaffName(z.gk):'BELUM DIISI',z.gpk?manualV3StaffName(z.gpk):'—'];})),'','kelas');
+  add('Penyelaras Aliran','Pengurusan Kelas',table(['Aliran','Penyelaras Aliran'],bb102StreamPrintRows(kelas)),'','kelas');
   const events=ALL_TAKWIM.filter(x=>String(x.Status||'Aktif').toLowerCase()==='aktif'&&String(x.Tarikh_Mula||'').slice(0,4)===year).sort((a,b)=>String(a.Tarikh_Mula).localeCompare(String(b.Tarikh_Mula)));
   add('Takwim Persekolahan','Takwim Persekolahan',table(['Tarikh','Jenis','Aktiviti','Unit'],events.map(x=>[x.Tarikh_Mula,x.Jenis,x.Tajuk,x.Unit])),'','takwim');
   const order=v83BookOrder(year),rank=new Map(['cover','toc',...order].map((k,i)=>[k,i]));
