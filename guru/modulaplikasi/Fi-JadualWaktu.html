@@ -119,6 +119,7 @@
           <div class="jw-grid-compact-actions">
             <span id="jwGridSourceBadge" class="jw-grid-source" aria-label="Sumber data">Semak sumber…</span>
             <span id="jwGridActiveChoice" class="jw-grid-active-inline" aria-live="polite">Belum memilih Grid Persediaan Aktif</span>
+            <button onclick="jw101GridDraft()" class="jw-grid-button jw-grid-button--soft">Draf Grid KP2027 (UAT)</button>
             <button onclick="jwGridCreateNew()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-plus-circle" aria-hidden="true"></i> Tambah Grid Masa</button>
           </div>
         </div>
@@ -151,6 +152,7 @@
             <tbody id="jwCtrlTypeRows"></tbody>
           </table></div>
           <div class="flex items-center justify-between gap-3 flex-wrap">
+            <button onclick="jwGridAddKP27Rehat()" class="jw-grid-button jw-grid-button--soft">+ Rehat KP2027 (35 min)</button>
             <button onclick="jwGridNewType()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-plus"></i> Tambah Jenis Slot</button>
             <button onclick="jwGridUseLatestController()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-arrow-right-arrow-left"></i> Terapkan Controller pada Grid yang Diedit</button>
           </div>
@@ -212,6 +214,7 @@
           <div class="jw-subject-actions">
             <span id="jwSubjectSelectedLabel" class="jw-grid-active-inline">Belum ada Tetapan Subjek Aktif</span>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwSubjectNew()"><i class="fa-solid fa-plus-circle"></i> Tetapan Baharu</button>
+            <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw101SubjectDraft()">Draf Subjek KP2027 (UAT)</button>
             <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Aktifkan</button>
           </div>
         </div>
@@ -308,6 +311,7 @@
             <div class="jw-agihan-field"><label for="jwAgihanSetName">Nama Set Agihan</label><input id="jwAgihanSetName" type="text" maxlength="100" placeholder="Contoh: Agihan Pengajaran Sesi 2027" oninput="jwAgihanMarkDirty()"></div>
             <div class="jw-agihan-field jw-agihan-year"><label for="jwAgihanYear">Sesi</label><input id="jwAgihanYear" type="number" min="2020" max="2100" oninput="jwAgihanSessionChanged()"></div>
             <div class="jw-agihan-toolbar-buttons">
+              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw101AgihanDraft()">Cadangan Agihan 2027 (UAT)</button>
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwAgihanNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
               <button id="jwAgihanBtnSave" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jwAgihanSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
               <button id="jwAgihanBtnActivate" type="button" class="jw-agihan-btn jw-agihan-btn-outline" onclick="jwAgihanActivate()" disabled><i class="fa-solid fa-check"></i> Aktifkan Set</button>
@@ -476,6 +480,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=3.1B-LIVE-CLEAN" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R2-KP27-UAT" defer></script>
 </body>
 </html>
