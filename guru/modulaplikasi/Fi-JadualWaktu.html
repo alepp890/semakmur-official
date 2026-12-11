@@ -93,6 +93,25 @@
 #jwAgihanPane_quota .jw-r5-conflict-filter{display:flex;align-items:center;gap:7px;font-size:12px;flex-wrap:wrap}
 #jwAgihanPane_quota .jw-r5-conflict-filter input{width:auto;min-width:auto;accent-color:#a32020}
 </style>
+<style id="jw-r11-style">
+/* Main navigation: official setup and separate fixed schedule, clear selected state. */
+#jw-main-tablist{display:flex;gap:6px;align-items:center;flex-wrap:wrap;overflow:visible}
+#jw-main-tablist .jw-module-tab{min-height:42px;white-space:nowrap;font-size:13px}
+#jw-main-tablist #jw-tab-pra{border-left:3px solid #167d8d;margin-left:8px;padding-left:14px}
+#jw-main-tablist .jw-module-tab[hidden],#pra11CandidateBox[hidden]{display:none!important}
+.jw-pra11{font-size:13px;color:#071b2b;min-width:0}
+.pra11-head,.pra11-fields,.pra11-source,.pra11-actions,.pra11-history,.pra11-totals{background:#fff;border:1px solid #d9e3e6;border-radius:12px;padding:14px}
+.pra11-head,.pra11-source{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pra11-head h2{font-size:22px;font-weight:750;margin:2px 0 5px}.pra11-head small{font-size:12px;font-weight:700;color:#167d8d;letter-spacing:.05em}.pra11-head p,.pra11-source p,.pra11-help{font-size:13px;line-height:1.5;color:#52636e}
+.pra11-fields{display:grid;grid-template-columns:100px minmax(150px,1fr) 180px minmax(200px,2fr);gap:12px}
+.pra11-fields label{display:grid;gap:5px;font-weight:600}.pra11-fields input,.pra11-fields select,.pra11-history select{padding:8px;border:1px solid #c6d7dc;border-radius:7px;min-width:0;width:100%;background:white;font-size:13px}
+.pra11-status{padding:11px 14px;border-radius:9px;background:#e9f5f6;border:1px solid #b9e4e8;line-height:1.5}.pra11-status.is-error{background:#fff0ec;border-color:#d99f91;color:#8c2820}
+.pra11-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pra11-actions button:disabled{opacity:.45;cursor:not-allowed}.pra11-history .pra11-actions{border:0;padding:12px 0}.pra11-history select{flex:1;min-width:150px}.pra11-history summary{font-weight:700;cursor:pointer}
+.pra11-scroll{overflow-x:auto;background:white;border:1px solid #cddce0;border-radius:12px;overscroll-behavior-x:contain}
+.pra11-table{border-collapse:separate;border-spacing:0;width:100%;min-width:1100px;table-layout:fixed}.pra11-table th,.pra11-table td{border-right:1px solid #d9e3e6;border-bottom:1px solid #d9e3e6;padding:8px;text-align:center;vertical-align:middle}.pra11-table th{background:#071b2b;color:white;font-size:13px;font-weight:650}.pra11-table th small{display:block;color:#b9e4e8;font-size:13px}.pra11-table th:first-child{width:95px}.pra11-table tbody th{position:sticky;left:0;z-index:1;background:#e9f1f2;color:#071b2b}.pra11-table td select{width:100%;min-height:39px;border-radius:7px;border:1px solid #bfcdd1;padding:5px 3px;font-size:13px;background:transparent;color:#071b2b;font-weight:650;text-align:center}.pra11-table td[data-act="BM"],.pra11-table td[data-act="MT"]{background:#dce9f6}.pra11-table td[data-act="BI"]{background:#e0f0d7}.pra11-table td[data-act="REHAT"]{background:#eef0f2}.pra11-table td[data-act="PAI"]{background:#fae6aa}.pra11-lock{background:#fae6aa;color:#614a00;border:1px solid #dfc175;border-radius:7px;padding:6px 3px;line-height:1.4;overflow-wrap:anywhere}.pra11-lock small{display:block;font-size:13px}.pra11-part{font-size:13px;color:#52636e;display:block;padding:3px}.pra11-totals{display:flex;gap:8px;flex-wrap:wrap}.pra11-total{min-width:98px;flex:1;background:#f4f8f8;border-radius:8px;padding:9px}.pra11-total b{display:block;font-size:18px}.pra11-total.diff{background:#fff5df}.pra11-help{padding:0 8px}.pra11-history-row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e1eaeb;padding:9px 0}.pra11-history-row small{color:#52636e;font-size:13px}
+@media(max-width:900px){.pra11-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#jw-main-tablist{flex-wrap:nowrap;overflow-x:auto;max-width:100%}#jw-main-tablist .jw-module-tab{flex-shrink:0}.pra11-scroll{max-width:100%}}
+</style>
+
 </head>
 <body class="min-h-screen text-slate-800 bg-slate-100">
 
@@ -139,20 +158,21 @@
       <nav class="jw-module-navigation" aria-label="Bahagian Fi-JadualWaktu">
         <div id="jw-main-tablist" class="jw-module-tabs" role="tablist" aria-label="Menu Jadual Waktu">
           <button id="jw-tab-grid" type="button" role="tab" aria-selected="false" aria-controls="viewGridMasa" data-jw-view="viewGridMasa" onclick="switchView('viewGridMasa', this)" class="nav-tab jw-module-tab">
-            <i class="fa-solid fa-clock" aria-hidden="true"></i><span>Grid Masa</span>
+            <i class="fa-solid fa-clock" aria-hidden="true"></i><span>1 · Grid Masa</span>
           </button>
           <button id="jw-tab-subjek" type="button" role="tab" aria-selected="false" aria-controls="viewMasterSubjek" data-jw-view="viewMasterSubjek" onclick="switchView('viewMasterSubjek', this)" class="nav-tab jw-module-tab">
-            <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Tetapan Subjek</span>
+            <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>2 · Subjek</span>
           </button>
           <button id="jw-tab-agihan" type="button" role="tab" aria-selected="false" aria-controls="viewAgihanTugas" data-jw-view="viewAgihanTugas" onclick="switchView('viewAgihanTugas', this)" class="nav-tab jw-module-tab">
-            <i class="fa-solid fa-users-gear" aria-hidden="true"></i><span>Agihan Guru</span>
+            <i class="fa-solid fa-users-gear" aria-hidden="true"></i><span>3 · Agihan Guru</span>
           </button>
           <button id="jw-tab-had" type="button" role="tab" aria-selected="false" aria-controls="viewGuruConstraints" data-jw-view="viewGuruConstraints" onclick="switchView('viewGuruConstraints', this)" class="nav-tab jw-module-tab">
-            <i class="fa-solid fa-user-lock" aria-hidden="true"></i><span>Had &amp; Pelepasan</span>
+            <i class="fa-solid fa-user-lock" aria-hidden="true"></i><span>4 · Constraints</span>
           </button>
           <button id="jw-tab-jana" type="button" role="tab" aria-selected="true" aria-controls="viewGeneratorConsole" data-jw-view="viewGeneratorConsole" onclick="switchView('viewGeneratorConsole', this)" class="nav-tab jw-module-tab active" tabindex="0">
-            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Jana &amp; Jadual Penuh</span>
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>5 · Jana &amp; Rasmi</span>
           </button>
+          <button id="jw-tab-pra" type="button" role="tab" aria-selected="false" aria-controls="viewPraCore" data-jw-view="viewPraCore" onclick="switchView('viewPraCore', this)" class="nav-tab jw-module-tab" tabindex="-1"><i class="fa-solid fa-shapes"></i><span>Pra · Jadual Tetap</span></button>
         </div>
         <div class="jw-module-utilities">
         <button onclick="loadAllJWData()" type="button" class="jw-header-refresh px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center gap-1.5">
@@ -188,7 +208,7 @@
         <section id="jwGridPanel_controller" class="bg-white p-4 lg:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <div class="flex flex-wrap justify-between gap-3">
             <div><h3 class="font-extrabold text-lg text-slate-800">Controller Grid Masa</h3></div>
-<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('controller')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_controller').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_controller" type="file" accept=".json,application/json" hidden onchange="jwR7Import('controller',this)">            <button onclick="jwGridSaveController()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-floppy-disk"></i> Simpan Controller</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('controller')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_controller').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_controller" type="file" accept=".json,application/json" hidden onchange="jwR7Import('controller',this)">            <button onclick="jwGridSaveController()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-floppy-disk"></i> Simpan Controller</button>
           </div>
           <div class="jw-grid-controller-stats">
             <label>Jam mula persekolahan (lalai)
@@ -211,7 +231,7 @@
             <tbody id="jwCtrlTypeRows"></tbody>
           </table></div>
           <div class="flex items-center justify-between gap-3 flex-wrap">
-            <button onclick="jwGridAddKP27Rehat()" class="jw-grid-button jw-grid-button--soft">+ Rehat KP2027 (35 min)</button>
+            
             <button onclick="jwGridNewType()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-plus"></i> Tambah Jenis Slot</button>
             <button onclick="jwGridUseLatestController()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-arrow-right-arrow-left"></i> Terapkan Controller pada Grid yang Diedit</button>
           </div>
@@ -225,7 +245,7 @@
             <div class="flex gap-2 flex-wrap">
               <button onclick="jwGridEditAsCopy()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-pen"></i> Edit Grid</button>
               <button onclick="jwGridCancelEdit()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-xmark"></i> Batal</button>
-<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('grid')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_grid').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_grid" type="file" accept=".json,application/json" hidden onchange="jwR7Import('grid',this)">              <button onclick="simpanGridMasa()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-box-archive"></i> Simpan Versi Grid</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('grid')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_grid').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_grid" type="file" accept=".json,application/json" hidden onchange="jwR7Import('grid',this)">              <button onclick="simpanGridMasa()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-box-archive"></i> Simpan Versi Grid</button>
               <button onclick="jwGridApplyActive()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-circle-check"></i> Aktifkan Grid</button>
             </div>
           </div>
@@ -236,7 +256,7 @@
               <option value="Khamis">Khamis</option><option value="Jumaat">Jumaat</option>
             </select>
             <span id="jwGridDayCount" class="jw-grid-daycount">0 slot</span>
-            <button id="jwGridAddPra" type="button" disabled onclick="tambahBarisGridMasa(true)" class="jw-grid-button jw-grid-button--soft">+ Slot Prasekolah</button><button id="jwGridRefPra" type="button" disabled onclick="jwGridBuildReferencePra()" class="jw-grid-button jw-grid-button--soft">Bina Slot PRA daripada Grid</button>
+            <button id="jwGridAddPra" type="button" disabled onclick="tambahBarisGridMasa(true)" class="jw-grid-button jw-grid-button--soft">+ Slot Prasekolah</button>
           </div>
           <p class="text-xs text-slate-500">Slot Prasekolah adalah pilihan masa tersedia sahaja. Jam mula boleh ditetapkan berasingan; baki waktu tidak perlu ditambah. Jam tamat ikut tempoh jenis slot Controller.</p>
           <div class="overflow-x-auto"><table class="jw-grid-table jw-grid-table--editor">
@@ -274,13 +294,13 @@
             <span id="jwSubjectSelectedLabel" class="jw-grid-active-inline">Belum ada Tetapan Subjek Aktif</span>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwSubjectNew()"><i class="fa-solid fa-plus-circle"></i> Tetapan Baharu</button>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw101SubjectDraft()">Draf Subjek KP2027 (UAT)</button>
-<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('subject')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_subject').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_subject" type="file" accept=".json,application/json" hidden onchange="jwR7Import('subject',this)">            <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Aktifkan</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('subject')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_subject').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_subject" type="file" accept=".json,application/json" hidden onchange="jwR7Import('subject',this)">            <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Aktifkan</button>
           </div>
         </div>
         <p id="jwSubjectStatus" class="jw-subject-status" role="status" aria-live="polite"></p>
         <section id="jwSubjectPanel_history" class="hidden bg-white p-4 lg:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <div class="jw-subject-historybar">
-            <select id="jwSubjectPresetSelect" class="jw-grid-input" aria-label="Pilih sejarah tetapan subjek"><option value="">— Pilih sejarah Tetapan Subjek —</option></select>
+            <select id="jwSubjectPresetSelect" class="jw-grid-input" aria-label="Pilih sejarah tetapan subjek"><option value="">— Pilih sejarah Tetapan Subjek —</option></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw11DeleteHistory('subject')"><i class="fa-solid fa-trash"></i> Padam Set</button>
             <button type="button" onclick="jwSubjectRecall()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-clock-rotate-left"></i> Panggil Semula</button>
             <button type="button" onclick="jwSubjectActivate()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-circle-check"></i> Aktifkan Pilihan</button>
           </div>
@@ -372,14 +392,14 @@
             <div class="jw-agihan-toolbar-buttons">
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw101AgihanDraft()">Cadangan Agihan 2027 (UAT)</button>
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwAgihanNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
-              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR4SaveDraftFile()"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (Fail)</button>
-              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR4DraftInput').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (Fail)</button>
+              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR4SaveDraftFile()"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button>
+              <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR4DraftInput').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button>
               <input id="jwR4DraftInput" type="file" accept=".json,application/json" hidden onchange="jwR4LoadDraftFile(this)">
               <button id="jwAgihanBtnSave" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jwAgihanSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
               <button id="jwAgihanBtnActivate" type="button" class="jw-agihan-btn jw-agihan-btn-outline" onclick="jwAgihanActivate()" disabled><i class="fa-solid fa-check"></i> Aktifkan Set</button>
             </div>
           </div>
-          <div class="jw-agihan-stats" id="jwAgihanStats" aria-live="polite"></div><div class="flex flex-wrap items-center gap-2"><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwF2Suggest()"><i class="fa-solid fa-link"></i> Cadang Pautan daripada Jadual Asal</button><span class="jw-agihan-muted">Semakan sahaja — tidak mengubah agihan tersimpan.</span></div>
+          <div class="jw-agihan-stats" id="jwAgihanStats" aria-live="polite"></div><div class="flex flex-wrap items-center gap-2"><span class="jw-agihan-muted">Semakan sahaja — tidak mengubah agihan tersimpan.</span></div>
           <div class="jw-agihan-tools">
             <div class="jw-agihan-field jw-agihan-find"><label for="jwAgihanFind">Cari guru</label><input id="jwAgihanFind" type="search" placeholder="Nama / ID Staf" oninput="jwAgihanRenderTeachers()"></div>
             <div class="jw-agihan-field"><label for="jwAgihanFilter">Paparan</label><select id="jwAgihanFilter" onchange="jwAgihanRenderTeachers()"><option value="all">Semua guru aktif</option><option value="assigned">Ada tugasan</option><option value="empty">Belum ada tugasan</option><option value="homeroom">Guru Kelas</option></select></div>
@@ -407,7 +427,7 @@
           <div class="jw-agihan-panel">
             <div class="jw-agihan-section-head"><h3>Sejarah Set Agihan</h3><span class="jw-agihan-muted">✓ menandakan set yang aktif</span></div>
             <div class="jw-agihan-history-actions">
-              <select id="jwAgihanHistorySelect" aria-label="Pilih versi agihan"></select>
+              <select id="jwAgihanHistorySelect" aria-label="Pilih versi agihan"></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw11DeleteHistory('agihan')"><i class="fa-solid fa-trash"></i> Padam Set</button>
               <button class="jw-agihan-btn jw-agihan-btn-primary" onclick="jwAgihanRecall()"><i class="fa-solid fa-clock-rotate-left"></i> Panggil Semula</button>
             </div>
             <div id="jwAgihanHistoryList" class="jw-agihan-history-list"></div>
@@ -466,8 +486,8 @@
             <div class="jw-agihan-field jw-agihan-year"><label for="jwConYear">Sesi</label><input id="jwConYear" readonly type="number" title="Sesi Tetapan Subjek CORE aktif"></div>
             <div class="jw-agihan-toolbar-buttons">
               <button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jwConNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
-              <button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jwR7SchoolPreset()"><i class="fa-solid fa-sliders"></i> Isi Constraints 2027 R10</button>
-<button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR7Export('constraints')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR7File_constraints').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_constraints" type="file" accept=".json,application/json" hidden onchange="jwR7Import('constraints',this)">              <button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jwConSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
+              
+<button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR7Export('constraints')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR7File_constraints').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_constraints" type="file" accept=".json,application/json" hidden onchange="jwR7Import('constraints',this)">              <button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jwConSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
               <button id="jwConActivate" class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jwConActivate()" disabled><i class="fa-solid fa-check"></i> Aktifkan Set</button>
             </div>
           </div>
@@ -508,15 +528,39 @@
         <section id="jwConHistory" role="tabpanel" aria-labelledby="jwConTabHistory" class="jw-agihan-pane hidden">
           <div class="jw-agihan-panel">
             <div class="jw-agihan-section-head"><h3>Sejarah Set Kekangan</h3><span class="jw-agihan-muted">✓ menandakan set yang aktif</span></div>
-            <div class="jw-agihan-history-actions"><select id="jwConHistorySelect" aria-label="Pilih set kekangan"></select><button type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jwConRecall()"><i class="fa-solid fa-clock-rotate-left"></i> Panggil Semula</button></div>
+            <div class="jw-agihan-history-actions"><select id="jwConHistorySelect" aria-label="Pilih set kekangan"></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw11DeleteHistory('constraint')"><i class="fa-solid fa-trash"></i> Padam Set</button><button type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jwConRecall()"><i class="fa-solid fa-clock-rotate-left"></i> Panggil Semula</button></div>
             <div id="jwConHistoryList" class="jw-agihan-history-list"></div>
           </div>
         </section>
       </div>
 
+      <!-- BB0101 R11: Jadual Tetap Pra, distinct from Generator Grid PRA. -->
+      <section id="viewPraCore" class="hidden jw-pra11 space-y-3" aria-labelledby="jw-tab-pra">
+        <header class="pra11-head"><div><small>JADUAL TETAP • CORE</small><h2>Jadual Prasekolah</h2><p>Pilih aktiviti dalam setiap sel. PAI dikunci mengikut masa sebenar jadual rasmi; calon yang disahkan boleh digunakan untuk persediaan sebelum penerbitan.</p></div><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraLoad(true)"><i class="fa-solid fa-rotate"></i> Muat Semula</button></header>
+        <div class="pra11-fields">
+          <label>Sesi<input id="pra11Year" type="number" min="2020" max="2100" onchange="jwPraContextChange('year')"></label>
+          <label>Kelas<select id="pra11Class" onchange="jwPraContextChange('class')"></select></label>
+          <label>Tarikh rujukan / kuat kuasa<input id="pra11Date" type="date" onchange="jwPraContextChange('date')"></label>
+          <label>Nama versi<input id="pra11Name" maxlength="100" placeholder="Nama jadual" oninput="jwPraMarkDirty()"></label>
+        </div>
+        <div id="pra11State" role="status" aria-live="polite" class="pra11-status">Memuatkan data…</div>
+        <div class="pra11-source"><div><b>Sumber PAI</b><p id="pra11Source">Belum tersedia</p></div><div id="pra11CandidateBox" hidden><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('pra11Candidate').click()"><i class="fa-solid fa-file-arrow-up"></i> Paut Calon Jadual (JSON)</button><input id="pra11Candidate" type="file" hidden accept=".json,application/json" onchange="jwPraLinkCandidate(this)"></div></div>
+        <div class="pra11-actions" id="pra11Actions">
+          <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraNew()">Set Baharu</button>
+          <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('pra11Import').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="pra11Import" type="file" hidden accept=".json,application/json" onchange="jwPraImport(this)">
+          <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraExport()"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button>
+          <button id="pra11Save" type="button" class="jw-grid-button jw-grid-button--main" onclick="jwPraSave()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
+          <button id="pra11Activate" type="button" class="jw-grid-button jw-grid-button--main" onclick="jwPraActivate()"><i class="fa-solid fa-circle-check"></i> Aktifkan Jadual</button>
+        </div>
+        <div id="pra11Table" class="pra11-scroll"></div>
+        <div id="pra11Totals" class="pra11-totals"></div>
+        <p class="pra11-help">PAI tidak dipilih secara manual. Aktiviti asas di belakang sel berkunci digunakan semula jika PAI berpindah. PAI tidak menambah waktu guru ke atas jadual rasmi. Jadual ini ialah perancangan Pra sahaja; integrasi e-RPH dan e-Relief belum diaktifkan.</p>
+        <details class="pra11-history" open><summary>Sejarah &amp; Panggil Semula</summary><div class="pra11-actions"><select id="pra11History" aria-label="Pilih versi jadual Pra"></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraRecall()">Panggil Semula</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraDelete()"><i class="fa-solid fa-trash"></i> Padam Versi</button></div><div id="pra11HistoryList"></div></details>
+      </section>
+
       <!-- ================= 5. ENJIN GENERATOR & GRID ================= -->
       <div id="viewGeneratorConsole" class="space-y-6">
-        <div class="jw-agihan-core jw-con-core"><div class="jw-agihan-pane space-y-3"><div class="jw-agihan-quota-row jw3-sim"><div class="jw3-toolbar"><div><h2 class="font-display font-extrabold text-lg">Pengurusan Jadual Waktu</h2><p class="jw-agihan-muted">Jadual rasmi mengikut tarikh kuat kuasa.</p></div><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR7Export('generator')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR7File_generator').click()"><i class="fa-solid fa-file-arrow-up"></i> Buka Draf (JSON)</button><input id="jwR7File_generator" type="file" accept=".json,application/json" hidden onchange="jwR7Import('generator',this)"><button id="jw3Run" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jw3RunSimulation()"><i class="fa-solid fa-wand-magic-sparkles"></i> Jana Jadual Baharu</button></div><p id="jw3Status" role="status" class="jw-agihan-muted">Memuatkan jadual rasmi…</p><div id="jw3Output" class="space-y-3"></div></div></div></div>
+        <div class="jw-agihan-core jw-con-core"><div class="jw-agihan-pane space-y-3"><div class="jw-agihan-quota-row jw3-sim"><div class="jw3-toolbar"><div><h2 class="font-display font-extrabold text-lg">Pengurusan Jadual Waktu</h2><p class="jw-agihan-muted">Jadual rasmi mengikut tarikh kuat kuasa.</p></div><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwR7Export('generator')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="document.getElementById('jwR7File_generator').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_generator" type="file" accept=".json,application/json" hidden onchange="jwR7Import('generator',this)"><button id="jw3Run" type="button" class="jw-agihan-btn jw-agihan-btn-primary" onclick="jw3RunSimulation()"><i class="fa-solid fa-wand-magic-sparkles"></i> Jana Jadual Baharu</button></div><p id="jw3Status" role="status" class="jw-agihan-muted">Memuatkan jadual rasmi…</p><div id="jw3Output" class="space-y-3"></div></div></div></div>
         <div class="hidden" aria-hidden="true"><button id="btnShuffleJW" type="button" disabled></button><button id="btnGenerateJW" type="button" disabled></button></div>
         <div id="boxClashReport" class="hidden bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 toolbar-no-print">
           <div class="flex items-center justify-between border-b pb-2">
@@ -555,6 +599,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=BB0101-R10-STAFF-ID" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R11-PRA-CORE" defer></script>
 </body>
 </html>
