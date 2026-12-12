@@ -7,3 +7,14 @@
 @media(max-width:760px){.wide-dialog{padding:14px;max-height:94vh}.route-row,.profile-main{grid-template-columns:1fr}.profile-fields,.profile-readonly{grid-template-columns:1fr}.profile-repeat label{min-width:100%}.profile-dialog .dialog-actions{bottom:-14px}}
 
 .pdf-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;position:sticky;top:0;background:#fff;padding:6px;z-index:1}.pdf-canvas-wrap{overflow:auto;max-width:100%;background:#e7eef1;padding:4px;text-align:center}.pdf-canvas-wrap canvas{display:block;margin:auto;max-width:none}.pdf-open-link{display:block;padding:10px;text-align:center;color:#167d8d;font-weight:600}
+
+/* BB0103 R4 — annual navigation is a fixed-height strip, never a flex filler. */
+#app{min-height:0}.commandbar{flex:0 0 auto;gap:12px}.commandbar .actions{min-width:0;flex:1 1 auto}
+#annual-nav{display:flex;flex:0 0 auto;align-items:center;gap:5px;min-height:42px;padding:5px 12px;border-bottom:1px solid var(--line);background:#fff;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin}
+#annual-nav button{flex:0 0 auto;min-height:32px;padding:6px 12px;font-size:13px;border-radius:6px;font-weight:650}
+#annual-nav button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+#annual-nav button:focus-visible{outline-offset:-2px}.annual-nav-label{font-size:12px;font-weight:650;color:var(--muted);margin-right:4px;flex-shrink:0}
+.explorer{flex:1 1 0;min-height:0}.footbar{flex:0 0 auto}.pathbar{padding:6px 12px}
+.annual-dialog{width:min(580px,95vw);max-height:90vh;overflow:auto;padding:18px}.annual-dialog h3{font-size:15px;margin:0 0 9px}.annual-section{border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}.annual-status{font-size:13px;color:var(--teal);font-weight:650}.annual-checks{display:grid;gap:8px;margin:10px 0}.annual-checks label{display:flex;align-items:flex-start;gap:9px;font-size:13px}.annual-checks input[type=checkbox]{width:17px;height:17px;flex:0 0 17px;margin:1px 0;accent-color:var(--teal)}.annual-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:12px}.annual-source{font-size:13px;line-height:1.5;color:var(--muted);margin:8px 0}.annual-source p{margin:4px 0}.annual-dialog p{font-size:13px;line-height:1.5}#annual-message{color:var(--teal)}#annual-message.error{color:#a1313d}
+@media(max-width:760px){#annual-nav{padding:5px 8px;min-height:38px}#annual-nav button{font-size:13px;padding:6px 9px}.annual-nav-label{display:none}.annual-dialog{max-height:90vh;padding:14px}.commandbar .actions{flex:0 0 auto}.pathbar{padding:5px 8px}}
+.annual-crumb{font-weight:700;color:var(--teal);font-size:13px;padding:3px 4px;flex-shrink:0}
