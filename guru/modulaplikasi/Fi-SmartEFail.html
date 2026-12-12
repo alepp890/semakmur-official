@@ -2,26 +2,25 @@
 <html lang="ms">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light"><title>Smart e-Fail</title>
-<link rel="stylesheet" href="Fi-SmartEFail.css?v=4.2-r4-bb0103"><script defer src="Fi-SmartEFail.js?v=4.2-r4-bb0103"></script></head>
+<link rel="stylesheet" href="Fi-SmartEFail.css?v=4.3-r5-bb0103"><script defer src="Fi-SmartEFail.js?v=4.3-r5-bb0103"></script></head>
 <body>
 <div id="gate" role="status" class="gate">Menyemak akses Smart e-Fail…</div>
 <main id="app" hidden>
  <section class="commandbar" aria-label="Arahan direktori">
-  <div class="brand"><svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h7l2 3h9v10H3z"/><path d="M3 7V4h8l2 3h6v3"/></svg><div><strong>Smart e-Fail</strong><small>Direktori sekolah</small></div></div>
   <div class="actions">
    <button id="tree-toggle" class="small-screen" title="Pokok folder" aria-label="Pokok folder">☰ Folder</button>
    <button id="up" title="Naik ke folder induk" aria-label="Folder induk">↑</button>
    <button id="new-folder" class="primary admin" hidden>＋ Folder</button>
    <button id="upload" class="admin" hidden>↑ Muat naik fail</button>
    <button id="upload-folder" class="admin" hidden>↑ Muat naik folder</button>
-   <button id="routes-open" class="admin" hidden>Tetapan arkib</button><button id="annual-open" class="admin" hidden>Tetapan tahun</button>
+   <button id="routes-open" class="admin" hidden>Tetapan arkib</button><button id="annual-open" class="admin" hidden>Tetapan tahun</button><button id="r5-open" class="admin" hidden>Pengesahan &amp; template</button>
    <button id="refresh" title="Muat semula">↻ Muat semula</button>
    <button id="toggle-preview" aria-pressed="true" title="Togol pratonton">▤ Pratonton</button>
   </div>
   <input id="file-input" type="file" multiple hidden><input id="folder-input" type="file" webkitdirectory directory multiple hidden>
  </section>
- <nav id="annual-nav" class="annual-nav" aria-label="Tahun pengurusan" hidden></nav>
- <section class="pathbar"><div id="breadcrumbs" aria-label="Lokasi direktori"></div><form id="search-form" role="search"><label class="sr" for="search">Cari fail</label><input id="search" type="search" placeholder="Cari dalam folder…" autocomplete="off"><button id="search-scope" type="button" title="Cari semua direktori">Semua</button><button type="submit" class="search-go" aria-label="Cari">⌕</button></form></section>
+ <div class="contextbar"><nav id="annual-nav" class="annual-nav" aria-label="Tahun pengurusan" hidden></nav>
+ <section class="pathbar"><div id="breadcrumbs" aria-label="Lokasi direktori"></div><form id="search-form" role="search"><label class="sr" for="search">Cari fail</label><input id="search" type="search" placeholder="Cari dalam folder…" autocomplete="off"><button id="search-scope" type="button" title="Cari semua direktori">Semua</button><button type="submit" class="search-go" aria-label="Cari">⌕</button></form></section></div>
  <p id="notice" class="notice" role="status" hidden></p>
  <div class="explorer" id="explorer">
   <aside id="tree-pane" class="tree-pane"><div class="pane-header"><span>Direktori</span><button id="collapse-tree" title="Tutup semua cabang">−</button></div><nav id="tree" aria-label="Pokok folder"></nav><div class="tree-foot"><span class="status-dot"></span> Akses guru aktif</div></aside>
@@ -31,7 +30,7 @@
   </section>
   <aside class="preview-pane" id="preview-pane"><div class="pane-header"><span>Pratonton</span><div><button id="expand" title="Besarkan pratonton" aria-label="Besarkan pratonton">⛶</button> <button id="close-preview" title="Tutup pratonton" aria-label="Tutup pratonton">×</button></div></div><div id="preview-content"><div class="empty-preview"><span>▤</span><strong>Pilih satu dokumen</strong><small>Pratonton fail akan dipaparkan di sini.</small></div></div><div id="preview-actions" hidden><button class="primary" id="download" disabled>↓ Muat turun</button><small id="preview-meta"></small></div></aside>
  </div>
- <footer class="footbar"><span id="status">Smart e-Fail V4.2 R4 · BB-0103</span><span>Arkib digital · SeMAKMUR</span></footer>
+ <footer class="footbar"><span id="status">Smart e-Fail V4.3 R5 · BB-0103</span><span>Arkib digital · SeMAKMUR</span></footer>
 </main>
 <dialog id="edit-dialog"><form id="edit-form"><h2 id="edit-heading">Folder baharu</h2><p id="edit-location" class="subtle"></p><label for="edit-name">Nama</label><input id="edit-name" required maxlength="160" autocomplete="off"><label id="edit-parent-label" for="edit-parent" hidden>Folder destinasi</label><select id="edit-parent" hidden></select><p id="edit-error" role="alert" class="form-error" hidden></p><div class="dialog-actions"><button type="button" id="cancel">Batal</button><button type="submit" id="save" class="primary">Simpan</button></div></form></dialog>
 <dialog id="routes-dialog" class="wide-dialog"><div class="supplement-head"><h2>Tetapan Pengarkiban Automatik</h2><button id="routes-close" type="button">Tutup</button></div><p class="subtle">Destinasi menggunakan ID folder. Perubahan destinasi digunakan untuk dokumen baharu; sejarah lama kekal.</p><div id="routes-body"></div><p id="routes-message" role="status"></p><div class="dialog-actions"><button id="routes-save" class="primary">Simpan tetapan</button></div></dialog>
@@ -41,4 +40,5 @@
  <div id="annual-body" aria-live="polite"></div>
  <p id="annual-message" role="status"></p>
 </dialog>
+<dialog id="r5-dialog" class="annual-dialog"><div class="supplement-head"><h2>Pengesahan &amp; template</h2><button id="r5-close" type="button">Tutup</button></div><div id="r5-body"></div><p id="r5-message" role="status"></p></dialog>
 </body></html>
