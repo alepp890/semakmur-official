@@ -2,7 +2,7 @@
 <html lang="ms">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light"><title>Smart e-Fail</title>
-<link rel="stylesheet" href="Fi-SmartEFail.css?v=4.0-r2-bb0103"><script defer src="Fi-SmartEFail.js?v=4.0-r2-bb0103"></script></head>
+<link rel="stylesheet" href="Fi-SmartEFail.css?v=4.1-r3-bb0103"><script defer src="Fi-SmartEFail.js?v=4.1-r3-bb0103"></script></head>
 <body>
 <div id="gate" role="status" class="gate">Menyemak akses Smart e-Fail…</div>
 <main id="app" hidden>
@@ -20,6 +20,7 @@
   </div>
   <input id="file-input" type="file" multiple hidden><input id="folder-input" type="file" webkitdirectory directory multiple hidden>
  </section>
+ <nav id="annual-nav" class="actions" aria-label="Tahun pengurusan" hidden style="padding:8px 12px;gap:6px;flex-wrap:wrap"></nav>
  <section class="pathbar"><div id="breadcrumbs" aria-label="Lokasi direktori"></div><form id="search-form" role="search"><label class="sr" for="search">Cari fail</label><input id="search" type="search" placeholder="Cari dalam folder…" autocomplete="off"><button id="search-scope" type="button" title="Cari semua direktori">Semua</button><button type="submit" class="search-go" aria-label="Cari">⌕</button></form></section>
  <p id="notice" class="notice" role="status" hidden></p>
  <div class="explorer" id="explorer">
@@ -30,7 +31,7 @@
   </section>
   <aside class="preview-pane" id="preview-pane"><div class="pane-header"><span>Pratonton</span><div><button id="expand" title="Besarkan pratonton" aria-label="Besarkan pratonton">⛶</button> <button id="close-preview" title="Tutup pratonton" aria-label="Tutup pratonton">×</button></div></div><div id="preview-content"><div class="empty-preview"><span>▤</span><strong>Pilih satu dokumen</strong><small>Pratonton fail akan dipaparkan di sini.</small></div></div><div id="preview-actions" hidden><button class="primary" id="download" disabled>↓ Muat turun</button><small id="preview-meta"></small></div></aside>
  </div>
- <footer class="footbar"><span id="status">Smart e-Fail V4.0 R2 · BB-0103</span><span>Arkib digital · SeMAKMUR</span></footer>
+ <footer class="footbar"><span id="status">Smart e-Fail V4.1 R3 · BB-0103</span><span>Arkib digital · SeMAKMUR</span></footer>
 </main>
 <dialog id="edit-dialog"><form id="edit-form"><h2 id="edit-heading">Folder baharu</h2><p id="edit-location" class="subtle"></p><label for="edit-name">Nama</label><input id="edit-name" required maxlength="160" autocomplete="off"><label id="edit-parent-label" for="edit-parent" hidden>Folder destinasi</label><select id="edit-parent" hidden></select><p id="edit-error" role="alert" class="form-error" hidden></p><div class="dialog-actions"><button type="button" id="cancel">Batal</button><button type="submit" id="save" class="primary">Simpan</button></div></form></dialog>
 <dialog id="routes-dialog" class="wide-dialog"><div class="supplement-head"><h2>Tetapan Pengarkiban Automatik</h2><button id="routes-close" type="button">Tutup</button></div><p class="subtle">Destinasi menggunakan ID folder. Perubahan destinasi digunakan untuk dokumen baharu; sejarah lama kekal.</p><div id="routes-body"></div><p id="routes-message" role="status"></p><div class="dialog-actions"><button id="routes-save" class="primary">Simpan tetapan</button></div></dialog>

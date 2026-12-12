@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const BUILD='EFAIL-V2.0-UAT',ROOTS={pentadbiran:'Pentadbiran',kurikulum:'Kurikulum',hem:'Hal Ehwal Murid',kokurikulum:'Kokurikulum'};
-const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const folderIcon='<svg class="folder-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h6l2 2h8a2 2 0 0 1 2 2v1H2z"/><path d="M2 10h20v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>';
 const extOf=n=>String(n.title||'').split('.').pop().toLowerCase();
 const fileIcon=n=>{if(n.kind==='folder')return folderIcon;const e=extOf(n),cls=e==='pdf'?'pdf':/^doc/.test(e)?'word':/^xls/.test(e)?'excel':/^ppt/.test(e)?'slide':n.mime?.startsWith('image/')?'image':'';return '<span class="doc-icon '+cls+'">'+esc(e.slice(0,5).toUpperCase())+'</span>';};
@@ -10,6 +10,7 @@ const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).t
 let allowed=false,starting=false,epoch=0,actor=null,system=null,max=8388608,part=393216,batch=4,allFolders=new Map(),expanded=new Set(),folder='pentadbiran',entries=[],cursor='',selected=null,previewURL='',previewBlob=null,previewSeq=0,listSeq=0,grid=false,globalSearch=false,searchTerm='',busy=false,editNode=null,focusMenu=null,previewVisible=true;
 let uploadQueue=[],uploadDestination='',uploadActive=false,fastUpload=false,listLoading=false,cacheUid='';
 let scopedRevision=null,scopedDirectory=false,scopedTimer=0,scopedBusy=false,pdfTask=null,pdfRender=null;
+let annualEnabled=false,annualView='',annualYearList=[],annualVersionView=false,annualRootMemo=null;
 let indexSupported=false,indexComplete=false,indexAt=0,indexRevision=0,indexPromise=null,indexTimer=0,readBatch=4,indexRetryAt=0;
 let indexNodes=new Map(),indexFolders=new Map(),indexFiles=new Map(),serverIndexVersion=null,serverIndexScope=null;
 let previewLoads=new Map(),fileVersions=new Map(),accessEpoch=0;
@@ -31,7 +32,7 @@ function indexRows(id){return [...(indexFolders.get(id)?.values()||[]),...(index
 function clearIndex(){indexComplete=false;indexAt=0;indexRetryAt=0;serverIndexVersion=null;serverIndexScope=null;indexNodes.clear();indexFolders.clear();indexFiles.clear();indexRevision++;indexPromise=null;clearInterval(indexTimer);indexTimer=0;previewLoads.clear();fileVersions.clear();localConfirmed.clear();accessEpoch++;}
 function indexApply(map){
  indexNodes=map;rebuildIndex();allFolders=new Map([...map].filter(([,n])=>n.kind==='folder'));indexComplete=true;indexAt=Date.now();directoryCache.clear();localConfirmed.clear();
- if(!root(folder)&&!allFolders.has(folder))folder='pentadbiran';
+ if(!root(folder)&&!allFolders.has(folder))folder='pentadbiran';annualFixFolder();annualToolbar();
  path(folder).forEach(n=>expanded.add(n.id));
  // Remove cached bytes when record disappeared or its immutable identity changed.
  const keys=new Set([...map.values()].filter(n=>n.kind==='file').map(blobKey));for(const k of blobCache.keys())if(!keys.has(k))blobCache.delete(k);
@@ -67,7 +68,7 @@ async function syncIndex(first=null){
 function paintIndex(){
  if(!indexFresh())return false;
  listSeq++;listLoading=false;cursor='';
- entries=globalSearch&&searchTerm?[...indexNodes.values()].filter(n=>n.title.toLowerCase().includes(searchTerm.toLowerCase())):indexRows(folder);
+ annualFixFolder();annualToolbar();entries=annualVersionView&&annualView==='archive'?[...indexNodes.values()].filter(n=>annualIn(n)):globalSearch&&searchTerm?[...indexNodes.values()].filter(n=>n.title.toLowerCase().includes(searchTerm.toLowerCase())&&annualIn(n)):indexRows(folder).filter(n=>annualIn(n));
  renderTree();renderPath();renderEntries();return true;
 }
 function startIndexSync(){
@@ -122,8 +123,27 @@ function changeNode(n,old=null,removed=false){
 }
 
 function note(s='',error=false){$('notice').textContent=s;$('notice').hidden=!s;$('notice').classList.toggle('error',error);}
+function annualRoots(){
+ if(annualRootMemo&&annualRootMemo.map===allFolders&&annualRootMemo.size===allFolders.size&&annualRootMemo.view===annualView&&annualRootMemo.enabled===annualEnabled)return annualRootMemo.value;
+ const rows=[...allFolders.values()].filter(n=>n.annualRoot&&ROOTS[n.annualRoot]&&Number.isInteger(n.annualYear));
+ annualYearList=[...new Set(rows.map(n=>n.annualYear))].sort((a,b)=>b-a);
+ const memo=value=>{annualRootMemo={map:allFolders,size:allFolders.size,view:annualView,enabled:annualEnabled,value};return value;};if(!annualEnabled)return memo(ROOTS);
+ if(!annualView)annualView=String(annualYearList[0]||'legacy');
+ if(annualView==='legacy')return memo(ROOTS);
+ if(annualView==='archive')return memo(Object.fromEntries([...rows.filter(n=>!annualYearList.slice(0,2).includes(n.annualYear)).map(n=>[n.id,n.annualYear+' · '+ROOTS[n.annualRoot]]),...[...allFolders.values()].filter(n=>n.annualArchive||n.audience==='staffArchive').map(n=>[n.id,(n.annualArchiveType==='manual'?'Arkib Fail Manual · '+(ROOTS[n.annualArchiveUnit]||''):'Arkib Guru Tidak Aktif')+(n.annualYear?' · '+n.annualYear:' · Lama')])]));
+ return memo(Object.fromEntries(rows.filter(n=>String(n.annualYear)===annualView).sort((a,b)=>Object.keys(ROOTS).indexOf(a.annualRoot)-Object.keys(ROOTS).indexOf(b.annualRoot)).map(n=>[n.id,ROOTS[n.annualRoot]])));
+}
+function annualIn(n,roots=annualRoots()){
+ if(!annualEnabled)return true;
+ if(annualVersionView&&annualView==='archive')return n.kind==='file'&&n.superseded===true;
+ if(n.superseded&&annualView!=='archive')return false;
+ let p=n,seen=new Set();while(p&&!seen.has(p.id)){seen.add(p.id);if(hasOwn(roots,p.id))return true;if(p.annualArchive||p.audience==='staffArchive'||p.annualRoot)return false;if(root(p.parent))return annualView==='legacy';p=allFolders.get(p.parent);}return false;
+}
+function annualToolbar(){const el=$('annual-nav');el.hidden=!annualEnabled;if(!annualEnabled)return;annualRoots();el.replaceChildren();for(const [v,label] of [...annualYearList.slice(0,2).map(y=>[String(y),String(y)]),['archive','Arkib Fail'],['legacy','Semakan fail lama']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(annualView===v&&!annualVersionView));b.onclick=()=>switchAnnual(v);el.append(b);}if(annualView==='archive'){const b=document.createElement('button');b.type='button';b.textContent='Sejarah versi';b.setAttribute('aria-pressed',String(annualVersionView));b.onclick=()=>switchAnnual('archive',!annualVersionView);el.append(b);}}
+function annualFixFolder(){if(!annualEnabled)return;const r=annualRoots();if(!['archive','legacy',...annualYearList.slice(0,2).map(String)].includes(annualView)){annualView=String(annualYearList[0]||'legacy');return annualFixFolder();}if(!hasOwn(r,folder)&&!annualIn(allFolders.get(folder)||{id:folder},r))folder=Object.keys(r)[0]||'';}
+function switchAnnual(v,versions=false){if(busy||uploadActive||!sessionValid())return;annualView=v;annualVersionView=versions;folder=Object.keys(annualRoots())[0]||'';globalSearch=false;searchTerm='';$('search').value='';clearPreview();entries=[];expanded=new Set(folder?[folder]:[]);listSeq++;listLoading=false;annualToolbar();renderTree();renderPath();if(annualVersionView){if(!paintIndex()){entries=[];renderEntries();syncIndex().then(ok=>{if(ok&&sessionValid())paintIndex();}).catch(e=>note(e.message,true));}return;}if(!folder){renderEntries();return;}loadList().catch(e=>note(e.message,true));}
 function root(id){return Object.prototype.hasOwnProperty.call(ROOTS,id);}
-function path(id){const arr=[],seen=new Set();let p=id;while(p&&!root(p)&&!seen.has(p)){seen.add(p);const n=allFolders.get(p);if(!n)break;arr.unshift(n);p=n.parent;}if(root(p))arr.unshift({id:p,title:ROOTS[p],kind:'folder'});return arr;}
+function path(id){const virtual=annualRoots();const arr=[],seen=new Set();let p=id;while(p&&!root(p)&&!seen.has(p)){if(annualEnabled&&hasOwn(virtual,p)){arr.unshift({id:p,title:virtual[p],kind:'folder'});return arr;}seen.add(p);const n=allFolders.get(p);if(!n)break;arr.unshift(n);p=n.parent;}if(root(p))arr.unshift({id:p,title:ROOTS[p],kind:'folder'});return arr;}
 function label(id){return path(id).map(n=>n.title).join(' / ')||'Direktori';}
 function active(n){return visibleEntries().find(x=>x.id===n);}
 function guard(g){if(!sessionValid()||g!==epoch)throw Error('Sesi berubah.');}
@@ -139,25 +159,25 @@ async function loadFolders(){
  do{const r=await request('efailFolders',{cursor:next});if(!Array.isArray(r.nodes)||++pages>200)throw Error('Direktori terlalu besar untuk dibuka dalam satu sesi.');r.nodes.forEach(n=>map.set(n.id,n));next=r.next||'';}while(next);
  allFolders=map;
  if(!root(folder)&&!allFolders.has(folder)){folder='pentadbiran';}
- path(folder).forEach(n=>expanded.add(n.id));renderTree();
+ annualFixFolder();annualToolbar();path(folder).forEach(n=>expanded.add(n.id));renderTree();
 }
 function nameSort(a,b){const date=n=>/^\d{2}\/\d{2}\/\d{4}$/.test(n.title)?n.title.split('/').reverse().join('-'):'';const ad=date(a),bd=date(b);return ad&&bd?bd.localeCompare(ad):a.title.localeCompare(b.title,'ms',{numeric:true,sensitivity:'base'});}
-function children(id){return (indexFresh()?[...(indexFolders.get(id)?.values()||[])]:[...allFolders.values()].filter(n=>n.parent===id)).sort(nameSort);}
+function children(id){return (indexFresh()?[...(indexFolders.get(id)?.values()||[])]:[...allFolders.values()].filter(n=>n.parent===id)).filter(n=>annualIn(n)).sort(nameSort);}
 function renderTree(){
  const walk=(n,depth,seen)=>{if(depth>24||seen.has(n.id))return '';const c=children(n.id),open=expanded.has(n.id),isRoot=root(n.id),indent=Math.min(depth,12)*14,branch=new Set([...seen,n.id]);
  return '<div class="tree-row '+(folder===n.id?'active':'')+'" style="padding-left:'+indent+'px"><button class="tree-expander" data-expand="'+esc(n.id)+'" aria-expanded="'+open+'" aria-label="'+(open?'Tutup':'Buka')+' cabang" '+(c.length?'':'disabled')+'>'+(c.length?(open?'⌄':'›'):'')+'</button><button class="node-label" data-folder="'+esc(n.id)+'" title="'+esc(n.title)+'">'+folderIcon+'<span>'+esc(n.title)+'</span></button></div>'+(open?c.map(x=>walk(x,depth+1,branch)).join(''):'');
  };
- $('tree').innerHTML=Object.entries(ROOTS).map(([id,title])=>walk({id,title},0,new Set())).join('');
+ $('tree').innerHTML=Object.entries(annualRoots()).map(([id,title])=>walk({id,title},0,new Set())).join('');
 }
 function renderPath(){
  const items=path(folder);
  $('breadcrumbs').innerHTML=items.map((n,i)=>(i?'<span class="crumb-arrow">›</span>':'')+'<button data-path="'+esc(n.id)+'" title="'+esc(n.title)+'">'+esc(n.title)+'</button>').join('');
- $('up').disabled=items.length<2||busy||uploadActive;document.querySelectorAll('.admin').forEach(x=>x.disabled=busy||uploadActive||Boolean(globalSearch&&searchTerm));
+ $('up').disabled=items.length<2||busy||uploadActive;document.querySelectorAll('.admin').forEach(x=>x.disabled=busy||uploadActive||Boolean(globalSearch&&searchTerm)||(annualEnabled&&(annualView==='archive'||annualView==='legacy')));if(annualEnabled)$('routes-open').hidden=true;
  $('folder-title').textContent=globalSearch&&searchTerm?'Hasil carian semua direktori':(items.at(-1)?.title||'Direktori');
  $('search-scope').textContent=globalSearch?'Semua ✓':'Semua';$('search-scope').setAttribute('aria-pressed',String(globalSearch));
  $('search').placeholder=globalSearch?'Cari semua direktori…':'Cari dalam folder…';
 }
-function visibleEntries(){const q=(!globalSearch?$('search').value:'').trim().toLowerCase();return entries.filter(n=>(globalSearch&&searchTerm||n.parent===folder)&&(!q||n.title.toLowerCase().includes(q))).sort((a,b)=>Number(b.kind==='folder')-Number(a.kind==='folder')||nameSort(a,b)||String(b.createdAt).localeCompare(String(a.createdAt)));}
+function visibleEntries(){const q=(!globalSearch?$('search').value:'').trim().toLowerCase();return entries.filter(n=>annualIn(n)&&(annualVersionView||globalSearch&&searchTerm||n.parent===folder)&&(!q||n.title.toLowerCase().includes(q))).sort((a,b)=>Number(b.kind==='folder')-Number(a.kind==='folder')||nameSort(a,b)||String(b.createdAt).localeCompare(String(a.createdAt)));}
 function entryInfo(n){if(n.kind==='folder')return 'Folder';if(n.source==='jadual')return n.archiveStatus==='DITERBITKAN'?'PDF · Rasmi':'PDF · Draf';if(n.source==='biodata'||n.source==='profile')return 'PDF · '+n.version+(n.restricted?' · Terhad':'');return extOf(n).toUpperCase()+' · '+fmtSize(n.size);}
 function renderEntries(){
  const rows=visibleEntries(),searching=globalSearch&&searchTerm;
@@ -167,13 +187,13 @@ function renderEntries(){
  if(!rows.length&&listLoading){$('files').innerHTML='<div class="empty-files">Membaca fail dalam folder…</div>';return;}
  if(!rows.length){$('files').innerHTML='<div class="empty-files">'+folderIcon+'<b>'+(searching||$('search').value?'Tiada hasil dalam halaman ini':'Folder ini kosong')+'</b><span>'+(searching||$('search').value?'Cuba kata kunci lain atau Muat lagi.':actor?.admin?'Tambah folder atau muat naik fail.':'Fail akan dipaparkan selepas didaftarkan.')+'</span></div>';return;}
  const sub=n=>n.source==='jadual'||n.source==='biodata'||n.source==='profile'?entryInfo(n):searching?label(n.parent):n.kind==='file'?'Fail sekolah':'';
- const menu=n=>actor?.admin&&!n.locked?'<button class="edit-entry" data-menu="'+esc(n.id)+'" title="Tindakan '+esc(n.title)+'" aria-label="Tindakan">⋯</button>':'';
+ const menu=n=>actor?.admin&&!n.locked&&(!annualEnabled||/^\d{4}$/.test(annualView))?'<button class="edit-entry" data-menu="'+esc(n.id)+'" title="Tindakan '+esc(n.title)+'" aria-label="Tindakan">⋯</button>':'';
  if(grid)$('files').innerHTML='<div class="grid-files">'+rows.map(n=>'<div tabindex="0" role="button" class="grid-entry '+(selected?.id===n.id?'selected':'')+'" data-id="'+esc(n.id)+'">'+fileIcon(n)+'<b title="'+esc(n.title)+'">'+esc(n.title)+'</b><small>'+esc(entryInfo(n))+'</small>'+menu(n)+'</div>').join('')+'</div>';
  else $('files').innerHTML='<table class="list"><thead><tr><th class="name">Nama</th><th class="kind">Jenis</th><th class="date">Diubah</th><th class="more-col"></th></tr></thead><tbody>'+rows.map(n=>'<tr tabindex="0" data-id="'+esc(n.id)+'" class="'+(selected?.id===n.id?'selected':'')+'"><td class="name"><div class="file-label">'+fileIcon(n)+'<div><b title="'+esc(n.title)+'">'+esc(n.title)+'</b>'+(sub(n)?'<small>'+esc(sub(n))+'</small>':'')+'</div></div></td><td class="kind" title="'+esc(entryInfo(n))+'">'+esc(n.kind==='folder'?'Folder':extOf(n).toUpperCase())+'</td><td class="date">'+esc(fmtDate(n.updatedAt))+'</td><td class="more-col">'+menu(n)+'</td></tr>').join('')+'</tbody></table>';
 }
 function clearPreview(){previewSeq++;if(pdfRender){try{pdfRender.cancel();}catch(_){}pdfRender=null;}if(pdfTask){try{Promise.resolve(pdfTask.destroy()).catch(()=>{});}catch(_){}pdfTask=null;}if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';previewBlob=null;selected=null;$('preview-content').replaceChildren();const d=document.createElement('div');d.className='empty-preview';d.innerHTML='<span>▤</span><strong>Pilih satu dokumen</strong><small>Pratonton fail akan dipaparkan di sini.</small>';$('preview-content').append(d);$('preview-actions').hidden=true;$('download').disabled=true;$('explorer').classList.remove('mobile-preview');$('preview-pane').classList.remove('expanded');}
 function setPreview(on){previewVisible=on;$('explorer').classList.toggle('no-preview',!on);$('toggle-preview').setAttribute('aria-pressed',String(on));if(!on)$('explorer').classList.remove('mobile-preview');}
-async function loadList(append=false,force=false){
+async function loadList(append=false,force=false){if(annualEnabled&&(!folder||annualVersionView)){if(indexFresh())paintIndex();else{entries=[];renderEntries();}return;}
  if(!sessionValid())return;
  if(!append&&!force&&paintIndex())return;
  const seq=++listSeq,loc=folder,term=searchTerm,search=Boolean(globalSearch&&term),cur=append?cursor:'';
@@ -201,7 +221,7 @@ async function loadList(append=false,force=false){
   if(!search){if(!r.next)for(const [id,c] of localConfirmed)if(c.node.parent===loc)localConfirmed.delete(id);saveDir(loc,entries,cursor);}renderTree();renderPath();renderEntries();
  }catch(e){if(live()){listLoading=false;cursor='';renderEntries();throw e;}}
 }
-async function navigate(id){if(!sessionValid()){revoke();return;}if(busy||uploadActive||(!root(id)&&!allFolders.has(id)))return;listSeq++;folder=id;entries=[];cursor='';listLoading=false;closeMenu();note('');$('files').scrollTop=0;searchTerm='';globalSearch=false;$('search').value='';path(id).forEach(n=>expanded.add(n.id));clearPreview();$('explorer').classList.remove('tree-open');renderTree();renderPath();try{await loadList();}catch(e){if(allowed)note(e.message,true);}}
+async function navigate(id){if(annualEnabled&&(annualVersionView||(!hasOwn(annualRoots(),id)&&!annualIn(allFolders.get(id)||{id}))))return;if(!sessionValid()){revoke();return;}if(busy||uploadActive||(!root(id)&&!allFolders.has(id)))return;listSeq++;folder=id;entries=[];cursor='';listLoading=false;closeMenu();note('');$('files').scrollTop=0;searchTerm='';globalSearch=false;$('search').value='';path(id).forEach(n=>expanded.add(n.id));clearPreview();$('explorer').classList.remove('tree-open');renderTree();renderPath();try{await loadList();}catch(e){if(allowed)note(e.message,true);}}
 async function refresh(){if(!sessionValid()){revoke();return;}if(busy||uploadActive)return;busy=true;listSeq++;resetCaches();localConfirmed.clear();clearPreview();entries=[];cursor='';listLoading=true;renderEntries();try{note('');if(indexSupported){indexRevision++;indexComplete=false;indexAt=0;indexPromise=null;try{if(await syncIndex()&&paintIndex())return;}catch(_){indexComplete=false;}}await loadFolders();await loadList(false,true);}catch(e){if(allowed)note(e.message,true);}finally{busy=false;renderPath();}}
 const bytesB64=buf=>{const u=new Uint8Array(buf);let s='';for(let x=0;x<u.length;x+=8192)s+=String.fromCharCode(...u.subarray(x,x+8192));return btoa(s);};
 const binary=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
@@ -249,7 +269,7 @@ async function fetchPreviewBlob(n,gen=epoch){
  try{return await task;}finally{if(previewLoads.get(key)===task)previewLoads.delete(key);}
 }
 async function verifyFile(n,gen){const r=await request('efailRead',{id:n.id,metaOnly:true});guard(gen);if(!r.node||blobKey(r.node)!==blobKey(n))throw Error('Fail atau akses telah berubah. Sila buka semula.');return r.node;}
-function startScopedSync(){clearInterval(scopedTimer);scopedTimer=setInterval(async()=>{if(!sessionValid()){revoke();return;}if(document.hidden||busy||uploadActive||listLoading||scopedBusy)return;scopedBusy=true;const gen=epoch,seq=previewSeq,n=selected;try{const r=await request('efailBootstrap',{});guard(gen);const before=JSON.stringify(actor);actor=r.actor;document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);if(before!==JSON.stringify(actor)){revokeBytes();resetSupplement();}if(n&&seq===previewSeq)try{await verifyFile(n,gen);}catch(e){if(seq===previewSeq){forgetBlob(n.id);clearPreview();note(e.message,true);}}if(before!==JSON.stringify(actor)||scopedRevision!==r.structureRevision){directoryCache.clear();await loadFolders();guard(gen);await loadList(false,true);scopedRevision=r.structureRevision;}}catch(e){if(gen===epoch&&allowed){revokeBytes();note('Semakan akses gagal. Muat semula direktori.',true);}}finally{if(gen===epoch)scopedBusy=false;}},90000);}
+function startScopedSync(){clearInterval(scopedTimer);scopedTimer=setInterval(async()=>{if(!sessionValid()){revoke();return;}if(document.hidden||busy||uploadActive||listLoading||scopedBusy)return;scopedBusy=true;const gen=epoch,seq=previewSeq,n=selected;try{let r;try{r=await request('efailBootstrap',{index:true});}catch(e){if(!/Indeks berubah/.test(String(e.message)))throw e;r=await request('efailBootstrap',{});}guard(gen);const before=JSON.stringify(actor);actor=r.actor;document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);if(before!==JSON.stringify(actor)){revokeBytes();resetSupplement();}if(n&&seq===previewSeq)try{await verifyFile(n,gen);}catch(e){if(seq===previewSeq){forgetBlob(n.id);clearPreview();note(e.message,true);}}if(before!==JSON.stringify(actor)||scopedRevision!==r.structureRevision){directoryCache.clear();await loadFolders();guard(gen);await loadList(false,true);scopedRevision=r.structureRevision;}}catch(e){if(gen===epoch&&allowed){revokeBytes();note('Semakan akses gagal. Muat semula direktori.',true);}}finally{if(gen===epoch)scopedBusy=false;}},90000);}
 // Optional self-hosted PDF.js. No CDN, no third-party viewer or document transfer.
 async function renderPdf103(n,seq){
  const area=$('preview-content'),alive=()=>seq===previewSeq&&sessionValid();
@@ -277,10 +297,10 @@ async function download(){if(!sessionValid()){revoke();return;}if(!previewBlob||
 function closeMenu(){focusMenu?.remove();focusMenu=null;}
 function edit(n=null){
  if(!actor?.admin||busy||uploadActive||!n&&globalSearch&&searchTerm)return;closeMenu();editNode=n;$('edit-heading').textContent=n?'Tukar nama / pindah':'Folder baharu';$('edit-location').textContent='Dalam: '+label(n?.parent||folder);$('edit-name').value=n?.title||'';$('edit-parent-label').hidden=!n;$('edit-parent').hidden=!n;$('edit-error').hidden=true;
- if(n){const options=[...Object.keys(ROOTS).map(id=>({id,title:ROOTS[id]})),...allFolders.values()].filter(x=>x.id!==n.id&&!path(x.id).some(p=>p.id===n.id));$('edit-parent').innerHTML=options.map(x=>'<option value="'+esc(x.id)+'">'+esc(label(x.id))+'</option>').join('');$('edit-parent').value=n.parent;}
+ if(n){const options=[...Object.keys(annualRoots()).map(id=>({id,title:annualRoots()[id]})),...allFolders.values()].filter(x=>!annualEnabled||hasOwn(annualRoots(),x.id)||annualIn(x)).filter(x=>x.id!==n.id&&!path(x.id).some(p=>p.id===n.id));$('edit-parent').innerHTML=options.map(x=>'<option value="'+esc(x.id)+'">'+esc(label(x.id))+'</option>').join('');$('edit-parent').value=n.parent;}
  $('edit-dialog').showModal();$('edit-name').focus();
 }
-async function archive(n){closeMenu();if(!actor?.admin||busy||uploadActive||!confirm('Arkibkan '+n.title+'? Fail asal dan sejarah tidak dipadam. Folder kosong sahaja boleh diarkibkan.'))return;busy=true;try{await request('efailArchive',{id:n.id,expectedUpdatedAt:n.updatedAt});changeNode(n,n,true);note('Entri diarkibkan tanpa memadam kandungan.');}catch(e){if(allowed)note(e.message,true);}finally{busy=false;renderPath();}}
+async function archive(n){closeMenu();if(!actor?.admin||busy||uploadActive||!confirm('Arkibkan '+n.title+'? Fail asal dan sejarah tidak dipadam. Folder kosong sahaja boleh diarkibkan.'))return;busy=true;try{const r=await request('efailArchive',{id:n.id,expectedUpdatedAt:n.updatedAt});if(annualEnabled)changeNode(r,n);else changeNode(n,n,true);note('Entri diarkibkan tanpa memadam kandungan.');}catch(e){if(allowed)note(e.message,true);}finally{busy=false;renderPath();}}
 function menu(n,btn){if(!n||n.locked||!actor?.admin)return;closeMenu();const b=btn.getBoundingClientRect(),el=document.createElement('div');el.className='entry-menu';el.innerHTML='<button data-act="edit">Tukar nama / pindah</button><button class="danger" data-act="archive">Arkibkan entri</button>';el.style.top=Math.min(b.bottom,window.innerHeight-100)+'px';el.style.left=Math.max(5,Math.min(b.left,window.innerWidth-180))+'px';el.onclick=e=>{e.stopPropagation();if(e.target.dataset.act==='edit')edit(n);if(e.target.dataset.act==='archive')archive(n);};document.body.append(el);focusMenu=el;}
 async function retry(op,q){try{return await request(op,q);}catch(e){if(!allowed||/sesi berubah|akses|tidak sah|jenis kandungan|had percubaan|admin/i.test(e.message))throw e;return await request(op,q);}}
 async function uploadOne(item,base,folderMap,gen,index,total){
@@ -305,7 +325,7 @@ async function uploadOne(item,base,folderMap,gen,index,total){
  $('upload-detail').textContent='Mengesahkan dan menyimpan…';publish(await retry('efailUploadFinish',{id:item.id}));
 }
 async function uploadFiles(files,folderMode=false){
- if(!actor?.admin||uploadActive||busy||!allowed||!files.length)return;if(globalSearch&&searchTerm){note('Pilih folder sebenar sebelum memuat naik.',true);return;}
+ if(!actor?.admin||uploadActive||busy||!allowed||!files.length||annualEnabled&&!/^\d{4}$/.test(annualView))return;if(globalSearch&&searchTerm){note('Pilih folder sebenar sebelum memuat naik.',true);return;}
  const gen=epoch,dest=folder;
  if(files.length>300){note('Pilih maksimum 300 fail setiap kumpulan.',true);return;}
  uploadActive=true;uploadDestination=dest;uploadQueue=Array.from(files).map(file=>({file,id:'EF-'+crypto.randomUUID(),path:folderMode?(file.webkitRelativePath||'').split('/').slice(0,-1):[]}));
@@ -322,7 +342,7 @@ async function openRoutes(){
  if(!sessionValid()||!actor?.admin||suppBusy)return;
  $('routes-dialog').showModal();$('routes-body').textContent='Memuatkan tetapan…';$('routes-save').disabled=true;
  try{const r=await request('efailRouteGet');if(!$('routes-dialog').open||!sessionValid())return;routeState=r;
- const folders=[...Object.keys(ROOTS).map(id=>({id,title:ROOTS[id]})),...allFolders.values()].filter(n=>!['jadual','biodata','profile'].includes(n.source)).sort((a,b)=>label(a.id).localeCompare(label(b.id),'ms'));
+ const folders=[...Object.keys(annualRoots()).map(id=>({id,title:annualRoots()[id]})),...allFolders.values()].filter(n=>!annualEnabled||hasOwn(annualRoots(),n.id)||annualIn(n)).filter(n=>!['jadual','biodata','profile'].includes(n.source)).sort((a,b)=>label(a.id).localeCompare(label(b.id),'ms'));
  const options=(id)=>'<option value="">Pilih folder</option>'+folders.map(f=>'<option value="'+esc(f.id)+'"'+(f.id===id?' selected':'')+'>'+esc(label(f.id))+'</option>').join('');
  $('routes-body').innerHTML=r.modules.map(m=>'<div class="route-row"><div><b>'+esc(m.title)+'</b><small>'+(!m.supported?'Integrasi belum disambungkan':'Pengarkiban automatik')+'</small></div>'+(m.supported?'<label><input type="checkbox" data-route-active="'+esc(m.key)+'"'+(m.enabled?' checked':'')+'> Aktif</label><select data-route-folder="'+esc(m.key)+'">'+options(m.folderId)+'</select>':'<span class="profile-chip">Belum disambung</span>')+'</div>').join('');
  msg('routes-message',r.ready?'':'Sila jalankan migrasi Apps Script dahulu.');$('routes-save').disabled=!r.ready;
@@ -355,9 +375,9 @@ $('toggle-preview').onclick=()=>{setPreview(!previewVisible);if(previewVisible&&
 document.addEventListener('click',e=>{if(focusMenu&&!focusMenu.contains(e.target)&&!e.target.closest('[data-menu]'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();$('preview-pane').classList.remove('expanded');$('explorer').classList.remove('mobile-preview','tree-open');}});
 $('routes-open').onclick=openRoutes;$('routes-close').onclick=()=>{if(!suppBusy)$('routes-dialog').close();};$('routes-save').onclick=saveRoutes;
 $('routes-dialog').addEventListener?.('cancel',e=>{if(suppBusy)e.preventDefault();});
-async function start(){if(starting||allowed)return;starting=true;const gen=++epoch;$('gate').textContent='Menyediakan direktori Explorer…';try{const r=await request('efailBootstrap',{});if(gen!==epoch)return;actor=r.actor;system=r.system;max=r.max;part=r.part;batch=r.batch;fastUpload=r.fastUpload===true;scopedDirectory=r.scopedDirectory===true;scopedRevision=r.structureRevision??null;indexSupported=r.indexSupported===true;readBatch=r.readBatch===8?8:4;cacheUid=parent.FiAuthenticatedUser?.uid||'';resetCaches();allowed=true;folder='pentadbiran';expanded=new Set(['pentadbiran']);document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);let indexed=false;if(indexSupported){try{indexed=await syncIndex();}catch(_){indexComplete=false;}}
- if(!indexed)await loadFolders();if(gen!==epoch)return;$('gate').hidden=true;$('app').hidden=false;renderPath();if(!indexed||!paintIndex())await loadList(false,true);if(indexSupported)startIndexSync();else if(scopedDirectory)startScopedSync();}catch(e){if(gen===epoch){allowed=false;clearIndex();resetCaches();allFolders.clear();entries=[];$('app').hidden=true;$('gate').hidden=false;$('gate').textContent=e.message;const btn=document.createElement('button');btn.textContent='Cuba semula';btn.onclick=start;$('gate').append(' ',btn);}}finally{if(gen===epoch)starting=false;}}
-function revoke(){clearInterval(scopedTimer);scopedTimer=0;scopedRevision=null;scopedBusy=false;scopedDirectory=false;epoch++;allowed=false;starting=false;listSeq++;listLoading=false;cacheUid='';fastUpload=false;indexSupported=false;readBatch=4;clearIndex();resetCaches();clearPreview();closeMenu();allFolders.clear();entries=[];actor=null;system=null;busy=false;uploadQueue=[];uploadActive=false;uploadDestination='';$('upload-progress').hidden=true;$('file-input').value='';$('folder-input').value='';$('search').value='';$('app').hidden=true;$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun MOE aktif.';if($('edit-dialog').open)$('edit-dialog').close();resetSupplement();}
+async function start(){if(starting||allowed)return;starting=true;const gen=++epoch;$('gate').textContent='Menyediakan direktori Explorer…';try{let r;try{r=await request('efailBootstrap',{index:true});}catch(e){if(!/Indeks berubah/.test(String(e.message)))throw e;r=await request('efailBootstrap',{});}if(gen!==epoch)return;actor=r.actor;system=r.system;annualEnabled=!!r.annual;annualView=annualEnabled?String(r.annual.latest):'';annualVersionView=false;max=r.max;part=r.part;batch=r.batch;fastUpload=r.fastUpload===true;scopedDirectory=r.scopedDirectory===true;scopedRevision=r.structureRevision??null;indexSupported=r.indexSupported===true;readBatch=r.readBatch===8?8:4;cacheUid=parent.FiAuthenticatedUser?.uid||'';resetCaches();allowed=true;folder='pentadbiran';expanded=new Set(['pentadbiran']);document.querySelectorAll('.admin').forEach(x=>x.hidden=!actor.admin);$('gate').hidden=true;$('app').hidden=false;busy=true;renderPath();$('files').textContent='Menyediakan metadata direktori…';let indexed=false;if(indexSupported){try{indexed=await syncIndex(Array.isArray(r.indexNodes)?r:null);}catch(_){indexComplete=false;}}
+ if(!indexed)await loadFolders();if(gen!==epoch)return;busy=false;$('gate').hidden=true;$('app').hidden=false;renderPath();if(!indexed||!paintIndex()){if(folder)await loadList(false,true);else renderEntries();}if(indexSupported)startIndexSync();else if(scopedDirectory)startScopedSync();}catch(e){if(gen===epoch){allowed=false;busy=false;clearIndex();resetCaches();allFolders.clear();entries=[];$('app').hidden=true;$('gate').hidden=false;$('gate').textContent=e.message;const btn=document.createElement('button');btn.textContent='Cuba semula';btn.onclick=start;$('gate').append(' ',btn);}}finally{if(gen===epoch)starting=false;}}
+function revoke(){clearInterval(scopedTimer);scopedTimer=0;scopedRevision=null;scopedBusy=false;scopedDirectory=false;epoch++;allowed=false;starting=false;listSeq++;listLoading=false;cacheUid='';fastUpload=false;indexSupported=false;readBatch=4;clearIndex();resetCaches();clearPreview();closeMenu();allFolders.clear();entries=[];actor=null;system=null;annualEnabled=false;annualView='';annualYearList=[];annualVersionView=false;annualRootMemo=null;busy=false;uploadQueue=[];uploadActive=false;uploadDestination='';$('upload-progress').hidden=true;$('file-input').value='';$('folder-input').value='';$('search').value='';$('app').hidden=true;$('gate').hidden=false;$('gate').textContent='Buka melalui Dashboard Guru dengan akaun MOE aktif.';if($('edit-dialog').open)$('edit-dialog').close();resetSupplement();}
 window.addEventListener('message',e=>{if(parent===window||e.origin!==location.origin||e.source!==parent||e.data?.type!=='SEMAKMUR_EFAIL_ACCESS')return;if(e.data.allowed===true){if(allowed&&!sessionValid())revoke();start();}else revoke();});
 if(parent!==window){parent.postMessage({type:'SEMAKMUR_EFAIL_REQUEST'},location.origin);setTimeout(()=>{if(!allowed&&!starting)$('gate').textContent='Akses belum disahkan. Buka semula melalui Dashboard Guru.';},9000);}else revoke();
 })();
