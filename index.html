@@ -156,7 +156,7 @@
 
             // Jika buka di peranti mobile DAN tiada arahan paksa lihat portal awam (?mode=portal)
             if (isMobile && viewMode !== 'portal') {
-                window.location.href = 'LoginSession.html';
+                window.location.href = 'Fi-LoginSession.html';
             }
         })();
     </script>
@@ -516,6 +516,7 @@
         }
 
         async function fetchPortalData() {
+            if (typeof LEGACY_PUBLIC_PORTAL_ENABLED === 'undefined' || LEGACY_PUBLIC_PORTAL_ENABLED !== true || !WEB_APP_URL) return;
             showLoader("Menghubungi pangkalan data Google Sheets...");
             try {
                 const response = await fetch(`${WEB_APP_URL}?action=getPortalData`);
@@ -630,7 +631,7 @@
         }
 
         function openLogin() {
-            window.location.href = 'LoginSession.html';
+            window.location.href = 'Fi-LoginSession.html';
         }
 
         let currentHebahanIndex = 0;
@@ -1764,6 +1765,11 @@
 
         /* INITIALIZE APP ON LOAD */
         window.addEventListener('DOMContentLoaded', () => {
+            // BB0104 R0: fail index asal kekal, data dinamik ditangguhkan.
+            if (typeof LEGACY_PUBLIC_PORTAL_ENABLED === 'undefined' || LEGACY_PUBLIC_PORTAL_ENABLED !== true || !WEB_APP_URL) {
+                document.body.innerHTML = `<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f0f5f9;font-family:system-ui,sans-serif;color:#071b2b"><section style="width:min(100%,500px);background:white;border:1px solid #d8e2e5;border-radius:20px;padding:36px;box-shadow:0 8px 32px #071b2b12;text-align:center"><img src="assets/branding/logo-sekolah.png" alt="Logo sekolah" style="width:88px;height:88px;object-fit:contain;margin:0 auto 20px"><p style="font-size:12px;letter-spacing:.1em;color:#167d8d;font-weight:700">SK SEGAMBUT MAKMUR</p><h1 style="font-size:26px;font-weight:800;margin:12px 0">Portal SeMAKMUR</h1><p style="font-size:15px;line-height:1.6;color:#536771;margin-bottom:24px">Portal maklumat awam sedang ditangguhkan sementara. Sistem Fi untuk warga guru kekal tersedia.</p><a href="Fi-LoginSession.html" style="display:block;background:#167d8d;color:white;font-weight:700;padding:14px;border-radius:10px;text-decoration:none">Log Masuk Guru &amp; Pentadbir</a><a href="pasang-app.html" style="display:block;margin-top:16px;color:#167d8d">Panduan pemasangan aplikasi</a><a href="Privacy.html" style="display:block;margin-top:12px;color:#536771;font-size:13px">Privasi</a></section></main>`;
+                return;
+            }
             fetchPortalData();
             startHebahanAuto();
         });

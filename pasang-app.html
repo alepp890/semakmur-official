@@ -26,7 +26,7 @@
    <p>Pasang pada skrin utama telefon untuk membuka portal seperti aplikasi, tanpa perlu mencari pautan setiap kali.</p>
    <button class="action" type="button" id="install-btn">Pasang SeMAKMUR Digital</button>
    <div id="status" aria-live="polite"></div>
-   <a class="secondary" href="./LoginSession.html">Buka Portal SeMAKMUR</a>
+   <a class="secondary" href="./Fi-LoginSession.html">Buka Portal SeMAKMUR</a>
    <div class="instructions" id="install-instructions">
     <strong>Jika tiada tetingkap pemasangan:</strong>
     <div class="step" id="android-step"><b>Android (Chrome):</b> Tekan menu ⋮ di penjuru pelayar → <b>Install app</b> atau <b>Add to Home screen</b>.</div>
@@ -62,7 +62,7 @@ window.addEventListener('appinstalled', () => {
   button.textContent = 'Sudah Dipasang';
 });
 button.addEventListener('click', async () => {
-  if (installed()) { location.href = './LoginSession.html'; return; }
+  if (installed()) { location.href = './Fi-LoginSession.html'; return; }
   if (!installPrompt) {
     isiStatus('Gunakan menu pelayar seperti panduan di bawah untuk menambah aplikasi pada skrin utama.');
     document.getElementById('install-instructions').scrollIntoView({behavior:'smooth',block:'nearest'});

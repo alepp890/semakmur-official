@@ -110,9 +110,7 @@ function fiJWMessageParent(type,message){
 
     window.currentOpenDropdownIdx = null;
 
-    const SCRIPT_TARGET_URL = (typeof WEB_APP_URL !== 'undefined' && WEB_APP_URL) 
-      ? WEB_APP_URL 
-      : 'https://script.google.com/macros/s/AKfycbzjOd3r_56-OkWFiYEyTWhyYdoEbA6MXi5fgfIMDIRHRDVe3hzNHxjYUuitWSX_04hL/exec';
+    // BB0104 R0: fallback lama dibuang; fiJWApiUrl() ialah sumber tunggal.
 
     // Paparan sambutan sudah kelihatan sebelum JavaScript ini berjalan.
     // Kedua-dua bacaan awal dilakukan serentak supaya portal boleh dibuka lebih cepat.
