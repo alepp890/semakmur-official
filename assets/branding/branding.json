@@ -1,0 +1,9 @@
+{
+  "version": "v1",
+  "school": "branding/v1/logo-sekolah.png",
+  "slogan": "branding/v1/logo-slogan.jpg",
+  "sha256": {
+    "logo-sekolah.png": "c59e49bf6e66779513a63f9efa7360a918061762494164a3f6e7365dc0ac4a2b",
+    "logo-slogan.jpg": "6a794f52be9028fccc99fed71aca375b81d0530074634be9251892cc7e673061"
+  }
+}
