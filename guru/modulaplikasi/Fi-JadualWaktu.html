@@ -294,7 +294,7 @@
             <span id="jwSubjectSelectedLabel" class="jw-grid-active-inline">Belum ada Tetapan Subjek Aktif</span>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwSubjectNew()"><i class="fa-solid fa-plus-circle"></i> Tetapan Baharu</button>
             <button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw101SubjectDraft()">Draf Subjek KP2027 (UAT)</button>
-<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('subject')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_subject').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_subject" type="file" accept=".json,application/json" hidden onchange="jwR7Import('subject',this)">            <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Aktifkan</button>
+<button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwR7Export('subject')"><i class="fa-solid fa-file-arrow-down"></i> Simpan Draf (JSON)</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="document.getElementById('jwR7File_subject').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jwR7File_subject" type="file" accept=".json,application/json" hidden onchange="jwR7Import('subject',this)">            <button type="button" class="jw-grid-button jw-grid-button--main" onclick="jwSubjectSavePreset()"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button>
           </div>
         </div>
         <p id="jwSubjectStatus" class="jw-subject-status" role="status" aria-live="polite"></p>
@@ -302,7 +302,7 @@
           <div class="jw-subject-historybar">
             <select id="jwSubjectPresetSelect" class="jw-grid-input" aria-label="Pilih sejarah tetapan subjek"><option value="">— Pilih sejarah Tetapan Subjek —</option></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw11DeleteHistory('subject')"><i class="fa-solid fa-trash"></i> Padam Set</button>
             <button type="button" onclick="jwSubjectRecall()" class="jw-grid-button jw-grid-button--soft"><i class="fa-solid fa-clock-rotate-left"></i> Panggil Semula</button>
-            <button type="button" onclick="jwSubjectActivate()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-circle-check"></i> Aktifkan Pilihan</button>
+            <button type="button" onclick="jwSubjectActivate()" class="jw-grid-button jw-grid-button--main"><i class="fa-solid fa-circle-check"></i> Aktifkan Set</button>
           </div>
           <div id="jwSubjectPresetDetails" class="jw-subject-metadata"></div>
         </section>
@@ -388,7 +388,7 @@
         <section id="jwAgihanPane_quota" class="jw-agihan-pane space-y-3">
           <div class="jw-agihan-toolbar">
             <div class="jw-agihan-field"><label for="jwAgihanSetName">Nama Set Agihan</label><input id="jwAgihanSetName" type="text" maxlength="100" placeholder="Contoh: Agihan Pengajaran Sesi 2027" oninput="jwAgihanMarkDirty()"></div>
-            <div class="jw-agihan-field jw-agihan-year"><label for="jwAgihanYear">Sesi</label><input id="jwAgihanYear" type="number" min="2020" max="2100" oninput="jwAgihanSessionChanged()"></div>
+            <div class="jw-agihan-field jw-agihan-year"><label for="jwAgihanYear">Sumber Guru Kelas (Manual Pengurusan)</label><select id="jwAgihanYear" onchange="jwAgihanSessionChanged()"><option value="">— Pilih sesi sumber —</option></select></div>
             <div class="jw-agihan-toolbar-buttons">
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw101AgihanDraft()">Cadangan Agihan 2027 (UAT)</button>
               <button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jwAgihanNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
@@ -455,7 +455,7 @@
             <div class="jw-agihan-section-head"><h3>Rancangan Penjanaan Jadual</h3><span class="jw-agihan-tag jw-agihan-tag-muted">Tidak menjalankan Generator</span></div>
             <div class="jw-agihan-form-grid">
               <div class="jw-agihan-field"><label for="jwPlanMode">Jenis penjanaan</label><select id="jwPlanMode"><option value="BAHARU">Jana Baharu — tanpa rujuk kelas lama</option><option value="KEKAL">Jana Semula — kekalkan padanan lama</option><option value="TERPILIH">Rombakan Terpilih</option></select></div>
-              <div class="jw-agihan-field"><label for="jwPlanYear">Sesi</label><input id="jwPlanYear" type="number" min="2020" max="2100"></div>
+              <input id="jwPlanYear" type="hidden">
               <div class="jw-agihan-field"><label for="jwPlanStart">Tarikh mula kuat kuasa (dirancang)</label><input id="jwPlanStart" type="date"></div>
               <div class="jw-agihan-field"><label for="jwPlanReference">Rujukan versi jadual rasmi (jika ada)</label><input id="jwPlanReference" maxlength="100" placeholder="Belum tersedia / ID versi rasmi"></div>
               <div class="jw-agihan-field jw-agihan-field-wide"><label for="jwPlanNote">Catatan</label><input id="jwPlanNote" maxlength="300" placeholder="Sebab rombakan atau pertukaran guru"></div>
@@ -483,7 +483,7 @@
         <section id="jwConEdit" role="tabpanel" aria-labelledby="jwConTabEdit" class="jw-agihan-pane space-y-3">
           <div class="jw-agihan-toolbar">
             <div class="jw-agihan-field"><label for="jwConName">Nama Set Kekangan</label><input id="jwConName" type="text" maxlength="100" placeholder="Kekangan Sesi 2027" oninput="jwConDirty()"></div>
-            <div class="jw-agihan-field jw-agihan-year"><label for="jwConYear">Sesi</label><input id="jwConYear" readonly type="number" title="Sesi Tetapan Subjek CORE aktif"></div>
+            <input id="jwConYear" type="hidden">
             <div class="jw-agihan-toolbar-buttons">
               <button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jwConNew()"><i class="fa-solid fa-plus"></i> Set Baharu</button>
               
@@ -538,7 +538,7 @@
       <section id="viewPraCore" class="hidden jw-pra11 space-y-3" aria-labelledby="jw-tab-pra">
         <header class="pra11-head"><div><small>JADUAL TETAP • CORE</small><h2>Jadual Prasekolah</h2><p>Pilih aktiviti dalam setiap sel. PAI dikunci mengikut masa sebenar jadual rasmi; calon yang disahkan boleh digunakan untuk persediaan sebelum penerbitan.</p></div><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraLoad(true)"><i class="fa-solid fa-rotate"></i> Muat Semula</button></header>
         <div class="pra11-fields">
-          <label>Sesi<input id="pra11Year" type="number" min="2020" max="2100" onchange="jwPraContextChange('year')"></label>
+          <input id="pra11Year" type="hidden">
           <label>Kelas<select id="pra11Class" onchange="jwPraContextChange('class')"></select></label>
           <label>Tarikh rujukan / kuat kuasa<input id="pra11Date" type="date" onchange="jwPraContextChange('date')"></label>
           <label>Nama versi<input id="pra11Name" maxlength="100" placeholder="Nama jadual" oninput="jwPraMarkDirty()"></label>
@@ -555,7 +555,7 @@
         <div id="pra11Table" class="pra11-scroll"></div>
         <div id="pra11Totals" class="pra11-totals"></div>
         <p class="pra11-help">PAI tidak dipilih secara manual. Aktiviti asas di belakang sel berkunci digunakan semula jika PAI berpindah. PAI tidak menambah waktu guru ke atas jadual rasmi. Jadual ini ialah perancangan Pra sahaja; integrasi e-RPH dan e-Relief belum diaktifkan.</p>
-        <details class="pra11-history" open><summary>Sejarah &amp; Panggil Semula</summary><div class="pra11-actions"><select id="pra11History" aria-label="Pilih versi jadual Pra"></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraRecall()">Panggil Semula</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraDelete()"><i class="fa-solid fa-trash"></i> Padam Versi</button></div><div id="pra11HistoryList"></div></details>
+        <details class="pra11-history" open><summary>Sejarah &amp; Panggil Semula</summary><div class="pra11-actions"><select id="pra11History" aria-label="Pilih versi jadual Pra"></select><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraRecall()">Panggil Semula</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jw14PraCancel()">Batal Kuat Kuasa</button><button type="button" class="jw-grid-button jw-grid-button--soft" onclick="jwPraDelete()"><i class="fa-solid fa-trash"></i> Padam Versi</button></div><div id="pra11HistoryList"></div></details>
       </section>
 
       <!-- ================= 5. ENJIN GENERATOR & GRID ================= -->
@@ -599,6 +599,6 @@
   <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-  <script src="Fi-JadualWaktu.js?v=BB0101-R12-LIVE-PRA" defer></script>
+  <script src="Fi-JadualWaktu.js?v=BB0101-R14-DATE-VERSION" defer></script>
 </body>
 </html>
