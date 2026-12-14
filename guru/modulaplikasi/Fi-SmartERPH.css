@@ -92,3 +92,34 @@
  .schedule-actions .row-actions{width:100%;justify-content:flex-end}.schedule-actions button{min-height:42px;white-space:normal}
 }
 @media(max-width:350px){.summary-filter{flex:1 0 100%;justify-content:space-between}.summary-filter select{flex:1;min-width:0}}
+
+/* BB0106 — compact tab/filters toolbar; original actions and data unchanged. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.erph-navline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;border-bottom:1px solid var(--line);padding:0 0 8px;margin:0 0 12px}
+.erph-navline #tabs{flex:1 1 auto;min-width:0;max-width:100%;margin:0;padding:2px 0 3px;border:0;gap:3px}
+.erph-navline #tabs button{padding:9px 11px}
+.erph-navline .controls{display:flex;flex:0 0 auto;width:auto;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:7px;max-width:100%}
+.erph-navline .controls label{flex:0 1 auto;min-width:0}
+.erph-navline .controls select{min-height:38px;width:auto;max-width:100%}
+.erph-navline .controls #year{min-width:72px}
+.erph-navline .controls #week{min-width:100px}
+.summary-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;max-width:100%}
+.summary-tools .summary-filter{flex:0 1 auto;min-width:0}
+#refresh{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;white-space:nowrap;min-height:38px;padding:7px 10px;border-radius:9px;border-color:#dce3e9;font-size:13px;line-height:1.4}
+#refresh svg{width:15px;height:15px;flex:none}
+#refresh:focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+@media(max-width:760px){
+ .erph-navline #tabs{flex:1 0 100%;overflow-x:auto}
+ .erph-navline .controls{flex:1 0 100%;justify-content:flex-start;flex-wrap:wrap}
+ .erph-navline .controls label{flex:0 1 auto}.erph-navline .controls select{min-height:42px}
+ .erph-navline .controls button,#refresh{min-height:42px}
+ .summary-toolbar{gap:7px}.summary-tools{flex:1 1 auto;justify-content:flex-end}
+ .summary-tools .summary-filter{flex:1 1 auto;justify-content:flex-end;min-width:0}
+ .summary-tools .summary-filter select{min-width:0;width:100%;max-width:190px}
+}
+@media(max-width:420px){
+ .summary-toolbar h2{flex:1 0 100%}.summary-tools{width:100%}
+ .summary-tools .summary-filter{justify-content:flex-start}
+ .summary-tools .summary-filter select{max-width:none;flex:1;min-width:0}
+ .erph-navline .controls{gap:5px}.erph-navline .controls #year{min-width:64px}.erph-navline .controls #week{min-width:88px}
+}
