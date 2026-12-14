@@ -30,3 +30,65 @@
 
 /* BB-0086 process overlay: no fake percentages. */
 .process-dialog{width:min(420px,calc(100vw - 32px));max-width:420px;border:1px solid #dce5ed;border-radius:20px;padding:0;background:#fff;color:#122b3b;box-shadow:0 20px 65px #071b2b38;z-index:9999;margin:auto;overflow:hidden}.process-dialog::backdrop{background:#071b2b70;backdrop-filter:blur(3px)}.process-inner{padding:28px 24px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:12px}.process-inner h2{margin:0;font-size:18px;font-weight:800}.process-inner p{margin:0;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}.process-symbol{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#e9f5f6;color:#167d8d;font-size:34px;font-weight:800}.process-symbol span{grid-area:1/1}.process-spinner{width:31px;height:31px;border:3px solid #b9e4e8;border-top-color:#167d8d;border-radius:50%;animation:er86spin .8s linear infinite}.process-dialog[data-state=success] .process-symbol{color:#08764a;background:#e4f6ec}.process-dialog[data-state=error] .process-symbol{color:#b42318;background:#feeceb}.process-dialog #processClose{width:100%;margin-top:4px;min-height:42px}.process-dialog [hidden]{display:none!important}#app[aria-busy=true]{cursor:progress}#app[aria-busy=true] button:disabled{opacity:.5;cursor:wait}@keyframes er86spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.process-spinner{animation-duration:2s}}
+
+
+/* BB0105 — compact e-RPH front page. Visual tokens follow Jadual Waktu.
+   No change to auth, network, forms, action handlers or record status. */
+.toolbar{gap:10px;margin-bottom:10px;padding:0;align-items:center}
+.module-title{display:flex;align-items:center;gap:10px;min-width:0}
+.module-title h1{font-size:20px;line-height:1.3;letter-spacing:-.035em}
+.module-mark{width:32px;height:32px;flex:0 0 32px;border-radius:10px;background:#e8f6f2;color:#0f766e;display:grid;place-items:center}
+.module-mark svg{width:19px;height:19px}
+.controls{gap:8px;align-items:flex-end;min-width:0}
+.controls label{font-size:13px;font-weight:600;gap:3px;min-width:0}
+.controls select,.controls button,.summary-filter select{min-height:38px;padding:7px 10px;border-radius:9px;border-color:#dce3e9;font-size:13px;line-height:1.4}
+.controls #year{min-width:84px}.controls #week{max-width:100%}
+.controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;white-space:nowrap}
+.controls button svg{width:15px;height:15px;flex:none}
+.controls #test{color:#115e59;background:#e8f6f2;border-color:#c9e7de}
+#tabs{padding:4px 2px 7px;gap:5px;margin-bottom:12px;scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}
+#tabs button{flex:0 0 auto;padding:9px 13px;min-height:39px;border-radius:10px;font-size:13px;font-weight:750;line-height:1.2;color:#56677c}
+#tabs button.active{background:#e5f5f1;color:#115e59;box-shadow:inset 0 -2px #0f766e;font-weight:800}
+#tabs button:hover{background:#eff6f5;color:#134e4a}
+#tabs button:focus-visible,.controls button:focus-visible,.summary-filter select:focus-visible,.schedule-actions button:focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+.summary-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:0 1px}
+.summary-toolbar h2{font-size:16px;letter-spacing:-.02em}
+.summary-filter{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;min-width:0}
+.summary-filter select{min-width:150px;max-width:100%}
+.schedule-panel{padding:0;overflow:hidden;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 2px 10px #0f172a06;margin-bottom:12px}
+.schedule-head{margin:0;padding:12px 15px;gap:8px;border-bottom:1px solid #e8edf1}
+.schedule-head h3{font-size:14px;font-weight:800}
+.schedule-count{font-size:13px;font-weight:600;color:#64748b;white-space:nowrap}
+.schedule-panel>p{padding:0 15px}.schedule-empty{padding:14px 15px}
+.schedule-table table{table-layout:auto}
+.schedule-table th{background:#f8fafc;font-size:13px;font-weight:700;color:#56677c;letter-spacing:0}
+.schedule-table th,.schedule-table td{padding:11px 14px;border-color:#e8edf1;font-size:13px}
+.schedule-table th:last-child{text-align:right}.schedule-time{font-weight:650;color:#34475a}
+.schedule-class b{font-weight:800;display:block;overflow-wrap:anywhere}
+.schedule-subject{display:block;color:#536771;overflow-wrap:anywhere}
+.schedule-table .tag{font-size:13px;padding:3px 8px;border-radius:6px;line-height:1.45;white-space:normal}
+.schedule-table .tag.draft{background:#e8eef7;color:#36547b}.schedule-table .tag.missing{background:#f1f5f9;color:#52616b}
+.schedule-table .ref-time{font-size:13px;margin-top:3px;white-space:normal;line-height:1.35}
+.schedule-actions .row-actions{gap:6px;justify-content:flex-end}
+.schedule-actions button{font-size:13px;min-height:36px;padding:6px 10px;border-radius:9px;line-height:1.35}
+.schedule-actions button.primary{background:#115e59;border-color:#115e59;color:#fff}
+.schedule-actions button.primary:hover{background:#134e4a}
+.mobile-label{display:none}
+@media(max-width:760px){
+ main{padding:10px 12px}.toolbar{align-items:flex-start;gap:10px}.module-title h1{font-size:18px}
+ .controls{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);width:100%;gap:7px}
+ .controls label{min-width:0}.controls select{width:100%;min-width:0}.controls #year{min-width:0}.controls #refresh{justify-self:start}.controls #test{justify-self:end}
+ .controls select,.controls button,.summary-filter select{min-height:42px}
+ #tabs button{min-height:42px;padding:9px 12px}
+ .summary-toolbar h2{font-size:15px}.summary-filter{flex:1 1 auto;justify-content:flex-end}.summary-filter select{min-width:0;max-width:100%}
+ .schedule-panel{border-radius:11px}.schedule-head{padding:11px 12px}
+ .schedule-table{overflow:visible}.schedule-table table,.schedule-table tbody{display:block;width:100%}
+ .schedule-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .schedule-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px;border-bottom:1px solid #e8edf1}
+ .schedule-table tr:last-child{border-bottom:0}.schedule-table td{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere}
+ .schedule-table .schedule-time{grid-column:1/-1;color:#536771;font-size:13px}.schedule-class{grid-column:1/-1}
+ .mobile-label{display:block;font-size:13px;color:#64748b;font-weight:650;margin-bottom:3px}
+ .schedule-actions{grid-column:1/-1;display:flex!important;justify-content:flex-end}
+ .schedule-actions .row-actions{width:100%;justify-content:flex-end}.schedule-actions button{min-height:42px;white-space:normal}
+}
+@media(max-width:350px){.summary-filter{flex:1 0 100%;justify-content:space-between}.summary-filter select{flex:1;min-width:0}}
