@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0105-p03a'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0105-p03b'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -94,12 +94,13 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     return [a,b,x,y].every(Number.isSafeInteger)&&a===b&&a<=now&&x>now&&y>now&&x<=a+45*60000&&y<=a+45*60000;
   }
   function fiP03SafeBoot_(b){
+    const fail=reason=>{console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'summary-projection',reason}));return null;};
     const c=b?.context,v=b?.weekData,id=c?.viewer?.id;
-    if(!id||typeof id!=='string'||c.test!==false||v?.viewScope!=='own'||!/^20\d{2}$/.test(b.year)||!b.selectedWeek||!Array.isArray(b.weeks)||!Array.isArray(v.days)||!Array.isArray(v.records)||!Array.isArray(v.history)||v.days.length>7||v.records.length>=250||v.history.length>=250||!Number.isFinite(v.clockMs)||b.weekError)return null;
+    if(!id||typeof id!=='string'||c.test!==false||v?.viewScope!=='own'||!/^20\d{2}$/.test(b.year)||!b.selectedWeek||!Array.isArray(b.weeks)||!Array.isArray(v.days)||!Array.isArray(v.records)||!Array.isArray(v.history)||v.days.length>7||v.records.length>=250||v.history.length>=250||!Number.isFinite(v.clockMs)||b.weekError)return fail('STRUCTURE');
     const own=x=>Array.isArray(x?.teachers)&&x.teachers.includes(id);
-    if(v.days.some(d=>!Array.isArray(d.lessons)||d.lessons.some(x=>!own(x)||x.mine!==true||x.record&&!own(x.record.lesson)))||[...v.records,...v.history].some(r=>!own(r.lesson)))return null;
+    if(v.days.some(d=>!Array.isArray(d.lessons)||d.lessons.some(x=>!own(x)||x.mine!==true||x.record&&!own(x.record.lesson)))||[...v.records,...v.history].some(r=>!own(r.lesson)))return fail('OWNERSHIP');
     // Only the default boot week (current, next, or final school week on holidays).
-    const today=fiP03Date_(),w=b.weeks.find(x=>x.tarikhMula<=today&&today<=x.tarikhTamat)||b.weeks.find(x=>x.tarikhMula>today)||b.weeks.at(-1);if(b.year!==today.slice(0,4)||!w||w.idTakwim!==b.selectedWeek||v.week?.idTakwim!==b.selectedWeek)return null;
+    const today=fiP03Date_(),w=b.weeks.find(x=>x.tarikhMula<=today&&today<=x.tarikhTamat)||b.weeks.find(x=>x.tarikhMula>today)||b.weeks.at(-1);if(b.year!==today.slice(0,4)||!w||w.idTakwim!==b.selectedWeek||v.week?.idTakwim!==b.selectedWeek)return fail('DEFAULT_WEEK');
     try{
       const raw=JSON.stringify(b,(key,value)=>{
         if(key==='review'||key==='archive')return undefined; // not needed by own summary; fetch exact record on demand
@@ -108,7 +109,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
         if(typeof value==='string'&&/(?:^|[^0-9])(?:\d{6}[- ]?\d{2}[- ]?\d{4}|(?:\+?60|0)1\d[- ]?\d{7,8})(?:$|[^0-9])/.test(value))throw Error('PRIVATE_VALUE');
         return value;
       });
-      if(raw.length>fiP03BootMax)return null;
+      if(raw.length>fiP03BootMax)return fail('SIZE');
       // Explicit allowlist for the RAM copy. Unknown fields are never carried across iframe lifetimes.
       const q=JSON.parse(raw),pick=(o,keys)=>Object.fromEntries(keys.split(' ').filter(k=>o&&Object.hasOwn(o,k)&&(o[k]===null||['string','number','boolean'].includes(typeof o[k]))).map(k=>[k,o[k]]));
       const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
@@ -120,11 +121,11 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       const v=q.weekData;
       const projected={...pick(q,'build year selectedWeek myReviewer folderConfigured'),context:{...pick(q.context,'role test realAdmin clockMode admin gpk gb'),viewer:staff(q.context.viewer),clock:clock(q.context.clock),realClock:clock(q.context.realClock)},weeks:q.weeks.map(week),staff:(q.staff||[]).map(staff),subjects:(q.subjects||[]).map(x=>pick(x,'id name')),supervision:supervision(q.supervision),weekData:{...pick(v,'viewScope clockMs readSource'),clock:clock(v.clock),week:week(v.week),supervision:supervision(v.supervision),days:v.days.map(day),records:v.records.map(lite),history:v.history.map(lite)}};
       return JSON.stringify(projected);
-    }catch(e){return null;}
+    }catch(e){return fail(['PRIVATE_SHAPE','PRIVATE_VALUE'].includes(e?.message)?e.message:'INVALID_SHAPE');}
   }
   function fiP03Remember_(b,key,epoch){
     if(!key||epoch!==fiP03BootEpoch||document.hidden)return false;
-    let raw;try{raw=fiP03SafeBoot_(b);}catch(e){return false;}if(!raw)return false;
+    let raw;try{raw=fiP03SafeBoot_(b);}catch(e){return false;}if(!raw){console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'summary-cache',result:'REJECTED_SHAPE'}));return false;}
     if(fiP03BootTimer!==null)clearTimeout(fiP03BootTimer);
     const entry={key,at:Date.now(),date:fiP03Date_(),raw};fiP03BootEntry=entry;
     fiP03BootTimer=setTimeout(()=>{if(fiP03BootEntry===entry)fiP03Drop_();},fiP03BootTTL);return true;
@@ -135,7 +136,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)fiP03Drop_();});
   window.addEventListener('pagehide',fiP03Drop_);
-  function fiProfileCacheClear_(){fiP03Drop_();fiProfileCache.clear();fiProfileCacheKey='';fiProfileCacheEpoch++;fiProfileCacheWrite++;}
+  function fiProfileCacheClear_(){fiP03BInvalidate_();fiP03Drop_();fiProfileCache.clear();fiProfileCacheKey='';fiProfileCacheEpoch++;fiProfileCacheWrite++;}
   function fiProfileCacheIdentity_(){
     const u=window.FiAuthenticatedUser,d=fiJejakRoleSnapshot,norm=v=>String(v||'').trim().toLowerCase();
     if(!fiOprCanOpen()||!u?.uid||!norm(u.email)||d?.uid!==u.uid||norm(d.email)!==norm(u.email)||!Array.isArray(d.roles))return '';
@@ -162,7 +163,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const changed=fiJejakAllowed!==allow||fiJejakAccessUid!==uid||fiJejakAdminAllowed!==admin||fiJejakRecordsAllowed!==records;
     if(!allow||changed){
       fiProfileCacheClear_();
-      fiJejakCloseQuick();closeOprWorkspace(true);closeJejakWorkspace(true);
+      fiJejakCloseQuick();closeOprWorkspace(true,true);closeJejakWorkspace(true);
       
     }
     fiJejakAllowed=allow;fiJejakAccessUid=uid;fiJejakAdminAllowed=admin;fiJejakRecordsAllowed=records;
@@ -183,7 +184,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   }
   window.fiJejakSetRoleAccess=(u,doc)=>{
     const ready=Boolean(u?.uid&&u.email&&doc?.active===true&&String(doc.ownerEmail||'').trim().toLowerCase()===String(u.email).trim().toLowerCase()&&Array.isArray(doc.roles));
-    if(!ready||fiJejakRoleSnapshot?.uid!==u.uid||fiP03Roles_(fiJejakRoleSnapshot?.roles)!==fiP03Roles_(doc.roles)||!Number.isFinite(fiP03Millis_(doc.securityValidUntil))||fiP03Millis_(doc.securityValidUntil)<=Date.now())fiP03Drop_();
+    if(!ready||fiJejakRoleSnapshot?.uid!==u.uid||fiP03Roles_(fiJejakRoleSnapshot?.roles)!==fiP03Roles_(doc.roles)||!Number.isFinite(fiP03Millis_(doc.securityValidUntil))||fiP03Millis_(doc.securityValidUntil)<=Date.now()){fiP03Drop_();fiP03BInvalidate_();}
     fiJejakRoleSnapshot=ready?{uid:u.uid,email:u.email,roles:doc.roles.slice()}:null;
     fiJejakSyncAccess();
   };
@@ -723,6 +724,48 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   });
   // Smart e-OPR V2.2: official active-teacher workspace.
   let oprHeadingBefore=null,oprWorkspaceMode='eopr',oprWorkspaceEpoch=0;
+  // P03B: a dedicated e-RPH frame remains in the same DOM position. Never move/reparent a live iframe.
+  const fiP03BMaxAge=120000;
+  let fiP03BParked=null,fiP03BPending=null,fiP03BTimer=null;
+  const oprActiveFrame_=()=>$(oprWorkspaceMode==='erph'?'opr-erph-keepalive-frame':'opr-workspace-frame');
+  function fiP03BLog_(result,ms){console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'workspace',result,...(Number.isFinite(ms)?{ms}:{})}));}
+  function fiP03BDrop_(){
+    if(fiP03BTimer!==null){clearTimeout(fiP03BTimer);fiP03BTimer=null;}
+    const held=fiP03BParked||fiP03BPending;fiP03BParked=null;fiP03BPending=null;
+    if(held){const f=$('opr-erph-keepalive-frame');if(f){f.style.display='none';f.src='about:blank';}}
+  }
+  function fiP03BInvalidate_(){
+    const pending=!!fiP03BPending;fiP03BDrop_();
+    if(pending&&oprWorkspaceMode==='erph'&&!$('opr-workspace')?.hidden)closeOprWorkspace(true,true);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)fiP03BInvalidate_();});
+  window.addEventListener('pagehide',fiP03BInvalidate_);
+  function fiP03BPark_(f){
+    const key=fiProfileCacheIdentity_();if(!key||document.hidden||!f?.contentWindow)return false;
+    try{
+      const info=f.contentWindow.FiERPHWorkspace?.suspend?.();
+      if(!info||!Number.isFinite(info.until)||info.until<=Date.now()||typeof info.name!=='string'||typeof info.category!=='string'){fiP03BLog_('NOT_PARKED');return false;}
+      const entry={key,uid:window.FiAuthenticatedUser.uid,at:Date.now(),until:Math.min(info.until,Date.now()+fiP03BMaxAge),name:info.name,category:info.category};
+      fiP03BParked=entry;fiP03BTimer=setTimeout(()=>{if(fiP03BParked===entry||fiP03BPending===entry)fiP03BInvalidate_();},Math.max(0,entry.until-Date.now()));
+      fiP03BLog_('PARKED');return true;
+    }catch(e){fiP03BLog_('PARK_FAILED');return false;}
+  }
+  async function fiP03BOpen_(f){
+    const at=Date.now(),entry=fiP03BParked,generation=oprWorkspaceEpoch;
+    const current=()=>oprWorkspaceMode==='erph'&&oprWorkspaceEpoch===generation&&!$('opr-workspace')?.hidden&&oprActiveFrame_()===f;
+    const waiting=$('opr-erph-resume-status');
+    if(entry&&entry.key===fiProfileCacheIdentity_()&&entry.until>at&&!document.hidden){
+      fiP03BPending=entry;fiP03BParked=null;f.style.display='none';waiting.hidden=false;
+      let ok=false;try{ok=await window.FiDashboard?.erphWorkspaceProof?.(entry.uid,f.contentWindow,entry)===true;}catch(e){}
+      if(!current()||fiP03BPending!==entry)return;
+      if(ok&&entry.until>Date.now()&&entry.key===fiProfileCacheIdentity_()&&!document.hidden){
+        try{ok=f.contentWindow.FiERPHWorkspace?.resume?.()===true;}catch(e){ok=false;}
+        if(ok){fiP03BPending=null;clearTimeout(fiP03BTimer);fiP03BTimer=null;waiting.hidden=true;f.style.display='block';fiP03BLog_('KEEP_ALIVE',Date.now()-at);return;}
+      }
+      fiP03BLog_('RESUME_REJECTED',Date.now()-at);fiP03BDrop_();fiP03Drop_(); // no second lease proof after rejected resume
+    }else if(entry){fiP03BDrop_();fiP03Drop_();}
+    if(!current())return;waiting.hidden=true;f.style.display='block';f.src=MODULES.erph.url;fiP03BLog_('COLD_BOOT');
+  }
   const oprWorkspaceTitle=()=>oprWorkspaceMode==='profil'?'Profil Guru':oprWorkspaceMode==='efail'?'Smart e-Fail':oprWorkspaceMode==='erph'?'Smart e-RPH':'Smart e-OPR';
   const oprAccessChannel=()=>oprWorkspaceMode==='profil'?'SEMAKMUR_PROFILE':oprWorkspaceMode==='efail'?'SEMAKMUR_EFAIL':oprWorkspaceMode==='erph'?'SEMAKMUR_ERPH':'SEMAKMUR_OPR';
   function oprDesktopHeading(active,profileName){
@@ -737,28 +780,30 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     requestAnimationFrame(fitName);
   }
   function oprSendAccess(){
-    const p=$('opr-workspace'),f=$('opr-workspace-frame');
-    if(f&&p&&!p.hidden)f.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:fiOprCanOpen()},location.origin);
+    const p=$('opr-workspace'),f=oprActiveFrame_();
+    if(f&&p&&!p.hidden&&!fiP03BPending)f.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:fiOprCanOpen()},location.origin);
   }
   function openOprWorkspace(mode='eopr'){
     if(!['eopr','efail','profil','erph'].includes(mode))return;
     if(!fiOprCanOpen()){showInfo('Modul memerlukan akaun guru aktif.');return;}
-    const pane=$('opr-workspace'),frame=$('opr-workspace-frame');if(!pane||!frame)return;
+    const pane=$('opr-workspace');if(!pane)return;
     if(!pane.hidden){if(oprWorkspaceMode===mode)return;closeOprWorkspace();}
-    oprWorkspaceMode=mode;oprWorkspaceEpoch++;
+    oprWorkspaceMode=mode;oprWorkspaceEpoch++;const frame=oprActiveFrame_();if(!frame)return;
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
     fiJejakCloseQuick();closeJejakWorkspace(true);closeErphWorkspace(true);closeKehadiranWorkspace(true);closeKeberadaanWorkspace(true);closeReliefWorkspace(true);closeTugasanWorkspace(true);closeFiJadualWorkspace(true);closePengurusanMuridWorkspace(true);closeMobileMenu();
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
-    pane.setAttribute('aria-label','Ruang kerja '+oprWorkspaceTitle());frame.title=oprWorkspaceTitle();frame.src=MODULES[mode].url;fiV6Header();
+    pane.setAttribute('aria-label','Ruang kerja '+oprWorkspaceTitle());frame.title=oprWorkspaceTitle();$('opr-workspace-frame').style.display=mode==='erph'?'none':'block';$('opr-erph-keepalive-frame').style.display='none';$('opr-erph-resume-status').hidden=true;if(mode==='erph')void fiP03BOpen_(frame);else frame.src=MODULES[mode].url;fiV6Header();
   }
-  function closeOprWorkspace(){
-    const pane=$('opr-workspace'),frame=$('opr-workspace-frame');if(!pane||pane.hidden)return;
-    oprWorkspaceEpoch++;pane.hidden=true;pane.classList.remove('is-open');frame?.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:false},location.origin);
-    if(frame)frame.src='about:blank';$('page-scroll').classList.remove('hidden');fiV6Header();
+  function closeOprWorkspace(keepHash,forceDiscard=false){
+    const pane=$('opr-workspace'),frame=oprActiveFrame_();if(!pane||pane.hidden)return;
+    const parked=!forceDiscard&&oprWorkspaceMode==='erph'&&!fiP03BPending&&fiP03BPark_(frame);
+    oprWorkspaceEpoch++;pane.hidden=true;pane.classList.remove('is-open');$('opr-erph-resume-status').hidden=true;
+    if(!parked){if(oprWorkspaceMode==='erph')fiP03BDrop_();frame?.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:false},location.origin);if(frame)frame.src='about:blank';}
+    if(frame)frame.style.display='none';$('page-scroll').classList.remove('hidden');fiV6Header();
   }
   window.closeOprWorkspace=closeOprWorkspace;
   window.addEventListener('message',e=>{
-    const f=$('opr-workspace-frame');if(e.origin!==location.origin||!f||e.source!==f.contentWindow)return;
+    const f=oprActiveFrame_();if(e.origin!==location.origin||!f||e.source!==f.contentWindow)return;
     if(e.data?.type===(oprAccessChannel()+'_REQUEST'))oprSendAccess();
   });
   async function openModule(id){const m=MODULES[id];if(!m)return;
@@ -1354,7 +1399,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('v4-back').addEventListener('click',fiV6Back);
     $('fi-bottom-jejak').addEventListener('click',fiJejakOpenQuick);
     $('jejak-workspace-frame').addEventListener('load',fiJejakSendAccess);
-    $('opr-workspace-frame').addEventListener('load',oprSendAccess);
+    for(const id of ['opr-workspace-frame','opr-erph-keepalive-frame'])$(id).addEventListener('load',e=>{if(e.target===oprActiveFrame_())oprSendAccess();});
     $('fi-jejak-header-toggle').addEventListener('click',()=>{if(!fiJejakCanOpen()||!fiJejakAdminAllowed||$('jejak-workspace').hidden||fiJejakFrameTimer)return;$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UI_MODE',mode:fiJejakMode==='live'?'dummy':'live'},location.origin);});
     $('fi-jejak-frame-retry').addEventListener('click',()=>fiJejakStartFrame(true));
     $('jq-close').addEventListener('click',fiJejakCloseQuick);$('jq-done').addEventListener('click',fiJejakCloseQuick);$('jq-retry').addEventListener('click',fiJejakOpenQuick);$('fi-jejak-quick-dialog').addEventListener('cancel',e=>{e.preventDefault();fiJejakCloseQuick();});
@@ -1628,8 +1673,8 @@ function fiJejakHistoryWatch(date,uid,callback){
 // Only the active OPR iframe can invoke this interface. Server independently
 // validates every operation, role and record scope.
 function fiOPRScope_(uid,source){
- const pane=$('opr-workspace'),frame=$('opr-workspace-frame');
- return !!(pane&&!pane.hidden&&frame?.contentWindow===source&&fiOprCanOpen()&&auth?.currentUser?.uid===uid);
+ const pane=$('opr-workspace'),frame=oprActiveFrame_();
+ return !!(pane&&!pane.hidden&&!fiP03BPending&&frame?.contentWindow===source&&fiOprCanOpen()&&auth?.currentUser?.uid===uid);
 }
 // Cache layer is only for own profile + authorised roster; other modules use the original transport.
 async function fiOPRRequest_(query,uid,source){
@@ -1727,7 +1772,7 @@ function fiP03Ticket_(uid,source){return fiP03Scope_(uid,source)?fiP03BootEpoch:
 function fiP03SaveBoot_(uid,source,b,ticket){return fiP03Scope_(uid,source)&&fiP03Remember_(b,fiProfileCacheIdentity_(),ticket);}
 async function fiP03ReadBoot_(uid,source){
  const key=fiProfileCacheIdentity_(),entry=fiP03Scope_(uid,source)?fiP03Hit_(key):null;
- if(!entry)return null;
+ if(!entry){fiP03BLog_('SESSION_CACHE_MISS');return null;}
  const gen=oprWorkspaceEpoch,stamp=fiP03BootEpoch,at=Date.now(),u=auth.currentUser,roles=fiP03Roles_(fiJejakRoleSnapshot?.roles);let timer;
  const still=()=>fiP03Scope_(uid,source)&&oprWorkspaceEpoch===gen&&fiP03BootEpoch===stamp&&fiP03Hit_(fiProfileCacheIdentity_())===entry;
  try{
@@ -1741,7 +1786,19 @@ async function fiP03ReadBoot_(uid,source){
   console.info('[ERPH-PERF-P03A]',JSON.stringify({op:'session-boot',source:'SESSION_MEMORY',ms:Date.now()-at,ageMs:elapsed}));return b;
  }catch(e){if(still())fiP03Drop_();return null;}finally{clearTimeout(timer);}
 }
+async function fiP03BProofRead_(uid,source,entry){
+ const gen=oprWorkspaceEpoch,u=auth?.currentUser,roles=fiP03Roles_(fiJejakRoleSnapshot?.roles);
+ const still=()=>fiP03BPending===entry&&entry.until>Date.now()&&oprWorkspaceMode==='erph'&&oprWorkspaceEpoch===gen&&!$('opr-workspace')?.hidden&&!document.hidden&&oprActiveFrame_()?.contentWindow===source&&fiOprCanOpen()&&auth?.currentUser?.uid===uid&&window.FiAuthenticatedUser?.uid===uid&&entry.key===fiProfileCacheIdentity_()&&String(auth.currentUser.email||'').trim().toLowerCase()===String(window.FiAuthenticatedUser.email||'').trim().toLowerCase();
+ if(!still()||u?.emailVerified!==true)return false;
+ let timer;try{
+  const [p,r]=await Promise.race([Promise.all([getDocFromServer(doc(db,'semakmur_dashboard_fi',uid)),getDocFromServer(doc(db,'semakmur_fi_keberadaan_roles',uid))]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PROOF_TIMEOUT')),1800);})]);
+  if(!still()||!p.exists()||!r.exists()||p.metadata?.fromCache||r.metadata?.fromCache||p.metadata?.hasPendingWrites||r.metadata?.hasPendingWrites||!fiP03Proof_(p.data(),r.data(),u,roles,Date.now())){fiP03BLog_('PROOF_REJECTED');return false;}
+  const pd=p.data();return String(pd.profile?.namaPenuh||'').trim()===entry.name.trim()&&String(pd.profile?.jawatan||'').trim()===entry.category.trim();
+ }catch(e){fiP03BLog_('PROOF_UNAVAILABLE');return false;}finally{clearTimeout(timer);}
+}
 window.FiDashboard={
+ erphWorkspaceProof:fiP03BProofRead_,
+ erphWorkspaceProjection:(uid,source,b)=>fiP03Scope_(uid,source)?fiP03SafeBoot_(b):null,
  erphSessionTicket:fiP03Ticket_,
  erphSessionRemember:fiP03SaveBoot_,
  erphSessionRead:fiP03ReadBoot_,
@@ -2343,7 +2400,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }finally{pendingSave=false;locked.forEach(n=>n.disabled=false);btn.disabled=false;btn.textContent='Aktifkan & Terbitkan';if(editing)renderEditorOptions();}
  }
  function snapshotStamp(snap){if(!snap.exists())return 'absent';const ts=snap.data()?.updatedAt;return ts?String(ts.seconds??ts._seconds??'')+':'+String(ts.nanoseconds??ts._nanoseconds??''):'legacy';}
- const THEME_FRAMES=['erph-workspace-frame','kehadiran-workspace-frame','relief-workspace-frame','tugasan-workspace-frame','jejak-workspace-frame','opr-workspace-frame','fi-jadual-workspace-frame','keberadaan-workspace-frame','pengurusan-murid-workspace-frame'];
+ const THEME_FRAMES=['erph-workspace-frame','kehadiran-workspace-frame','relief-workspace-frame','tugasan-workspace-frame','jejak-workspace-frame','opr-workspace-frame','opr-erph-keepalive-frame','fi-jadual-workspace-frame','keberadaan-workspace-frame','pengurusan-murid-workspace-frame'];
  function sendDesign(frame){try{if(!frame?.contentWindow)return;const c=published,active=!!(c?.studio&&V2);const z=active?V2.tokens(c.visual.palette,V2.TM[c.studio.template]):null;
   frame.contentWindow.postMessage({type:'SEMAKMUR_DESIGN_THEME_V2',enabled:active,tokens:z?{primary:z.primary,accent:z.accent,button:z.button,onButton:DS.on(z.button),surface:z.surface,page:z.page,ink:z.ink,tint:z.tint,border:z.border}:null,fontSizes:c?.fontSizes||null,loader:c?.visual?.loader||'orbit'},location.origin);
  }catch(e){}}
