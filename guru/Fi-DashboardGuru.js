@@ -1727,6 +1727,59 @@ function fiOPRPayload_(query,mode,idToken,nonce){
  const rph=mode==='erph'&&['erphSave','erphReview','erphTestAttendanceSave'].includes(query.operation)?{rphAction:query.action}:{};
  return JSON.stringify({...query,...rph,action:'fiOPR',idToken,nonce});
 }
+// BB0105-P06 — explicit UAT opt-in, in-memory transport state only.
+let fiP06TransportState_={generation:-1,uid:'',source:null,readOK:false,disabled:false};
+function fiP06Perf_(mode,operation,reply){
+ if(mode==='erph'&&reply.performance?.build==='BB0105-P05'){
+    const p=reply.performance,validMs=n=>Number.isFinite(n)&&n>=0&&n<=600000;
+    if(p.operation===operation&&validMs(p.totalMs)&&Array.isArray(p.phases))console.info('[ERPH-PERF-P05]',JSON.stringify({operation:p.operation,totalMs:p.totalMs,staffReuse:p.staffReuse===true,profileReuse:p.profileReuse===true,phases:p.phases.slice(0,32).filter(x=>x&&typeof x.phase==='string'&&/^[-a-zA-Z0-9]{1,64}$/.test(x.phase)&&validMs(x.ms)).map(x=>({phase:x.phase,ms:x.ms}))}));
+   }
+}
+function fiP06Pilot_(query,uid,source,generation){
+ if(!fiJejakAdminAllowed||query?.test||query?.preload!==undefined||!['erphLesson','erphWeek','erphSave'].includes(query?.operation))return null;
+ let params;try{params=new URL(location.href).searchParams;}catch(e){return null;}
+ if(params.get('p06json')!=='1'||typeof fetch!=='function'||typeof AbortController==='undefined')return null;
+ if(fiP06TransportState_.generation!==generation||fiP06TransportState_.uid!==uid||fiP06TransportState_.source!==source)fiP06TransportState_={generation,uid,source,readOK:false,disabled:false};
+ const state=fiP06TransportState_;
+ // Writes explicitly opt in AND require successful read in same workspace.
+ if(state.disabled||query.operation==='erphSave'&&(!state.readOK||params.get('p06save')!=='1'))return null;
+ return state;
+}
+function fiP06Reply_(reply,nonce,operation){
+ if(!reply||reply.transport!=='P06_JSON_V1'||reply.channel!=='semakmur-fi-doc-v1'||reply.nonce!==nonce||typeof reply.ok!=='boolean')throw Error('P06 respons tidak sah.');
+ if(!reply.ok)throw Error(String(reply.error||'Akses ditolak.').slice(0,260));
+ const d=reply.opr;if(!['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build)||d.operation!==operation||!Object.prototype.hasOwnProperty.call(d,'result'))throw Error('P06 respons modul tidak sah.');
+ return d.result;
+}
+async function fiP06JsonRequest_(url,query,uid,source,generation,scope,idToken,state){
+ const at=Date.now(),nonce='opr-'+crypto.randomUUID(),write=query.operation==='erphSave',controller=new AbortController();let reason='NETWORK',timer,scopeTimer,reply,dispatched=false;
+ const trace=(result,reason)=>console.info('[ERPH-PERF-P06]',JSON.stringify({operation:query.operation,transport:'JSON',result,reason,ms:Date.now()-at}));
+ try{
+  if(!scope())throw Error(write&&dispatched?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Sesi berubah.');
+  const payload=fiOPRPayload_({...query,transport:'P06_JSON_V1'},'erph',idToken,nonce);if(payload.length>3500000)throw Error('Muatan OPR terlalu besar.');
+  timer=setTimeout(()=>{reason='TIMEOUT';controller.abort();},write?120000:30000);
+  scopeTimer=setInterval(()=>{if(!scope()){reason='SCOPE_CHANGED';controller.abort();}},250);
+  let response;
+  try{dispatched=true;response=await fetch(url,{method:'POST',body:new URLSearchParams({payload}),credentials:'omit',mode:'cors',redirect:'follow',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});}
+  catch(e){
+   if(!scope())throw Error(write&&dispatched?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Sesi berubah.');
+   // At most one fallback, only for a read and an early transport failure. Never retry an uncertain write.
+   if(!write&&reason==='NETWORK'&&Date.now()-at<=5000&&e instanceof TypeError){state.disabled=true;trace('FALLBACK','EARLY_NETWORK');return {fallback:true};}
+   state.disabled=true;throw Error(write?'Fi-Sync belum memberi respons. Semak rekod rasmi sebelum menghantar semula.':'Bacaan Fi-Sync gagal atau tamat masa. Cuba semula melalui laluan biasa.');
+  }
+  if(!scope())throw Error(write&&dispatched?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Sesi berubah.');
+  if(!response.ok||!fiJejak15Trusted_(response.url)||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||'')){
+   if(!write&&Date.now()-at<=5000){state.disabled=true;trace('FALLBACK','UNSUPPORTED_RESPONSE');return {fallback:true};}
+   state.disabled=true;throw Error(write?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Respons bacaan tidak tersedia. Cuba semula melalui laluan biasa.');
+  }
+  reason='RESPONSE';
+  try{reply=await response.json();}catch(e){state.disabled=true;throw Error(write?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Respons bacaan tidak sah. Cuba semula.');}
+  if(!scope()||controller.signal.aborted)throw Error(write?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Sesi atau bacaan tamat.');
+  let result;try{result=fiP06Reply_(reply,nonce,query.operation);}catch(e){if(reply?.transport!=='P06_JSON_V1'||reply?.nonce!==nonce||reply?.channel!=='semakmur-fi-doc-v1'||reply?.ok!==false){state.disabled=true;throw Error(write?'Fi-Sync belum memberi respons sah. Semak rekod rasmi sebelum menghantar semula.':'Respons bacaan tidak sah. Cuba semula.');}throw e;}
+  if(!write)state.readOK=true;fiP06Perf_('erph',query.operation,reply);trace('OK','VERIFIED_RESPONSE');return {fallback:false,result};
+ }catch(e){trace('ERROR',reason);throw e;}
+ finally{clearTimeout(timer);clearInterval(scopeTimer);controller.abort();}
+}
 async function fiOPRNetworkRequest_(query,uid,source){
  const mode=oprWorkspaceMode,generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode===mode&&oprWorkspaceEpoch===generation&&fiOPRScope_(uid,source);
  const operations=mode==='erph'?['erphBoot','erphWeek','erphLesson','erphSave','erphReview','erphBank','erphBankSave','erphConfig','erphConfigSave','erphHistory','erphArchive','erphPdf','erphRelief','erphTestAttendance','erphTestAttendanceSave']:mode==='profil'?['efailProfileGet','efailProfileSave','efailProfileRoster']:mode==='efail'?['efailBootstrap','efailFolders','efailList','efailSearch','efailRead','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
@@ -1735,7 +1788,11 @@ async function fiOPRNetworkRequest_(query,uid,source){
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
  const idToken=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');
- const nonce='opr-'+crypto.randomUUID(),payload=fiOPRPayload_(query,mode,idToken,nonce);
+ const pilot=mode==='erph'?fiP06Pilot_(query,uid,source,generation):null;
+ if(pilot){const direct=await fiP06JsonRequest_(url,query,uid,source,generation,scope,idToken,pilot);if(!direct.fallback)return direct.result;if(!scope())throw Error('Sesi berubah.');}
+ // Strip transport marker from the original path. A fallback read has a fresh nonce.
+ const {transport:ignoredTransport,...legacyQuery}=query;
+ const nonce='opr-'+crypto.randomUUID(),payload=fiOPRPayload_(legacyQuery,mode,idToken,nonce);
  if(payload.length>3500000)throw Error('Muatan OPR terlalu besar.');
  return new Promise((resolve,reject)=>{
   const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
@@ -1748,10 +1805,7 @@ async function fiOPRNetworkRequest_(query,uid,source){
    if(!scope()){finish(Error('Sesi berubah.'));return;}
    if(e.data.ok!==true){finish(Error(String(e.data.error||'Akses OPR ditolak.').slice(0,260)));return;}
    const d=e.data.opr;if(!['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build)||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
-   if(mode==='erph'&&e.data.performance?.build==='BB0105-P05'){
-    const p=e.data.performance,validMs=n=>Number.isFinite(n)&&n>=0&&n<=600000;
-    if(p.operation===query.operation&&validMs(p.totalMs)&&Array.isArray(p.phases))console.info('[ERPH-PERF-P05]',JSON.stringify({operation:p.operation,totalMs:p.totalMs,staffReuse:p.staffReuse===true,profileReuse:p.profileReuse===true,phases:p.phases.slice(0,32).filter(x=>x&&typeof x.phase==='string'&&/^[-a-zA-Z0-9]{1,64}$/.test(x.phase)&&validMs(x.ms)).map(x=>({phase:x.phase,ms:x.ms}))}));
-   }
+   fiP06Perf_(mode,query.operation,e.data);
    finish(null,d.result);
   }
   timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Jika menyimpan, semak Rekod Saya dahulu sebelum cuba lagi.')),120000);
