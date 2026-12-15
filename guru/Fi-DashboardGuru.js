@@ -1748,6 +1748,10 @@ async function fiOPRNetworkRequest_(query,uid,source){
    if(!scope()){finish(Error('Sesi berubah.'));return;}
    if(e.data.ok!==true){finish(Error(String(e.data.error||'Akses OPR ditolak.').slice(0,260)));return;}
    const d=e.data.opr;if(!['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build)||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
+   if(mode==='erph'&&e.data.performance?.build==='BB0105-P05'){
+    const p=e.data.performance,validMs=n=>Number.isFinite(n)&&n>=0&&n<=600000;
+    if(p.operation===query.operation&&validMs(p.totalMs)&&Array.isArray(p.phases))console.info('[ERPH-PERF-P05]',JSON.stringify({operation:p.operation,totalMs:p.totalMs,staffReuse:p.staffReuse===true,profileReuse:p.profileReuse===true,phases:p.phases.slice(0,32).filter(x=>x&&typeof x.phase==='string'&&/^[-a-zA-Z0-9]{1,64}$/.test(x.phase)&&validMs(x.ms)).map(x=>({phase:x.phase,ms:x.ms}))}));
+   }
    finish(null,d.result);
   }
   timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Jika menyimpan, semak Rekod Saya dahulu sebelum cuba lagi.')),120000);
