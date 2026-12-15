@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0075'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0105-p03a'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -79,7 +79,63 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   const fiProfileCacheRefresh=90000;
   let fiProfileCacheKey='',fiProfileCacheEpoch=0,fiProfileCacheWrite=0;
   const fiProfileCache=new Map();
-  function fiProfileCacheClear_(){fiProfileCache.clear();fiProfileCacheKey='';fiProfileCacheEpoch++;fiProfileCacheWrite++;}
+  // BB0105-P03A: short-lived RAM cache of the already authorised own boot/weekly summary.
+  // Never a permission grant. Restore requires fresh server proof of both RC12H lease documents.
+  const fiP03BootTTL=120000,fiP03BootMax=600000;
+  let fiP03BootEntry=null,fiP03BootEpoch=0,fiP03BootTimer=null;
+  function fiP03Drop_(){fiP03BootEntry=null;fiP03BootEpoch++;if(fiP03BootTimer!==null){clearTimeout(fiP03BootTimer);fiP03BootTimer=null;}}
+  function fiP03Date_(ms=Date.now()){return new Date(ms+8*3600000).toISOString().slice(0,10);}
+  function fiP03Millis_(v){return typeof v?.toMillis==='function'?v.toMillis():NaN;}
+  function fiP03Roles_(v){return Array.isArray(v)?JSON.stringify([...new Set(v)].sort()):'';}
+  function fiP03Proof_(p,r,u,roles,now){
+    const norm=v=>String(v||'').trim().toLowerCase();
+    if(!u?.uid||!norm(u.email)||u.emailVerified!==true||p?.active!==true||r?.active!==true||norm(p.ownerEmail)!==norm(u.email)||norm(p.profile?.email)!==norm(u.email)||norm(r.ownerEmail)!==norm(u.email)||!fiJejakTeacherCategory(p.profile?.jawatan)||!roles||fiP03Roles_(r.roles)!==roles)return false;
+    const a=fiP03Millis_(p.securityCheckedAt),b=fiP03Millis_(r.securityCheckedAt),x=fiP03Millis_(p.securityValidUntil),y=fiP03Millis_(r.securityValidUntil);
+    return [a,b,x,y].every(Number.isSafeInteger)&&a===b&&a<=now&&x>now&&y>now&&x<=a+45*60000&&y<=a+45*60000;
+  }
+  function fiP03SafeBoot_(b){
+    const c=b?.context,v=b?.weekData,id=c?.viewer?.id;
+    if(!id||typeof id!=='string'||c.test!==false||v?.viewScope!=='own'||!/^20\d{2}$/.test(b.year)||!b.selectedWeek||!Array.isArray(b.weeks)||!Array.isArray(v.days)||!Array.isArray(v.records)||!Array.isArray(v.history)||v.days.length>7||v.records.length>=250||v.history.length>=250||!Number.isFinite(v.clockMs)||b.weekError)return null;
+    const own=x=>Array.isArray(x?.teachers)&&x.teachers.includes(id);
+    if(v.days.some(d=>!Array.isArray(d.lessons)||d.lessons.some(x=>!own(x)||x.mine!==true||x.record&&!own(x.record.lesson)))||[...v.records,...v.history].some(r=>!own(r.lesson)))return null;
+    // Only the default boot week (current, next, or final school week on holidays).
+    const today=fiP03Date_(),w=b.weeks.find(x=>x.tarikhMula<=today&&today<=x.tarikhTamat)||b.weeks.find(x=>x.tarikhMula>today)||b.weeks.at(-1);if(b.year!==today.slice(0,4)||!w||w.idTakwim!==b.selectedWeek||v.week?.idTakwim!==b.selectedWeek)return null;
+    try{
+      const raw=JSON.stringify(b,(key,value)=>{
+        if(key==='review'||key==='archive')return undefined; // not needed by own summary; fetch exact record on demand
+        if(/^(?:roster|pupils|pupilIds|murid|absentIds|reflection|content|audit|idToken|token|telefon|phone|noTelefon|noIc|ic|mykid|nric|kadPengenalan|alamat|address)$/i.test(key.replace(/[_ -]/g,'')))throw Error('PRIVATE_SHAPE');
+        // Avoid caching likely IC/phone values in free-text fields. Not a substitute for a server projection.
+        if(typeof value==='string'&&/(?:^|[^0-9])(?:\d{6}[- ]?\d{2}[- ]?\d{4}|(?:\+?60|0)1\d[- ]?\d{7,8})(?:$|[^0-9])/.test(value))throw Error('PRIVATE_VALUE');
+        return value;
+      });
+      if(raw.length>fiP03BootMax)return null;
+      // Explicit allowlist for the RAM copy. Unknown fields are never carried across iframe lifetimes.
+      const q=JSON.parse(raw),pick=(o,keys)=>Object.fromEntries(keys.split(' ').filter(k=>o&&Object.hasOwn(o,k)&&(o[k]===null||['string','number','boolean'].includes(typeof o[k]))).map(k=>[k,o[k]]));
+      const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
+      const staff=o=>pick(o,'id name short category'),clock=o=>pick(o,'date time'),week=o=>({...pick(o,'idTakwim mingguKe tarikhMula tarikhTamat kumpulan'),days:(o?.days||[]).map(d=>pick(d,'date school status'))});
+      const supervision=o=>o?pick(o,'source year asOf ready assignedToViewer myReviewer myReviewerName mapped'):null;
+      const lesson=o=>({...pick(o,'date year version hash classId className classYear subjectId subjectName subjectCode start end key'),teachers:strs(o?.teachers),teacherNames:strs(o?.teacherNames),...(Array.isArray(o?.originalTeachers)?{originalTeachers:strs(o.originalTeachers)}:{})});
+      const lite=o=>o?{...pick(o,'id status revision submittedAt completedAt reflectionState'),lesson:lesson(o.lesson)}:null;
+      const day=o=>({...pick(o,'date status title'),excluded:(o.excluded||[]).map(x=>pick(x,'classId className reason slotCount mineSlotCount')),lessons:o.lessons.map(x=>({...lesson(x),mine:true,record:lite(x.record),timing:pick(x.timing,'earliest start end reflect canSubmit canReflect canComplete late warning')}))});
+      const v=q.weekData;
+      const projected={...pick(q,'build year selectedWeek myReviewer folderConfigured'),context:{...pick(q.context,'role test realAdmin clockMode admin gpk gb'),viewer:staff(q.context.viewer),clock:clock(q.context.clock),realClock:clock(q.context.realClock)},weeks:q.weeks.map(week),staff:(q.staff||[]).map(staff),subjects:(q.subjects||[]).map(x=>pick(x,'id name')),supervision:supervision(q.supervision),weekData:{...pick(v,'viewScope clockMs readSource'),clock:clock(v.clock),week:week(v.week),supervision:supervision(v.supervision),days:v.days.map(day),records:v.records.map(lite),history:v.history.map(lite)}};
+      return JSON.stringify(projected);
+    }catch(e){return null;}
+  }
+  function fiP03Remember_(b,key,epoch){
+    if(!key||epoch!==fiP03BootEpoch||document.hidden)return false;
+    let raw;try{raw=fiP03SafeBoot_(b);}catch(e){return false;}if(!raw)return false;
+    if(fiP03BootTimer!==null)clearTimeout(fiP03BootTimer);
+    const entry={key,at:Date.now(),date:fiP03Date_(),raw};fiP03BootEntry=entry;
+    fiP03BootTimer=setTimeout(()=>{if(fiP03BootEntry===entry)fiP03Drop_();},fiP03BootTTL);return true;
+  }
+  function fiP03Hit_(key,now=Date.now()){
+    const e=fiP03BootEntry;if(!e)return null;
+    if(!key||e.key!==key||e.date!==fiP03Date_(now)||now<e.at||now-e.at>=fiP03BootTTL||document.hidden){fiP03Drop_();return null;}return e;
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)fiP03Drop_();});
+  window.addEventListener('pagehide',fiP03Drop_);
+  function fiProfileCacheClear_(){fiP03Drop_();fiProfileCache.clear();fiProfileCacheKey='';fiProfileCacheEpoch++;fiProfileCacheWrite++;}
   function fiProfileCacheIdentity_(){
     const u=window.FiAuthenticatedUser,d=fiJejakRoleSnapshot,norm=v=>String(v||'').trim().toLowerCase();
     if(!fiOprCanOpen()||!u?.uid||!norm(u.email)||d?.uid!==u.uid||norm(d.email)!==norm(u.email)||!Array.isArray(d.roles))return '';
@@ -127,6 +183,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   }
   window.fiJejakSetRoleAccess=(u,doc)=>{
     const ready=Boolean(u?.uid&&u.email&&doc?.active===true&&String(doc.ownerEmail||'').trim().toLowerCase()===String(u.email).trim().toLowerCase()&&Array.isArray(doc.roles));
+    if(!ready||fiJejakRoleSnapshot?.uid!==u.uid||fiP03Roles_(fiJejakRoleSnapshot?.roles)!==fiP03Roles_(doc.roles)||!Number.isFinite(fiP03Millis_(doc.securityValidUntil))||fiP03Millis_(doc.securityValidUntil)<=Date.now())fiP03Drop_();
     fiJejakRoleSnapshot=ready?{uid:u.uid,email:u.email,roles:doc.roles.slice()}:null;
     fiJejakSyncAccess();
   };
@@ -1443,7 +1500,7 @@ function note(t,m){
  $('fi-login-button').hidden=false;$('fi-refresh-button').hidden=true;$('fi-read-button').hidden=true;
  $('v4-launch-message').textContent=m;
 }
-function fail(e){const raw=String(e?.message||e||'Sambungan gagal');console.error('Fi Dashboard:',raw);note('Dashboard belum tersedia',raw);}
+function fail(e){fiP03Drop_();const raw=String(e?.message||e||'Sambungan gagal');console.error('Fi Dashboard:',raw);note('Dashboard belum tersedia',raw);}
 function dateMY(){
  const p=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).formatToParts(new Date());
  const d=Object.fromEntries(p.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${d.year}-${d.month}-${d.day}`;
@@ -1576,6 +1633,7 @@ function fiOPRScope_(uid,source){
 }
 // Cache layer is only for own profile + authorised roster; other modules use the original transport.
 async function fiOPRRequest_(query,uid,source){
+ if(oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&['erphSave','erphReview','erphBankSave','erphConfigSave','erphArchive','erphTestAttendanceSave'].includes(query?.operation))fiP03Drop_();
  if(oprWorkspaceMode!=='profil')return fiOPRNetworkRequest_(query,uid,source);
  if(!fiOPRScope_(uid,source)||!query||!['efailProfileGet','efailProfileSave','efailProfileRoster'].includes(query.operation))throw Error('Akses modul tidak sah.');
  const key=fiProfileCacheSync_();
@@ -1663,7 +1721,31 @@ async function fiP02ErphReadToken_(uid,source){
  const generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode==='erph'&&generation===oprWorkspaceEpoch&&fiOPRScope_(uid,source)&&window.FiAuthenticatedUser?.uid===uid&&auth?.currentUser?.emailVerified===true&&String(auth.currentUser.email||'').toLowerCase()===String(window.FiAuthenticatedUser?.email||'').toLowerCase();
  if(!scope())throw Error('Sesi bacaan e-RPH tidak sah.');const token=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');return token;
 }
+// P03A: only the current own e-RPH iframe can use session memory; no new backend operation.
+function fiP03Scope_(uid,source){return oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&auth?.currentUser?.emailVerified===true&&window.FiAuthenticatedUser?.uid===uid&&String(auth.currentUser.email||'').trim().toLowerCase()===String(window.FiAuthenticatedUser?.email||'').trim().toLowerCase();}
+function fiP03Ticket_(uid,source){return fiP03Scope_(uid,source)?fiP03BootEpoch:null;}
+function fiP03SaveBoot_(uid,source,b,ticket){return fiP03Scope_(uid,source)&&fiP03Remember_(b,fiProfileCacheIdentity_(),ticket);}
+async function fiP03ReadBoot_(uid,source){
+ const key=fiProfileCacheIdentity_(),entry=fiP03Scope_(uid,source)?fiP03Hit_(key):null;
+ if(!entry)return null;
+ const gen=oprWorkspaceEpoch,stamp=fiP03BootEpoch,at=Date.now(),u=auth.currentUser,roles=fiP03Roles_(fiJejakRoleSnapshot?.roles);let timer;
+ const still=()=>fiP03Scope_(uid,source)&&oprWorkspaceEpoch===gen&&fiP03BootEpoch===stamp&&fiP03Hit_(fiProfileCacheIdentity_())===entry;
+ try{
+  const [p,r]=await Promise.race([Promise.all([getDocFromServer(doc(db,'semakmur_dashboard_fi',uid)),getDocFromServer(doc(db,'semakmur_fi_keberadaan_roles',uid))]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PROOF_TIMEOUT')),1800);})]);
+  if(!still())return null;
+  if(!p.exists()||!r.exists()||p.metadata?.fromCache||r.metadata?.fromCache||p.metadata?.hasPendingWrites||r.metadata?.hasPendingWrites||!fiP03Proof_(p.data(),r.data(),u,roles,Date.now())){fiP03Drop_();return null;}
+  const b=JSON.parse(entry.raw),pd=p.data();
+  if(String(pd.profile?.namaPenuh||'').trim()!==String(b.context.viewer.name||'').trim()||String(pd.profile?.jawatan||'').trim()!==String(b.context.viewer.category||'').trim()){fiP03Drop_();return null;}
+  // UI clock estimate only; all official actions still use server clock and LIVE validation.
+  const elapsed=Date.now()-entry.at;b.weekData.clockMs+=elapsed;b.weekData.clock={date:fiP03Date_(b.weekData.clockMs),time:new Date(b.weekData.clockMs+8*3600000).toISOString().slice(11,16)};b.context.clock=b.weekData.clock;b.context.realClock=b.weekData.clock;b.weekData.readSource='SESSION_MEMORY';
+  console.info('[ERPH-PERF-P03A]',JSON.stringify({op:'session-boot',source:'SESSION_MEMORY',ms:Date.now()-at,ageMs:elapsed}));return b;
+ }catch(e){if(still())fiP03Drop_();return null;}finally{clearTimeout(timer);}
+}
 window.FiDashboard={
+ erphSessionTicket:fiP03Ticket_,
+ erphSessionRemember:fiP03SaveBoot_,
+ erphSessionRead:fiP03ReadBoot_,
+ erphSessionClear:(uid,source)=>{if(fiP03Scope_(uid,source))fiP03Drop_();},
  erphReadToken:fiP02ErphReadToken_,
  erphAdminReadHint:(uid,source)=>oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&fiJejakAdminAllowed===true,
  oprRequest:fiOPRRequest_,
