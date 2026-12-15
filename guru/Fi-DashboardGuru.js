@@ -1658,7 +1658,14 @@ function fiOPRWatch_(year,uid,source,callback){
  for(const key of [year,'templates']){let first=true;off.push(onSnapshot(doc(db,'semakmur_opr_signal',key),snap=>{if(closed||oprWorkspaceMode!=='eopr'||oprWorkspaceEpoch!==generation||!fiOPRScope_(uid,source))return;if(first){first=false;return;}if(!snap.metadata.hasPendingWrites)callback();},()=>{/* manual refresh remains available */}));}
  return ()=>{closed=true;off.forEach(f=>f());};
 }
+// BB0105-P02: existing authenticated e-RPH iframe can reuse the same Firebase session.
+async function fiP02ErphReadToken_(uid,source){
+ const generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode==='erph'&&generation===oprWorkspaceEpoch&&fiOPRScope_(uid,source)&&window.FiAuthenticatedUser?.uid===uid&&auth?.currentUser?.emailVerified===true&&String(auth.currentUser.email||'').toLowerCase()===String(window.FiAuthenticatedUser?.email||'').toLowerCase();
+ if(!scope())throw Error('Sesi bacaan e-RPH tidak sah.');const token=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');return token;
+}
 window.FiDashboard={
+ erphReadToken:fiP02ErphReadToken_,
+ erphAdminReadHint:(uid,source)=>oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&fiJejakAdminAllowed===true,
  oprRequest:fiOPRRequest_,
  oprWatch:fiOPRWatch_,
  jejakMonitorWatch:fiJejakMonitorWatch,
