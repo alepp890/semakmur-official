@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0105-p03b'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0105-p04'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -102,11 +102,11 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     // Only the default boot week (current, next, or final school week on holidays).
     const today=fiP03Date_(),w=b.weeks.find(x=>x.tarikhMula<=today&&today<=x.tarikhTamat)||b.weeks.find(x=>x.tarikhMula>today)||b.weeks.at(-1);if(b.year!==today.slice(0,4)||!w||w.idTakwim!==b.selectedWeek||v.week?.idTakwim!==b.selectedWeek)return fail('DEFAULT_WEEK');
     try{
-      const raw=JSON.stringify(b,(key,value)=>{
+      const raw=JSON.stringify({...b,staff:[]},(key,value)=>{
         if(key==='review'||key==='archive')return undefined; // not needed by own summary; fetch exact record on demand
         if(/^(?:roster|pupils|pupilIds|murid|absentIds|reflection|content|audit|idToken|token|telefon|phone|noTelefon|noIc|ic|mykid|nric|kadPengenalan|alamat|address)$/i.test(key.replace(/[_ -]/g,'')))throw Error('PRIVATE_SHAPE');
         // Avoid caching likely IC/phone values in free-text fields. Not a substitute for a server projection.
-        if(typeof value==='string'&&/(?:^|[^0-9])(?:\d{6}[- ]?\d{2}[- ]?\d{4}|(?:\+?60|0)1\d[- ]?\d{7,8})(?:$|[^0-9])/.test(value))throw Error('PRIVATE_VALUE');
+        if(typeof value==='string'&&!/^(?:rph-)?[a-f0-9]{64}$/.test(value)&&/(?:^|[^0-9])(?:\d{6}[- ]?\d{2}[- ]?\d{4}|(?:\+?60|0)1\d[- ]?\d{7,8})(?:$|[^0-9])/.test(value))throw Error('PRIVATE_VALUE');
         return value;
       });
       if(raw.length>fiP03BootMax)return fail('SIZE');
