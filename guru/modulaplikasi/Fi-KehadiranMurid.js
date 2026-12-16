@@ -15,10 +15,11 @@ const dateValid = s => /^\d{4}-\d{2}-\d{2}$/.test(str(s));
 let fbApp,auth,db,user=null,teacher=null,index=null,selected=null,roster=null,record=null;
 let stopIndex=null,stopRoster=null,stopRecord=null;
 let rosterReady=false,recordReady=false,loadSeq=0,statusSeq=0,saving=false,ack=false,dirty=false,absent=new Set();
+let combinedClass=null,combinedUntil=0;
 let attEpoch=0,fastIds=new Set(),fastDeadline=0,fastTimer=null,fastSelected=false;
-function fastClear(){clearTimeout(fastTimer);fastTimer=null;fastIds.clear();fastDeadline=0;fastSelected=false;}
+function fastClear(){combinedClass=null;combinedUntil=0;clearTimeout(fastTimer);fastTimer=null;fastIds.clear();fastDeadline=0;fastSelected=false;}
 function fastExpire(){fastIds.clear();fastDeadline=0;if(!fastSelected)return;fastSelected=false;++loadSeq;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();message('Tempoh bacaan pantas tamat. Tekan Muat Semula untuk bacaan rasmi.',true);}
-function attPerf(op,source,start){console.info('[ATT-PERF-R2]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
+function attPerf(op,source,start){console.info('[ATT-PERF-R3]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
 async function fastRead(date,id){if(!fastIds.has(id)||performance.now()>=fastDeadline)return null;try{let timer;const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_att_r2_view',date+'__'+id)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DIRECT_TIMEOUT')),2500);})]).finally(()=>clearTimeout(timer));if(!snap.exists()||performance.now()>=fastDeadline)return null;const d=snap.data();if(d.date!==date||d.classDocId!==id||!Array.isArray(d.roster?.murid)||typeof d.roster.revision!=='string')return null;return {roster:d.roster,record:d.record};}catch(_){return null;}}
 
 let mode='rekod',guruKelas=null,parentReport=null,stopParent=null,canReview=false;
@@ -33,7 +34,7 @@ async function attApi(operation,params={}){
  const input=document.createElement('input');input.name='payload';input.type='hidden';input.value=JSON.stringify({action:'fiRecovery106',operation,nonce,idToken,...params});form.append(input);
  let done=false;const finish=()=>{clearTimeout(timer);window.removeEventListener('message',receive);form.remove();frame.remove();};
  const valid=e=>{try{const u=new URL(e.origin),h=u.hostname; if(u.protocol!=='https:'||u.port||u.username||u.password||!(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com')))return false;let w=e.source;for(let i=0;w&&i<6;i++){if(w===frame.contentWindow)return true;const parent=w.parent;if(parent===w)break;w=parent;}return false;}catch(_){return false;}};
- function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(epoch!==attEpoch||current.uid!==user?.uid)return reject(Error('SESI_BERUBAH'));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
+ function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(epoch!==attEpoch||current.uid!==user?.uid)return reject(Error('SESI_BERUBAH'));if(e.data.ok&&e.data.recoveryPerf?.build==='BB0106-R3')console.info('[ATT-RECOVERY-R3]',JSON.stringify(e.data.recoveryPerf));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
  const timer=setTimeout(()=>{if(done)return;done=true;finish();reject(Error('TIADA_RESPONS_SEMAK_REKOD_SEBELUM_ULANG'));},90000);
  window.addEventListener('message',receive);document.body.append(frame,form);form.submit();});
 }
@@ -176,7 +177,7 @@ function ready(){
  if(rosterReady&&recordReady){loading(false);drawClasses();render();}
 }
 async function choose(id,forceAPI=false){
- if(saving)return;if(dirty&&!confirm('Perubahan belum disimpan. Buka semula kelas?'))return;
+ if(saving)return;if(!forceAPI&&!dirty&&combinedClass===id&&performance.now()<combinedUntil&&selected?.docId===id&&rosterReady&&recordReady){combinedClass=null;combinedUntil=0;mobileStudents(true);return;}combinedClass=null;combinedUntil=0;if(dirty&&!confirm('Perubahan belum disimpan. Buka semula kelas?'))return;
  const c=classes().find(x=>x.docId===id);if(!c)return;if(forceAPI)fastClear();
  const t0=performance.now(),seq=++loadSeq,epoch=attEpoch,date=dateValue();fastSelected=false;selected=c;roster=null;record=null;rosterReady=recordReady=false;dirty=false;ack=false;absent.clear();mobileStudents(true);drawClasses();render();
  loading(true,'Membuka '+c.namaKelas,'Mengesahkan skop kelas dan rekod…');message('');
@@ -189,12 +190,12 @@ async function save(){
  if(saving||!ack||!rosterReady||!recordReady||!teacher||!selected||index?.writeEnabled===false)return;
  const c=selected,date=dateValue(),epoch=attEpoch,seq=loadSeq,ids=[...absent].sort(),expectedVersion=record?.version||0;
  if(date!==dateMY()){message('Pemulihan hanya hari semasa.',true);return;}
- saving=true;render();loading(true,'Menyimpan Kehadiran','Pengesahan rasmi dan audit…');
+ const tSave=performance.now();saving=true;render();loading(true,'Menyimpan Kehadiran','Pengesahan rasmi dan audit…');
  try{const r=await attApi('attSave',{date,classDocId:c.docId,absentIds:ids,expectedVersion,rosterRevision:roster.revision,confirm:true});
  if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return;
  if(r.record?.version!==expectedVersion+1||r.record.total!==roster.murid.length)throw Error('RESPONS_TIDAK_SEPADAN_SEMAK_REKOD');
- record=r.record;dirty=false;ack=false;absent=new Set(record.absentIds);cache.set('status:'+date+':'+c.docId,{state:'done',present:record.present,total:record.total});drawClasses();message('');popup(c.namaKelas,record.absentIds.length,record.total);
- }catch(e){if(epoch===attEpoch&&seq===loadSeq){ack=false;if(e.message==='BB0106_RECOVERY_HOLD'){index.writeEnabled=false;message('Mod bacaan sahaja. Simpanan belum diaktifkan.',true);}else{recordReady=false;message('Simpanan belum disahkan. Muat semula rekod sebelum mencuba lagi. '+e.message,true);}}}
+ attPerf('save','API_CONFIRMED',tSave);record=r.record;dirty=false;ack=false;absent=new Set(record.absentIds);cache.set('status:'+date+':'+c.docId,{state:'done',present:record.present,total:record.total});drawClasses();message('');popup(c.namaKelas,record.absentIds.length,record.total);
+ }catch(e){if(epoch===attEpoch&&seq===loadSeq){attPerf('save','API_HOLD',tSave);ack=false;if(e.message==='BB0106_RECOVERY_HOLD'){index.writeEnabled=false;message('Mod bacaan sahaja. Simpanan belum diaktifkan.',true);}else{recordReady=false;message('Simpanan belum disahkan. Muat semula rekod sebelum mencuba lagi. '+e.message,true);}}}
  finally{if(epoch===attEpoch&&seq===loadSeq){saving=false;loading(false);render();}}
 }
 
@@ -204,9 +205,11 @@ function setDate(){
  ++loadSeq;selected=null;roster=null;record=null;rosterReady=recordReady=false;dirty=false;ack=false;absent.clear();mobileStudents(false);startIndex();
 }
 async function startIndex(){
- if(!user)return;fastClear();const t0=performance.now(),epoch=attEpoch,seq=++loadSeq,date=dateValue();index=null;drawClasses();loading(true,'Menyediakan Senarai Kelas','Mengesahkan jadual dan pelantikan hari ini…');
- try{const res=await attApi('attList',{date,fastPilot:true});if(epoch!==attEpoch||seq!==loadSeq)return;
+ if(!user||saving)return;fastClear();const t0=performance.now(),epoch=attEpoch,seq=++loadSeq,date=dateValue();index=null;selected=null;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();drawClasses();loading(true,'Menyediakan Senarai Kelas','Mengesahkan jadual dan pelantikan hari ini…');
+ try{const res=await attApi('attList',{date,fastPilot:false,includeOwnClass:true});if(epoch!==attEpoch||seq!==loadSeq)return;
  index={classes:res.classes,writeEnabled:res.writeEnabled===true};const ttl=Math.min(120000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-t0);if(!index.writeEnabled&&ttl>0&&Array.isArray(res.fastClassIds)){fastIds=new Set(res.fastClassIds.filter(x=>res.classes.some(c=>c.docId===x)));fastDeadline=performance.now()+ttl;fastTimer=setTimeout(fastExpire,ttl);}attPerf('list',fastIds.size?'GRANT_READY':'API',t0);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);notifyParent('semakmur-fi-attendance-ready');message(res.classes.length?'Pemulihan: rekod hari semasa sahaja.':'Tiada skop kelas disahkan / bukan hari sekolah.');
+ if(mode==='rekod'&&res.today===date&&date===dateMY()&&res.initial){const x=res.initial,c=classes().find(k=>k.docId===x.classDocId&&k.review===true);
+  if(c&&Array.isArray(x.roster?.murid)&&typeof x.roster.revision==='string'&&(x.record===null||Number.isSafeInteger(x.record?.version))){selected=c;roster=x.roster;record=x.record;combinedClass=c.docId;combinedUntil=performance.now()+15000;rosterReady=recordReady=true;dirty=ack=false;absent=new Set(record?.absentIds||[]);cache.set('status:'+date+':'+c.docId,record?{state:'done',present:record.present,total:record.total}:{state:'missing'});ready();attPerf('initial','COMBINED_OWN_CLASS',t0);}}
  if(mode==='semakan')renderParentReview();
  }catch(e){if(epoch!==attEpoch||seq!==loadSeq)return;loading(false);notifyParent('semakmur-fi-attendance-error');message('Skop kehadiran belum dapat disahkan: '+e.message,true);}
 }
