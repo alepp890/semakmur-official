@@ -65,6 +65,47 @@ body #panel-mastercuti button{font-size:13px}
  body #kb107-items .item,body #kb107-items .item.policy{grid-template-columns:minmax(0,1fr)}
  body #tabs button[data-tab]{flex:1 1 42%!important;padding:8px 4px!important}
 }
+</style><style>
+/* Desktop follows Fi-SmartERPH palette and controls */
+body #kb107-band[hidden],body #kb107-stats[hidden],body #kb107-aux[hidden]{display:none!important}
+body #kb107-band{background:#FDEBEA;color:#992B28;padding:10px 14px;border-radius:8px;margin-bottom:12px}
+body #kb107-connection{color:#992B28;justify-content:flex-start}
+body #kb107-band button{background:white!important;color:#992B28!important;border-color:#D8E2E5!important}
+body #kb107-aux{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+body #kb107-aux [hidden]{display:none!important}
+body #kb107-stats .kb-stats-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+body #kb107-stats .kb-stat{background:#fff!important;border:1px solid #D8E2E5!important;color:#071B2B!important;border-radius:10px!important;padding:15px!important;min-height:0!important}
+body #kb107-stats .kb-stat strong{font-size:28px!important;color:#167D8D!important}
+body #kb107-stats .kb-v42-stat-icon{display:none!important}
+body #kb-stat-updated{font-size:13px;color:#536771;margin-bottom:12px}
+@media(min-width:900px){
+html body{font:500 13px/1.6 "Plus Jakarta Sans",Arial,sans-serif!important;color:#071B2B!important;background:#F3F6F7!important}
+html body .kb-content-shell{display:block!important;max-width:none!important}
+html body .kb-main-column{width:100%!important;min-width:0!important}
+html body .panel{background:white!important;border:1px solid #D8E2E5!important;border-radius:12px!important;padding:17px!important;box-shadow:0 4px 18px #071b2b08!important;margin-bottom:14px!important}
+html body .panelhead h2{font-size:17px!important;font-weight:800!important;color:#071B2B!important}
+html body #tabs{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:5px!important;border-bottom:1px solid #D8E2E5!important;background:transparent!important;padding:0!important}
+html body #tabs button[data-tab]{font-size:13px!important;font-weight:700!important;color:#071B2B!important;border:0!important;background:transparent!important;border-radius:8px 8px 0 0!important;box-shadow:none!important;padding:12px 15px!important}
+html body #tabs button.active{color:#167D8D!important;background:#E7F4F5!important;box-shadow:inset 0 -3px #167D8D!important}
+html body #kb-filter-top:not([hidden]){margin:0 0 0 auto!important;width:auto!important;max-width:none!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html body #kb-filter-top label{display:none!important}
+html body button,html body select,html body input,html body textarea{font:inherit!important;border-radius:8px!important;border-color:#D8E2E5!important}
+html body button.primary{background:#167D8D!important;color:white!important;border-color:#167D8D!important}
+html body button.secondary{background:white!important;color:#071B2B!important}
+html body #kb107-groups button[aria-pressed=true],html body #kb107-mode button[aria-pressed=true]{background:#E7F4F5!important;color:#167D8D!important;border-color:#167D8D!important;box-shadow:none!important}
+html body .record-card{border-color:#D8E2E5!important;border-radius:8px!important}
+}
+</style><style>
+body #kb107-aux button{font:700 13px/1.6 "Plus Jakarta Sans",Arial,sans-serif!important;border:1px solid #D8E2E5!important;border-radius:8px!important;padding:8px 12px!important;background:white!important;color:#071B2B!important}
+@media(min-width:900px){
+html.fi-embedded body main.wrap .kb-content-shell,html body main.wrap .kb-content-shell{display:block!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;max-width:none!important}
+html.fi-embedded body main.wrap .kb-main-column,html body main.wrap .kb-main-column{width:100%!important;max-width:none!important}
+html.fi-embedded body main.wrap #kb107-stats .kb-stats-grid,html body main.wrap #kb107-stats .kb-stats-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html.fi-embedded body main.wrap #tabs #kb-filter-top:not([hidden]),html body main.wrap #tabs #kb-filter-top:not([hidden]){position:static!important;width:auto!important;min-height:0!important;flex:0 0 auto!important;padding:0!important;margin:0 0 0 auto!important;background:transparent!important;border:0!important}
+html.fi-embedded body main.wrap #tabs #kb-filter-top select,html body main.wrap #tabs #kb-filter-top select{width:160px!important;max-width:none!important;min-height:38px!important;color:#071B2B!important}
+html body main.wrap #tabs button[data-tab=mastercuti]:not(.active){background:transparent!important;color:#071B2B!important;border:0!important}
+html body main.wrap #tabs{border:0!important;border-bottom:1px solid #D8E2E5!important;background:transparent!important;box-shadow:none!important}
+}
 </style></head>
 <body>
 <header class="top"><div class="topinner">
@@ -74,15 +115,14 @@ body #panel-mastercuti button{font-size:13px}
 <main class="wrap">
 <div class="kb-titlebar"><div><h1>Smart Keberadaan</h1><p>Rekod keberadaan, tindakan pentadbir dan jadual relief.</p></div><div class="headright"><span class="mode-label" id="mode-label">Fi</span><span class="role-label" id="role-label">Guru</span></div></div>
 <div class="kb-content-shell">
-<div id="kb107-band"><b>Smart e-Keberadaan</b><small>V2.0 · R2</small>
-<span id="kb107-connection" role="status">Menyambung…</span>
-<button id="kb107-retry" type="button" hidden>Sambung semula</button>
-<button id="kb106-refresh" type="button" class="secondary mini" hidden>Muat Semula Rekod</button></div>
+
 <div class="kb-main-column">
-<div class="kb-filter-top" hidden="" id="kb-filter-top"><label for="list-status-filter">Status</label><select aria-label="Tapis status" disabled="" id="list-status-filter"><option value="SEMUA">Semua status</option><option value="AKTIF">Perlu tindakan</option><option value="SELESAI">Selesai</option></select></div>
+
 <div aria-live="polite" class="alert" hidden="" id="alert" role="status"></div>
-<nav aria-label="Bahagian e-Keberadaan" class="tabs" id="tabs"><button class="active" data-tab="borang" type="button">Borang Keberadaan</button><button data-tab="mastercuti" hidden type="button">Master Jenis Cuti</button><button data-tab="status" type="button">Status Permohonan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="my-count"></b></button><button data-tab="tindakan" hidden="" type="button">Tindakan / Makluman <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="work-count"></b></button><button data-tab="peringatan" hidden="" type="button">Peringatan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="remind-count"></b></button><button data-tab="daftar" hidden type="button">Daftar Guru</button><button data-tab="makmal" hidden type="button">Makmal Admin</button></nav>
-<p id="kb107-live" role="status"></p><section aria-label="Borang Keberadaan" class="panel" id="panel-borang"><div class="panelhead"><h2>Borang Keberadaan</h2></div><form id="apply-form">
+<nav aria-label="Bahagian e-Keberadaan" class="tabs" id="tabs"><button class="active" data-tab="borang" type="button">Borang Keberadaan</button><button data-tab="status" type="button">Status Permohonan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="my-count"></b></button><button data-tab="tindakan" hidden="" type="button">Tindakan &amp; Makluman <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="work-count"></b></button><button data-tab="mastercuti" hidden type="button">Master Jenis Cuti</button><div class="kb-filter-top" hidden="" id="kb-filter-top"><label for="list-status-filter">Status</label><select aria-label="Tapis status" disabled="" id="list-status-filter"><option value="SEMUA">Semua status</option><option value="AKTIF">Perlu tindakan</option><option value="SELESAI">Selesai</option></select></div></nav><div id="kb107-band" hidden><span id="kb107-connection" role="status"></span>
+<button id="kb107-retry" type="button" hidden>Sambung semula</button>
+<button id="kb106-refresh" type="button" class="secondary mini" hidden>Muat semula</button></div>
+<div id="kb107-aux" class="actions"><button data-tab="peringatan" hidden="" type="button">Peringatan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="remind-count"></b></button><button data-tab="daftar" hidden type="button">Daftar Guru</button><button data-tab="makmal" hidden type="button">Makmal Admin</button></div><p id="kb107-live" role="status"></p><section aria-label="Borang Keberadaan" class="panel" id="panel-borang"><div class="panelhead"><h2>Borang Keberadaan</h2></div><form id="apply-form">
 <div id="kb107-groups" role="group" aria-label="Kategori keberadaan">
 <button type="button" data-group="CUTI" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></svg>Cuti</button>
 <button type="button" data-group="RASMI" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M2 12q10 4 20 0M12 12v4"/></svg>Urusan Rasmi</button>
@@ -106,7 +146,13 @@ body #panel-mastercuti button{font-size:13px}
 </div><div id="kb107-metrics"></div><p id="kb107-status" role="status"></p><div class="fieldrow"><label for="kb107-effective">Tarikh kuat kuasa versi</label><input id="kb107-effective" type="date"></div><div class="fieldrow"><label for="kb107-search">Cari jenis cuti</label><input id="kb107-search" type="search" placeholder="Nama atau kod cuti"></div><div class="actions"><button class="secondary" id="kb107-reload" type="button">Muat semula</button><button class="secondary" id="kb107-add" type="button" disabled>Tambah jenis cuti</button><button class="primary" id="kb107-save" type="button" disabled>Simpan versi</button></div><div id="kb107-items"></div>
 <details><summary>Rekod lama</summary><button id="kb107-migrate" type="button" class="secondary mini">Semak dan migrasi rekod lama</button></details></section>
 <section class="panel" hidden="" id="panel-status"><div class="panelhead"><h2>Status Permohonan</h2><span id="status-total">0 rekod</span></div><div class="compact-list" id="my-list"></div><a class="fi51-relief-link" href="Fi-eReliefGuru.html?embed=1">Buka Modul Smart e-Relief →</a><details class="relief-box" id="my-relief-box"><summary>Jadual Relief Saya</summary><div class="compact-list" id="my-relief-list"></div></details></section>
-<section class="panel" hidden="" id="panel-tindakan"><div class="panelhead"><h2 id="action-title">Tindakan / Makluman</h2><span id="action-total">0 rekod</span></div><section id="kb82-auto" class="relief-box" hidden>
+<section class="panel" hidden="" id="panel-tindakan"><div class="panelhead"><h2 id="action-title">Tindakan &amp; Makluman</h2><span id="action-total">0 rekod</span></div><section id="kb107-stats" hidden><div class="kb-stats-grid">
+<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M8 3h7l4 4v14H5V3h3z"></path><path d="M14 3v5h5M8 12h8M8 16h8"></path></svg></span><span>Jumlah Rekod</span><strong id="kb-stat-total">—</strong></div>
+<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg></span><span>Perlu Tindakan</span><strong id="kb-stat-pending">—</strong></div>
+<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M5 3h10l4 4v14H5V3Z M14 3v5h5 M9 12h6 M9 16h3"></path><path d="M16 16l3 3m0-3-3 3"></path></svg></span><span>Belum Ada Dokumen</span><strong id="kb-stat-docs">—</strong></div>
+<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><rect height="17" rx="2" width="16" x="4" y="4"></rect><path d="M8 3v3M16 3v3M4 9h16m-12 6 3 3 5-5"></path></svg></span><span>Relief Direkod</span><strong id="kb-stat-relief">—</strong></div>
+</div>
+<p class="kb-stats-footnote" id="kb-stat-updated">Menunggu pengesahan data Firestore</p><span hidden id="kb-stat-scope"></span></section><section id="kb82-auto" class="relief-box" hidden>
  <div class="panelhead"><h3>Rekod automatik · Guru berpindah</h3><span id="kb82-auto-count">—</span></div>
  <div class="fieldrow"><label for="kb82-date">Tarikh rekod</label><input type="date" id="kb82-date"></div>
  <p class="relief-caption">Guru berpindah / tamat perkhidmatan tetapi masih mempunyai waktu LIVE. Tiada tindakan GPK diperlukan.</p>
@@ -135,25 +181,12 @@ body #panel-mastercuti button{font-size:13px}
 <div class="kb61-section"><h3>4 · Hasil agihan V6.2</h3><div id="kb61-result" class="kb61-result"></div><a class="fi51-relief-link" href="Fi-eReliefGuru.html?embed=1">Buka Makmal e-Relief · pilih tarikh sama →</a></div></section>
 <section class="panel" hidden id="panel-daftar"><div class="panelhead"><h2>Daftar MIA · Tidak Hadir Tanpa Makluman</h2><span class="kb61-chip">RASMI · GPK</span></div><div id="kb61-official-state" class="kb61-banner" role="status">Menyemak pengaktifan…</div><button type="button" class="secondary mini" id="kb61-official-refresh">Semak semula</button><form id="kb61-official-form" hidden><div class="kb61-grid"><div class="fieldrow kb61-wide"><label for="kb61-official-staff">Guru dikesan tidak hadir</label><select id="kb61-official-staff" required></select></div><div class="fieldrow"><label for="kb61-official-date">Tarikh hari ini</label><input type="date" id="kb61-official-date" readonly></div><div class="fieldrow"><label for="kb61-official-from">Masa mula dikesan</label><input type="time" id="kb61-official-from" required></div><div class="fieldrow"><label for="kb61-official-to">Masa tamat</label><input type="time" id="kb61-official-to" value="23:59" required></div><div class="fieldrow kb61-wide"><label for="kb61-official-note">Catatan pemerhatian (bukan keputusan tatatertib)</label><textarea id="kb61-official-note" required minlength="6" maxlength="240" rows="2"></textarea></div><div class="fieldrow kb61-wide"><label for="kb61-official-confirm">Taip DAFTAR RASMI untuk mengesahkan</label><input id="kb61-official-confirm" required autocomplete="off"></div></div><button class="primary" type="submit">Daftar MIA secara rasmi</button></form></section>
 </div>
-<aside aria-label="Widget statistik e-Keberadaan" class="kb-stats-panel">
-<section class="panel kb-stats-card">
-<div class="panelhead"><h2>Statistik Keberadaan</h2><span aria-hidden="true" class="kb-stat-mark">▤</span></div>
-<p class="kb-stats-scope" id="kb-stat-scope">Permohonan saya</p>
-<div class="kb-stats-grid">
-<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M8 3h7l4 4v14H5V3h3z"></path><path d="M14 3v5h5M8 12h8M8 16h8"></path></svg></span><span>Jumlah Rekod</span><strong id="kb-stat-total">—</strong></div>
-<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg></span><span>Perlu Tindakan</span><strong id="kb-stat-pending">—</strong></div>
-<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M5 3h10l4 4v14H5V3Z M14 3v5h5 M9 12h6 M9 16h3"></path><path d="M16 16l3 3m0-3-3 3"></path></svg></span><span>Belum Ada Dokumen</span><strong id="kb-stat-docs">—</strong></div>
-<div class="kb-stat"><span class="kb-v42-stat-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><rect height="17" rx="2" width="16" x="4" y="4"></rect><path d="M8 3v3M16 3v3M4 9h16m-12 6 3 3 5-5"></path></svg></span><span>Relief Direkod</span><strong id="kb-stat-relief">—</strong></div>
-</div>
-<p class="kb-stats-footnote" id="kb-stat-updated">Menunggu pengesahan data Firestore</p>
-</section>
-<section class="panel kb-info-card"><h2>Makluman</h2><p>Permohonan dan tindakan pematuhan diproses berasingan daripada Smart e-Relief. Dokumen dihantar ke Google Drive sekolah.</p></section>
-</aside>
+
 </div>
 <div class="overlay" hidden="" id="dialog"><div aria-labelledby="dialog-title" aria-modal="true" class="dialog" role="dialog"><div class="panelhead"><h2 id="dialog-title">Tindakan</h2><button class="mini secondary" id="dialog-close" type="button">Tutup</button></div><div id="dialog-content"></div></div></div>
 <div aria-live="polite" class="toast" hidden="" id="toast" role="status"></div>
 </main>
 <nav aria-label="Navigasi mudah alih" class="kb-bottom-nav"><a href="../Fi-DashboardGuru.html"><span aria-hidden="true">⌂</span>Utama</a><a aria-current="page" class="active" href="#tabs"><span aria-hidden="true">▤</span>Keberadaan</a><a href="../Fi-DashboardGuru.html#pentadbiran"><span aria-hidden="true">☷</span>Menu</a></nav>
 
-<script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><script src="Fi-KeberadaanGuru.js?v=bb0107-r2" type="module"></script>
+<script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><script src="Fi-KeberadaanGuru.js?v=bb0107-r3" type="module"></script>
 </body></html>

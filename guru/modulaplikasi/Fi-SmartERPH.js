@@ -240,9 +240,9 @@ function er107ReadWeek(){
  if(test||!valid()||scopeData!=='own'||!data||!['summary','fill'].includes(tab)||er107Policies.has(data))return;
  const snapshot=data,gen=epoch;
  const lessons=snapshot.days.flatMap(d=>d.lessons).filter(b=>b.mine);
- const state={message:'Menyemak ketetapan RPH…',pending:true,states:new Map()};
+ const state={message:'',pending:true,states:new Map()};
  er107Policies.set(snapshot,state);
- if(!lessons.length){state.message='';return;}
+ if(!lessons.length){state.message='';state.pending=false;return;}
  const slots=lessons.map(b=>({date:b.date,from:b.start,to:b.end}));
  const start=slots.map(s=>s.date).sort()[0];
  api('erphWeek',{viewScope:'own',weekId:week,kb107PolicyOnly:true,start,slots}).then(result=>{
@@ -258,14 +258,11 @@ function er107ReadWeek(){
  .finally(()=>{state.pending=false;if(valid()&&epoch===gen&&snapshot===data&&(tab==='summary'||tab==='fill'&&!lesson))render();});
 }
 function er107Badge(b){
- const s=er107Status(b);
- if(s==='EXEMPT')return '<span class="tag complete">Dikecualikan RPH</span>';
- const detail=s==='HOLD'?'Ketetapan belum disahkan':s==='REQUIRED'?'Wajib RPH':'';
- return tag(lessonStatus(b))+(detail?'<small class="ref-time">'+detail+'</small>':'');
+ return er107Exempt(b)?'<span class="tag complete">Dikecualikan RPH</span>':tag(lessonStatus(b));
 }
 function er107ReviewBadge(b){
  if(test||b.kb107Primary==='REQUIRED')return tag(lessonStatus(b));
- if(b.kb107Primary==='EXEMPT')return '<span class="tag complete">Dikecualikan · guru utama</span>';
+ if(b.kb107Primary==='EXEMPT')return '<span class="tag complete">Dikecualikan RPH</span>';
  return b.record?tag(b.record.status)+'<small class="ref-time">Ketetapan belum disahkan</small>':'Ketetapan belum disahkan';
 }
 function er107ReviewRow(id,name,lessons){
@@ -281,11 +278,11 @@ function er107ReviewRow(id,name,lessons){
 
 function lessonStatus(b){if(b.record)return b.record.status;if(b.timing&&!b.timing.canSubmit)return 'locked';if(b.timing)return b.timing.late?'late':'ready';return 'missing';}
 function allowOpen(b){return !!b&&(!!b.record||b.timing?.canSubmit===true);}
-function canFill(b){return !er107Waiting()&&!er107Exempt(b)&&b.mine&&b.timing?.canSubmit===true&&!['complete','approved'].includes(b.record?.status);}
+function canFill(b){return !er107Exempt(b)&&b.mine&&b.timing?.canSubmit===true&&!['complete','approved'].includes(b.record?.status);}
 function reflectionState(r){return r?.reflectionState||(['complete','approved'].includes(r?.status)||r?.completedAt&&r?.reflection?'complete':r?.reflection&&Object.keys(r.reflection).length?'draft':'none');}
-function reflectionHtml(b){if(er107Exempt(b))return 'Dikecualikan';const state=reflectionState(b.record),t=b.timing;if(state==='complete')return '<span class="tag complete">Lengkap</span>';if(state==='draft')return '<span class="tag draft">Draf refleksi</span>';if(t?.canReflect)return '<span class="tag missing">Belum diisi</span>';if(t)return '<span class="tag locked">Belum dibuka</span><small class="ref-time">'+esc(fmtDate(t.reflect))+'</small>';return '<span class="tag missing">Belum diisi</span>';}
+function reflectionHtml(b){if(er107Exempt(b))return '—';const state=reflectionState(b.record),t=b.timing;if(state==='complete')return '<span class="tag complete">Lengkap</span>';if(state==='draft')return '<span class="tag draft">Draf refleksi</span>';if(t?.canReflect)return '<span class="tag missing">Belum diisi</span>';if(t)return '<span class="tag locked">Belum dibuka</span><small class="ref-time">'+esc(fmtDate(t.reflect))+'</small>';return '<span class="tag missing">Belum diisi</span>';}
 function lessonButton(b,label){return allowOpen(b)?button(label,'lesson:'+b.key,'primary'):'<button disabled title="Dibuka '+esc(fmtDate(b.timing?.earliest||'—'))+'">Terkunci</button>';}
-function rowActions(b){if(er107Waiting()&&b.mine&&!b.record)return 'Menyemak…';if(er107Exempt(b))return b.record?button('Baca RPH','record:'+b.record.id):'—';if(!b.mine)return b.record?button('Semak','record:'+b.record.id):'—';const r=b.record,state=reflectionState(r);if(r&&['submitted','returned'].includes(r.status)&&b.timing?.canSubmit&&b.timing?.canReflect&&state!=='complete')return '<div class="actions row-actions">'+button(state==='draft'?'Sambung refleksi':'Isi refleksi','reflect:'+b.key,'primary')+button('Buka','lesson:'+b.key)+button('Baca RPH','record:'+r.id)+'</div>';return r?'<div class="actions row-actions">'+lessonButton(b,'Buka')+button('Baca RPH','record:'+r.id)+'</div>':lessonButton(b,'Isi RPH');}
+function rowActions(b){if(er107Exempt(b))return '';if(!b.mine)return b.record?button('Semak','record:'+b.record.id):'—';const r=b.record,state=reflectionState(r);if(r&&['submitted','returned'].includes(r.status)&&b.timing?.canSubmit&&b.timing?.canReflect&&state!=='complete')return '<div class="actions row-actions">'+button(state==='draft'?'Sambung refleksi':'Isi refleksi','reflect:'+b.key,'primary')+button('Buka','lesson:'+b.key)+button('Baca RPH','record:'+r.id)+'</div>';return r?'<div class="actions row-actions">'+lessonButton(b,'Buka')+button('Baca RPH','record:'+r.id)+'</div>':lessonButton(b,'Isi RPH');}
 function timingHtml(b){const t=b.timing;if(!t)return '—';return '<div class="timing-cell">'+(!t.canSubmit?'<span class="muted">RPH: '+esc(fmtDate(t.earliest))+'</span>':'<span>RPH: dibuka</span>')+(t.canReflect?'<span class="time-open">Refleksi: dibuka</span>':'<span class="muted">Refleksi: '+esc(fmtDate(t.reflect))+'</span>')+'</div>';}
 // BB0107: show only open, editable own sessions; keep a read-only session opened from Ringkasan.
 function fillDays(){return (data?.days||[]).filter(d=>d.status==='SEKOLAH'&&d.lessons.some(b=>canFill(b)||lesson?.lesson?.key===b.key&&b.mine&&allowOpen(b)));}
@@ -342,7 +339,7 @@ function render(){
  const days=tab==='summary'?shownDays():data.days;
  for(const d of days){const ls=d.lessons.filter(b=>tab==='summary'?b.mine:!b.mine&&(!reviewFilter||b.teachers.includes(reviewFilter)));if(d.status!=='SEKOLAH'){html+='<div class="panel"><div class="row"><b>'+esc(dayLabel(d.date))+'</b>'+tag(d.status)+'</div><p class="muted">'+esc(fmtDate(d.title))+'</p></div>';continue;}
  if(tab==='summary'){html+=summaryScheduleHtml(d,ls);continue;}
- html+='<div class="panel"><div class="panel-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="muted">'+ls.length+' sesi</span></div>'+preschoolNote(d)+vacancyNote(d)+(!ls.length?'<div class="muted">Tiada PdPc dalam skop paparan.</div>':'<div class="table"><table><thead><tr><th>Masa</th><th>Kelas / Subjek</th>'+(tab==='review'?'<th>Guru</th>':'')+'<th>Status RPH</th><th>Refleksi</th><th></th></tr></thead><tbody>'+ls.map(b=>'<tr><td class="nowrap">'+esc(b.start+' – '+b.end)+'</td><td><b>'+esc(b.className)+'</b><br>'+esc(b.subjectName)+'</td>'+(tab==='review'?'<td>'+esc(b.teacherNames.join(' / '))+'</td>':'')+'<td>'+er107ReviewBadge(b)+'</td><td>'+(b.kb107Primary==='EXEMPT'?'Dikecualikan · guru utama':reflectionHtml(b))+'</td><td>'+rowActions(b)+'</td></tr>').join('')+'</tbody></table></div>')+'</div>';}
+ html+='<div class="panel"><div class="panel-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="muted">'+ls.length+' sesi</span></div>'+preschoolNote(d)+vacancyNote(d)+(!ls.length?'<div class="muted">Tiada PdPc dalam skop paparan.</div>':'<div class="table"><table><thead><tr><th>Masa</th><th>Kelas / Subjek</th>'+(tab==='review'?'<th>Guru</th>':'')+'<th>Status RPH</th><th>Refleksi</th><th></th></tr></thead><tbody>'+ls.map(b=>'<tr><td class="nowrap">'+esc(b.start+' – '+b.end)+'</td><td><b>'+esc(b.className)+'</b><br>'+esc(b.subjectName)+'</td>'+(tab==='review'?'<td>'+esc(b.teacherNames.join(' / '))+'</td>':'')+'<td>'+er107ReviewBadge(b)+'</td><td>'+(b.kb107Primary==='EXEMPT'?'Dikecualikan · guru utama':reflectionHtml(b))+'</td><td>'+(b.kb107Primary==='EXEMPT'?'':rowActions(b))+'</td></tr>').join('')+'</tbody></table></div>')+'</div>';}
  const visibleHistory=data.history.filter(r=>tab==='summary'?r.lesson.teachers.includes(boot.context.viewer.id)&&days.some(d=>d.date===r.lesson.date):!r.lesson.teachers.includes(boot.context.viewer.id)&&(!reviewFilter||r.lesson.teachers.includes(reviewFilter)));
  if(visibleHistory.length)html+='<div class="panel"><h2>Rekod sejarah / versi jadual terdahulu</h2>'+visibleHistory.map(r=>'<div class="row" style="margin-top:8px">'+esc(fmtDate(r.lesson.date)+' '+r.lesson.className+' '+r.lesson.subjectName)+' '+tag(r.status)+' '+button('Lihat','record:'+r.id)+'</div>').join('')+'</div>';
  if(!days.length)html+='<div class="empty">Tiada hari dipilih dalam minggu ini.</div>';
