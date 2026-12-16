@@ -33,6 +33,11 @@ let user=null,auth=null,db=null,roles=[],stop=null,rows=[],report=null,staff=[],
 // Makmal V53.js sebelum ini memanggil SeMAKMURReliefStudioBridge,
 // tetapi tiada kod yang mencipta objek tersebut. JANGAN bypass pengesahan server.
 let fiStudioMarkAuthReady;
+let r5Epoch=0,r5Watch=0,r5Uid,r5ScheduleReady=false;
+function r5Log(op,source,start){console.info('[RELIEF-PERF-R5]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
+function r5Clear(){++r5Epoch;++r5Watch;if(stop)stop();stop=null;user=null;roles=[];staff=[];report=null;rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;fiStudioRosterPromise=null;staffLoading=false;}
+function r5ResponseSource(source,target){try{let w=source;for(let i=0;w&&i<6;i++){if(w===target)return true;const p=w.parent;if(p===w)break;w=p;}}catch(_){}return false;}
+
 let fiStudioRosterPromise=null;
 const fiStudioRosterCopy=()=>staff.map(x=>({id:x.id,name:x.name,category:x.category}));
 const fiStudioAuthReady = new Promise(resolve=>{fiStudioMarkAuthReady=resolve;});
@@ -101,7 +106,7 @@ function listTable(r,own=false){if(!r.length)return '<p class="empty">Tiada tuga
    html+='</tr>';});
  });return html+'</tbody></table>';
 }
-function draw(){const current=rows.filter(x=>x.status!=='DIBATALKAN'&&x.status!=='DIBATALKAN_GPK');
+function draw(){if(!r5ScheduleReady){$('daily-summary').innerHTML='';$('published').textContent='Belum disahkan';$('daily-list').textContent='Menunggu pengesahan jadual rasmi Firestore.';$('my-count').textContent='—';$('my-list').textContent='Tugasan belum disahkan.';return;}const current=rows.filter(x=>x.status!=='DIBATALKAN'&&x.status!=='DIBATALKAN_GPK');
  $('daily-summary').innerHTML=metrics([[current.length,'Kelas perlukan relief'],[current.filter(x=>x.status==='DIAGIH').length,'Berjaya diagih'],[current.filter(x=>x.status==='TIADA_GANTI').length,'Belum terisi'],[current.filter(x=>x.phase==='BACKUP').length,'Relief Backup']]);
  $('daily-list').innerHTML=schedulePublished?listTable(current):'<p class="empty">Jadual bagi tarikh ini belum diterbitkan. Agihan rasmi hari persekolahan dibuat selepas 7.25 pagi.</p>';
  const mine=current.filter(x=>x.replacementUid===user?.uid);
@@ -132,13 +137,15 @@ async function fi55Health(){if(!roles.includes('ADMIN_SISTEM'))return;
   ' · Trigger '+r.triggerCount+' · Sheets '+(r.lastExport?.syncedAt||'belum dilaporkan');}
  catch(e){$('relief55-ops-health').textContent='Semakan operasi gagal: '+e.message;}
 }
-function listenDate(date){day=date;$('view-date').value=date;if(stop)stop();rows=[];schedulePublished=false;fi55HasSnapshot=false;draw();
- stop=fns.onSnapshot(fns.doc(db,'semakmur_fi_relief_public_harian',date),snap=>{
-  schedulePublished=!!(snap.exists()&&snap.data().published===true);
+function listenDate(date){if(!user||auth?.currentUser?.uid!==user.uid)return;const seq=++r5Watch,epoch=r5Epoch,uid=user.uid,start=performance.now();day=date;$('view-date').value=date;if(stop)stop();rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;draw();
+ const current=()=>seq===r5Watch&&epoch===r5Epoch&&uid===user?.uid&&uid===auth?.currentUser?.uid;
+ stop=fns.onSnapshot(fns.doc(db,'semakmur_fi_relief_public_harian',date),{includeMetadataChanges:true},snap=>{
+  if(!current())return;if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){rows=[];schedulePublished=r5ScheduleReady=fi55HasSnapshot=false;draw();return;}
+  const first=!r5ScheduleReady;r5ScheduleReady=true;schedulePublished=!!(snap.exists()&&snap.data().published===true);
   const old=rows;rows=schedulePublished&&Array.isArray(snap.data().rows)?snap.data().rows:[];
   fi55Notify(old,rows);fi55HasSnapshot=true;
-  $('published').textContent=schedulePublished?'Jadual diterbitkan':'Belum diterbitkan';draw();fiReliefShellSignal('ready');
- },e=>{schedulePublished=false;warn('Gagal membaca jadual Firestore: '+(e.code||e.message),true);rows=[];draw();fiReliefShellSignal('error',e.code||e.message);});
+  $('published').textContent=schedulePublished?'Jadual diterbitkan':'Belum diterbitkan';draw();if(first)r5Log('daily','FIRESTORE_DIRECT',start);fiReliefShellSignal('ready');
+ },e=>{if(!current())return;schedulePublished=r5ScheduleReady=false;warn('Gagal membaca jadual Firestore: '+(e.code||e.message),true);rows=[];draw();r5Log('daily','HOLD',start);fiReliefShellSignal('error',e.code||e.message);});
 }
 function currentTab(name){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==name);}
@@ -151,7 +158,7 @@ async function endpoint(){
  return url;
 }
 async function api(action,rest={}){
- if(!auth?.currentUser)throw Error('Log masuk diperlukan.');const url=await endpoint(),idToken=await auth.currentUser.getIdToken();
+ if(!auth?.currentUser||!user||auth.currentUser.uid!==user.uid)throw Error('Log masuk diperlukan.');const uid=user.uid,epoch=r5Epoch,started=performance.now(),url=await endpoint(),idToken=await auth.currentUser.getIdToken();if(epoch!==r5Epoch||auth.currentUser?.uid!==uid||user?.uid!==uid)throw Error('Sesi berubah.');
  const nonce=globalThis.crypto?.randomUUID?.()||String(Date.now())+Math.random().toString(36).slice(2);
  return new Promise((resolve,reject)=>{
   const iframe=document.createElement('iframe');iframe.hidden=true;iframe.name='r51-'+nonce;
@@ -177,8 +184,8 @@ async function api(action,rest={}){
     console.warn('[SeMAKMUR FiBridge] Origin respons tidak dibenarkan:',e.origin);
     return;
    }
-   if(e.data.nonce!==nonce||done)return;
-   done=true;finish();e.data.ok?resolve(e.data):reject(Error(e.data.error||'Permintaan gagal'));
+   if(e.data.nonce!==nonce||done||!r5ResponseSource(e.source,iframe.contentWindow))return;
+   done=true;finish();if(epoch!==r5Epoch||uid!==user?.uid||uid!==auth?.currentUser?.uid)return reject(Error('Sesi berubah.'));r5Log(action,e.data.ok?'API_CONFIRMED':'API_HOLD',started);e.data.ok?resolve(e.data):reject(Error(e.data.error||'Permintaan gagal'));
   }
   const timer=setTimeout(()=>{if(!done){done=true;finish();reject(Error('Tiada respons backend untuk '+action+'. Permintaan mungkin masih diproses; semak Apps Script > Executions, deployment /exec dan Console sebelum mengulang.'))}},90000);
   window.addEventListener('message',received);document.body.append(iframe,form);form.submit();
@@ -288,9 +295,9 @@ async function confirmRelief(id){if(!confirm('Sahkan bahawa anda sudah melaksana
 async function start(){const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.projectId)throw Error('Konfigurasi Firebase tidak ditemui.');
  const [app,authmod,fire]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js')]);
  const fb=app.getApps().find(a=>a.name==='semakmur-fi-dashboard')||app.initializeApp(conf,'semakmur-fi-dashboard');auth=authmod.getAuth(fb);db=fire.getFirestore(fb);fns=fire;
- authmod.onAuthStateChanged(auth,async u=>{if(stop)stop();user=null;roles=[];if(!u){warn('Sila log masuk semula melalui Dashboard Guru.',true);fiReliefShellSignal('error','Sila log masuk semula melalui Dashboard Guru.');fiStudioSettleAuth();return;}
-  try{const profile=await fire.getDoc(fire.doc(db,'semakmur_dashboard_fi',u.uid));if(!profile.exists()||profile.data().active!==true||profile.data().ownerEmail?.toLowerCase()!==u.email.toLowerCase())throw Error('Profil guru tidak aktif.');
-   user=u;const rt=await fire.getDoc(fire.doc(db,'semakmur_fi_keberadaan_roles',u.uid));roles=rt.exists()&&rt.data().active===true?rt.data().roles||[]:[];
+ authmod.onAuthStateChanged(auth,async u=>{const next=u?.uid||'';if(r5Uid!==undefined&&next!==r5Uid){r5Clear();document.body.hidden=true;location.reload();return;}r5Uid=next;r5Clear();const epoch=r5Epoch,started=performance.now();draw();if(!u){warn('Sila log masuk semula melalui Dashboard Guru.',true);fiReliefShellSignal('error','Sila log masuk semula melalui Dashboard Guru.');fiStudioSettleAuth();return;}
+  try{const [profile,rt]=await Promise.all([fire.getDocFromServer(fire.doc(db,'semakmur_dashboard_fi',u.uid)),fire.getDocFromServer(fire.doc(db,'semakmur_fi_keberadaan_roles',u.uid)).catch(()=>null)]);if(epoch!==r5Epoch||auth.currentUser?.uid!==u.uid)return;if(!profile.exists()||profile.data().active!==true||profile.data().ownerEmail?.toLowerCase()!==u.email.toLowerCase())throw Error('Profil guru tidak aktif.');
+   user=u;roles=rt?.exists()&&rt.data().active===true&&rt.data().ownerEmail===u.email&&Array.isArray(rt.data().roles)?rt.data().roles:[];
    $('account').textContent=profile.data().profile?.namaSamaran||u.email;
    $('tab-statistik').hidden=!roles.some(r=>['GPK','GB','ADMIN_SISTEM'].includes(r));
    $('tab-makmal').hidden=!roles.includes('ADMIN_SISTEM');
@@ -298,8 +305,8 @@ async function start(){const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.p
    $('relief55-check-ops').hidden=!roles.includes('ADMIN_SISTEM');
    // V5.5.3: Jangan lancar panggilan Apps Script tambahan ketika Makmal membaca data.
    if(roles.includes('ADMIN_SISTEM'))$('relief55-ops-health').textContent='Klik “Semak operasi” untuk status automatik dan Sheets.';
-   if(roles.includes('ADMIN_SISTEM')){loadStaff();}else{staffStatus('Makmal Admin memerlukan peranan ADMIN_SISTEM.');}listenDate($('view-date').value);
-  }catch(e){user=null;roles=[];warn('Akses ditolak: '+e.message,true);fiReliefShellSignal('error',e.message);}
+   if(roles.includes('ADMIN_SISTEM'))staffStatus('Buka tab Makmal untuk memuatkan senarai guru.');else staffStatus('Makmal Admin memerlukan peranan ADMIN_SISTEM.');r5Log('open','PROFILE_READY',started);listenDate($('view-date').value);
+  }catch(e){if(epoch!==r5Epoch)return;r5Clear();draw();warn('Akses ditolak: '+e.message,true);fiReliefShellSignal('error',e.message);}
   finally{fiStudioSettleAuth();}
  });
 }
@@ -345,7 +352,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   el('sim53-emergency-staff').innerHTML=options;
   if(state.staff.some(x=>x.id===keepA))el('sim53-staff').value=keepA;
   if(state.staff.some(x=>x.id===keepE))el('sim53-emergency-staff').value=keepE;
-  rosterStatus(state.staff.length+' guru dimuatkan daripada Firestore, tanpa menunggu statistik mingguan.');
+  rosterStatus(state.staff.length+' guru dimuatkan melalui API rasmi, tanpa menunggu statistik mingguan.');
   return true;
  }
  async function loadRosterQuick(){
@@ -674,10 +681,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  function setup(){if(state.initialized||!el('fi-v53-studio'))return;state.initialized=true;
   window.addEventListener('semakmur-relief-staff-loaded',e=>populateStaff(e.detail?.staff||[]));
-  rosterStatus('Memuatkan guru daripada Firestore secara berasingan…');
+  rosterStatus('Senarai guru dimuatkan apabila tab Makmal dibuka.');
   el('sim53-week-read-status').textContent='Statistik belum dimuatkan.';
   el('sim53-leave-read-status').textContent='Rekod cuti belum dimuatkan.';
-  loadRosterQuick();
   el('sim53-date').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   el('sim53-date').addEventListener('change',loadDate);
   el('sim53-refresh').addEventListener('click',()=>withBusy('Memuatkan statistik minggu…',async()=>{await refreshWeek();el('sim53-week-read-status').textContent='Statistik berjaya dikemas kini.';}));
@@ -710,7 +716,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   el('sim53-apply-emergency').addEventListener('click',()=>eventCall({kind:'EMERGENCY',staffId:el('sim53-emergency-staff').value,at:el('sim53-emergency-at').value}));
   el('sim53-days').addEventListener('click',e=>{const b=e.target.closest('[data-open-day]');if(!b)return;el('sim53-date').value=b.dataset.openDay;loadDate();});
   const tab=document.querySelector('[data-tab="makmal"]');if(tab)tab.addEventListener('click',()=>{
-   if(isDesktop()){loadDate();loadRosterQuick();}
+   loadRosterQuick();if(isDesktop())loadDate();
   });
   displayDraft();
  }
@@ -987,3 +993,5 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 
 ;
+
+window.addEventListener('pagehide',()=>r5Clear());window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
