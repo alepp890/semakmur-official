@@ -21,6 +21,20 @@ function r4DraftClear(){clearTimeout(r4DraftTimer);r4DraftTimer=null;r4Draft=nul
 let attEpoch=0,fastIds=new Set(),fastDeadline=0,fastTimer=null,fastSelected=false;
 function fastClear(){r4DraftClear();combinedClass=null;combinedUntil=0;clearTimeout(fastTimer);fastTimer=null;fastIds.clear();fastDeadline=0;fastSelected=false;}
 function fastExpire(){fastIds.clear();fastDeadline=0;if(!fastSelected)return;if(saving){fastTimer=setTimeout(fastExpire,1000);return;}fastSelected=false;const keep=dirty&&selected&&rosterReady&&recordReady&&roster?.revision;r4DraftClear();if(keep){r4Draft={epoch:attEpoch,date:dateValue(),id:selected.docId,revision:roster.revision,version:record?.version||0,ids:[...absent],until:performance.now()+90000};r4DraftTimer=setTimeout(r4DraftClear,90000);}++loadSeq;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();message(keep?'Akses tamat. Pilih kelas yang sama untuk sambung draf dalam 90 saat; data akan disahkan semula.':'Tempoh akses tamat. Pilih kelas semula untuk pembaharuan.',true);}
+let r7AttAttempt=null;
+async function r7AttContinue(){
+ if(!fastSelected||!dirty||saving||!selected||!rosterReady||!recordReady||document.hidden||!user||!fastDeadline||performance.now()>=fastDeadline||fastDeadline-performance.now()>35000)return false;
+ const seq=loadSeq,epoch=attEpoch,date=dateValue(),id=selected.docId,uid=user.uid,revision=roster.revision,version=record?.version||0,source=JSON.stringify(roster.murid.map(m=>[m.idMurid,m.namaMurid]).sort((a,b)=>a[0].localeCompare(b[0]))),oldAbsent=JSON.stringify([...(record?.absentIds||[])].sort()),key=epoch+'|'+seq;
+ if(r7AttAttempt===key)return false;r7AttAttempt=key;const start=performance.now();let outcome='HOLD';
+ try{const r=await attApi('attRead',{date,classDocId:id,fastR4:false});
+  const current=()=>epoch===attEpoch&&uid===user?.uid&&date===dateValue()&&date===dateMY()&&selected?.docId===id&&!saving&&!document.hidden;
+  if(!current()||loadSeq!==seq&&!(loadSeq===seq+1&&r4Draft?.epoch===epoch&&r4Draft.id===id))return false;
+  const v=globalThis.FiOperationalReadCore?.view({date,classDocId:id,idKelas:selected.idKelas,roster:r.roster,record:r.record},date,id,selected.idKelas);
+  if(!v||v.roster.revision!==revision||(v.record?.version||0)!==version||JSON.stringify(v.roster.murid.map(m=>[m.idMurid,m.namaMurid]).sort((a,b)=>a[0].localeCompare(b[0])))!==source||JSON.stringify([...(v.record?.absentIds||[])].sort())!==oldAbsent)return false;
+  const held=loadSeq!==seq,ids=held?r4Draft.ids:[...absent];if(held&&(performance.now()>=r4Draft.until||r4Draft.revision!==revision||r4Draft.version!==version)||!held&&(!dirty||!recordReady||!rosterReady)||ids.some(i=>!v.roster.murid.some(m=>m.idMurid===i)))return false;
+  r4DraftClear();fastSelected=false;roster=v.roster;record=v.record;rosterReady=recordReady=true;dirty=true;ack=false;absent=new Set(ids);render();message('Akses disahkan semula. Draf dikekalkan. Sila sahkan sebelum menyimpan.');outcome='OFFICIAL_CONTINUITY_READY';return true;
+ }catch(_){return false;}finally{attPerf('continuity',outcome,start);}
+}
 function attPerf(op,source,start){console.info('[ATT-PERF-R4]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
 async function fastRead(date,id){if(!fastIds.has(id)||performance.now()>=fastDeadline)return null;try{let timer;const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_att_r4_view',date+'__'+id)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DIRECT_TIMEOUT')),2500);})]).finally(()=>clearTimeout(timer));if(!snap.exists()||performance.now()>=fastDeadline)return null;const d=snap.data(),c=classes().find(x=>x.docId===id);return c&&globalThis.FiOperationalReadCore?.view(d,date,id,c.idKelas)||null;}catch(_){return null;}}
 
@@ -269,6 +283,7 @@ function init(){
  },e=>loggedOut('Firebase Auth gagal: '+e.message));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&fastDeadline&&performance.now()>=fastDeadline)fastExpire();});
  window.addEventListener('pagehide',()=>{fastClear();++attEpoch;++loadSeq;roster=record=null;cache.clear();absent.clear();});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+ setInterval(()=>{void r7AttContinue();},1000);
  let today=dateMY();setInterval(()=>{const next=dateMY();if(next!==today){today=next;$('date').max=next;if($('date').value!==next){$('date').value=next;setDate();}}},30000);
 }
 init();

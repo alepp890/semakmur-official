@@ -417,7 +417,25 @@ function r6Expire(){const x=lesson;if(!x?.r6Until||Date.now()<x.r6Until||busy)re
  const draft=saveTestDraft();if(draft){draft.r6Version=x.r6Version;draft.r6HeldUntil=Date.now()+90000;}
  x.r6Held=draft;x.r6Until=0;x.r6Version=0;x.roster={pupils:[],absent:[],attendance:'BELUM_DIBACA',attendanceVersion:0,attendanceKey:'',source:'Akses tamat'};x.reflection={};x.p07State='HOLD';p07RenderStatus(x);return true;
 }
-function r6Sweep(){if(lesson?.r6Held&&Date.now()>=lesson.r6Held.r6HeldUntil)delete lesson.r6Held;r6Expire();}
+// R7: one verified handoff for an edited reflection; do not renew a 120s grant in a loop.
+function r7RosterSig(r){return JSON.stringify((r?.pupils||[]).map(p=>[p.id,p.name]).sort((a,b)=>a[0].localeCompare(b[0])));}
+function r7SameReflection(x,r,proof){return !!r&&r.editable===true&&r.reflectionOnly===true&&p07SameLesson(r.lesson,x.lesson,boot.context.viewer.id)&&r.model===x.model&&r.record?.revision===proof.rev&&r.record?.status===proof.status&&r.record?.bank?.id===proof.bank&&r.record?.bank?.revision===proof.bankRev&&r.timing?.canReflect===true&&['earliest','start','end','reflect'].every(k=>r.timing[k]===x.timing[k])&&r.roster?.attendance==='DISAHKAN'&&r.roster.attendanceKey===proof.key&&r.roster.attendanceVersion===proof.version&&Array.isArray(r.roster.pupils)&&Array.isArray(r.roster.absent)&&r7RosterSig(r.roster)===proof.pupils&&JSON.stringify([...r.roster.absent].sort())===proof.absent;}
+async function r7ContinueReflection(x){
+ if(!x?.r6Until||x.r7Attempted||!x.reflectionOnly||!x.selected||busy||document.hidden||!p07Active(x,epoch)||Date.now()>=x.r6Until||x.r6Until-Date.now()>35000)return false;
+ const draft=saveTestDraft();if(!draft||!fillRefSignature(draft.reflection)||fillRefSignature(draft.reflection)===fillRefSignature(x.record?.reflection))return false;
+ const gen=epoch,at=Date.now(),proof={rev:x.record?.revision,status:x.record?.status,bank:x.selected.id,bankRev:x.selected.revision,key:x.roster.attendanceKey,version:x.roster.attendanceVersion,pupils:r7RosterSig(x.roster),absent:JSON.stringify([...x.roster.absent].sort())};
+ x.r7Attempted=true;let result='HOLD';try{
+  const r=await api('erphLesson',{key:x.lesson.key,date:x.lesson.date,purpose:'reflection',freshRoster:true,topicHistory:'defer'});
+  if(!p07Active(x,gen)||busy||document.hidden||!r7SameReflection(x,r,proof)||x.selected?.id!==proof.bank||x.selected?.revision!==proof.bankRev)return false;
+  // If expiry ran during the request, the only recoverable draft is the bounded RAM hold.
+  if(!x.r6Until&&(!x.r6Held||Date.now()>=x.r6Held.r6HeldUntil))return false;
+  const latest=saveTestDraft();if(!latest||latest.revision!==proof.rev||latest.r6Version!==proof.version)return false;
+  x.record=r.record;x.roster=r.roster;x.timing=r.timing;x.reflection=copyForm(latest.reflection);delete x.r6Until;delete x.r6Version;delete x.r6Held;delete x.p07State;delete x.p07GrantUntil;
+  p07RenderStatus(x);result='OFFICIAL_CONTINUITY_READY';return true;
+ }catch(_){return false;}finally{console.info('[ERPH-PERF-R7]',JSON.stringify({op:'reflection-continuity',result,ms:Date.now()-at}));}
+}
+function r6Sweep(){if(lesson?.r6Held&&Date.now()>=lesson.r6Held.r6HeldUntil)delete lesson.r6Held;if(!r6Expire()&&lesson?.r6Until)void r7ContinueReflection(lesson);}
+
 function p07Pending(x){return x?.p07State==='PENDING'||x?.p07State==='HOLD';}
 function p07CanSave(x,action,now){if(!x?.p07State)return true;if(x.p07State!=='PLAN'||!['draft','submit'].includes(action)||!Number.isFinite(now))return false;try{return p07Timing(x.lesson,now).canSubmit&&!p07Timing(x.lesson,now).canReflect&&now<Date.parse(x.timing.reflect.replace(' ','T')+':00+08:00')-60000;}catch(e){return false;}}
 function p07Active(x,gen){return gen===epoch&&valid()&&!test&&tab==='fill'&&lesson===x&&scopeData==='own';}
