@@ -253,7 +253,7 @@ function renderFillEmpty(){ const excluded=(data?.days||[]).flatMap(d=>(d.exclud
 function syncNumberFields(target){for(const el of target?.matches?.('.number-editor textarea')?[target]:document.querySelectorAll('.number-editor textarea')){const g=el.previousElementSibling;if(!g)continue;el.style.height='auto';el.style.height=Math.max(74,el.scrollHeight+2)+'px';g.style.width=el.clientWidth+'px';let i=0;g.innerHTML=el.value.split(/\r?\n/).map((line,j)=>{const marker=line.trim()||j===0&&el.value===''?++i+'.':'';const own=marker&&new RegExp('^\\s*'+i+'[.)]\\s+').test(line);return '<div class="number-line"><span class="number-marker">'+(own?'':marker)+'</span><span class="number-mirror">'+esc(line||'\u00a0')+'</span></div>';}).join('');}}
 window.addEventListener('resize',syncNumberFields);document.addEventListener('input',e=>{if(e.target.matches('.number-editor textarea'))syncNumberFields(e.target);});
 function fillRefSignature(v){return JSON.stringify(Object.fromEntries(Object.entries(v||{}).filter(([k,x])=>x?.confirm||Object.keys(refGroups).some(g=>x?.[g]?.length)).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,{confirm:!!x.confirm,...Object.fromEntries(Object.keys(refGroups).map(g=>[g,[...(x[g]||[])].sort()]))}])));}
-function fillMayLeave(){if(!lesson?.editable||!lesson.selected)return true;const r=lesson.record;const dirty=lesson.selected.id!==r?.bank?.id||Object.keys(fields).some(k=>(readContent()[k]||'')!==(r?.content?.[k]||''))||fillRefSignature(lesson.reflection)!==fillRefSignature(r?.reflection);return !dirty||confirm('Tukar sesi tanpa menyimpan pindaan RPH ini?');}
+function fillMayLeave(){if(lesson?.r6Held&&Date.now()<lesson.r6Held.r6HeldUntil&&Object.keys(lesson.r6Held.reflection||{}).length)return confirm('Tukar sesi tanpa menyimpan draf refleksi ini?');if(!lesson?.editable||!lesson.selected)return true;const r=lesson.record;const dirty=lesson.selected.id!==r?.bank?.id||Object.keys(fields).some(k=>(readContent()[k]||'')!==(r?.content?.[k]||''))||fillRefSignature(lesson.reflection)!==fillRefSignature(r?.reflection);return !dirty||confirm('Tukar sesi tanpa menyimpan pindaan RPH ini?');}
 function changeFillDay(el){if(!fillMayLeave()){el.value=pick.day;return;}lesson=null;pick={day:el.value,key:''};render();}
 function changeFillSlot(el){const k=el.value;if(k===lesson?.lesson?.key)return;if(!fillMayLeave()){el.value=pick.key;return;}const b=lookup(k);lesson=null;pick.key=k&&b&&canFill(b)?k:'';render();if(pick.key)run(()=>openLesson(pick.key));}
 
@@ -365,7 +365,7 @@ function p07Timing(b,now){const t=copyForm(b.timing||{});if(!Number.isFinite(now
 function p07Clock(maxAge=180000){const n=clockAnchor?.server+Date.now()-clockAnchor?.local;return Number.isFinite(n)&&Date.now()>=clockAnchor.local&&Date.now()-clockAnchor.local<=maxAge? n:NaN;}
 function p07RecordOK(r,b,g){return !!r&&r.scope==='official'&&r.id===b.key&&r.year===g.year&&r.weekId===g.weekId&&r.teacherWeekKeys?.includes(g.teacherWeekKey)&&p07SameLesson(r.lesson,b,g.staffId)&&['draft','submitted','returned'].includes(r.status)&&Number.isInteger(r.revision)&&r.revision>0&&r.revision===b.record?.revision&&r.status===b.record?.status&&r.bank&&Array.isArray(r.bank.sp)&&Array.isArray(r.bank.variants)&&r.content&&(!r.reflection||Object.keys(r.reflection).length===0);}
 function p07BankOK(x,b,model){return !!x&&typeof x.id==='string'&&x.id.length>0&&Number.isInteger(x.revision)&&x.revision>0&&x.subjectId===b.subjectId&&x.classYear===b.classYear&&x.model===model&&typeof x.topic==='string'&&Array.isArray(x.sp)&&x.sp.length>0&&Array.isArray(x.variants)&&x.variants.length>0;}
-async function p07DirectPlan(b){
+async function p07DirectPlan(b,purpose='planning'){
  try{if(new URLSearchParams(parent.location.search).get('p07off')==='1')return null;}catch(e){/* existing same-origin access gate remains mandatory */}
  if(test||!valid()||scopeData!=='own'||data?.viewScope!=='own'||!b?.mine||!b.timing?.canSubmit||['approved','complete'].includes(b.record?.status)||!Number.isFinite(p07Clock()))return null;
  const y=year,w=week,staff=boot?.context?.viewer?.id;
@@ -377,17 +377,47 @@ async function p07DirectPlan(b){
   const official=matches[0],model=read90Model(official),timing=p07Timing(official,p07Clock());
   if(!timing.canSubmit)throw Error('P07_TIMING');
   // The direct record path already exists in RC9; this does not read class/attendance collections.
-  const [r,bank]=await Promise.all([read90Get(t,'semakmur_erph_records',b.key,s,true),read90BankRows(t,s,official,model,gen)]);
+  const [r,bank]=await Promise.all([read90Get(t,'semakmur_erph_records',b.key,s,true),purpose==='reflection'?Promise.resolve([]):read90BankRows(t,s,official,model,gen)]);
   read90Check(gen);if(s.aborted||year!==y||week!==w||scopeData!=='own'||Date.parse(g.expiresAt)<=Date.now()||!Number.isFinite(p07Clock()))throw Error('P07_CONTEXT');
   if(r?!p07RecordOK(r,b,g):!!b.record)throw Error('P07_RECORD');
   if(!Array.isArray(bank)||bank.some(x=>x.active!==true||!p07BankOK(x,official,model))||new Set(bank.map(x=>x.id)).size!==bank.length||r&&!p07BankOK(r.bank,official,model))throw Error('P07_BANK');
   const now=p07Clock(),freshTiming=p07Timing(official,now),reflect=Date.parse(freshTiming.reflect.replace(' ','T')+':00+08:00');
   if(!freshTiming.canSubmit)throw Error('P07_TIMING');
   const needAttendance=now>=reflect-60000;
+  if(purpose==='reflection'&&needAttendance&&freshTiming.canReflect&&r&&['submitted','returned'].includes(r.status)){
+   const direct=await r6SharedReflection(t,s,gen,g,official,r,bank,model,freshTiming,purpose,y,w);
+   if(direct)return direct;
+  }
+  if(purpose==='reflection')throw Error('R6_OFFICIAL_FALLBACK');
   // Empty roster here is explicitly UNKNOWN, not zero pupils / all present.
   return {record:r,lesson:{...official,mine:true},editable:true,timing:freshTiming,roster:{pupils:[],absent:[],attendance:'BELUM_DIBACA',attendanceVersion:0,attendanceKey:'',source:'P07 · belum dibaca'},bank,topicProgress:{used:[],latest:'',available:false,deferred:true},model,reflectionOnly:false,readSource:'FIRESTORE_DIRECT',p07State:needAttendance?'PENDING':'PLAN',p07GrantUntil:Date.parse(g.expiresAt)};
  });
 }
+// R6 consumes an existing R4 grant only. Never publishes, renews, lists or reads private source collections.
+async function r6SharedReflection(t,s,gen,g,b,r,bank,model,timing,purpose,y,w){
+ const at=Date.now();let outcome='HOLD';try{
+  if(new URLSearchParams(parent.location?.search||'').get('r6off')==='1')return null;
+  const core=globalThis.FiOperationalReadCore;if(!core||test||document.hidden||!Number.isFinite(p07Clock())||read90Clock(p07Clock()).date!==b.date)return null;
+  const id=await read90ClassId(b.classId),ag=await read90Get(t,'semakmur_att_r4_grant',uid,s,true);
+  const email=String(parent.FiAuthenticatedUser?.email||'').toLowerCase(),now=p07Clock(),proof=core.grant(ag,{uid,email,date:b.date,id,now});
+  if(!proof)return null;
+  const d=await read90Get(t,'semakmur_att_r4_view',b.date+'__'+id,s),v=core.view(d,b.date,id,b.classId),actual=core.reflection(v,b.date,id);
+  read90Check(gen);const end=Math.min(proof.until,Date.parse(g.expiresAt)),remaining=end-p07Clock()-1000;
+  if(!actual||!Number.isFinite(remaining)||remaining<15000||s.aborted||year!==y||week!==w||scopeData!=='own'||document.hidden||!Array.isArray(r.roster?.pupils))return null;
+  const sig=p=>JSON.stringify(p.map(x=>[x.id,x.name]).sort((a,b)=>a[0].localeCompare(b[0])));
+  if(sig(r.roster.pupils)!==sig(actual.pupils))return null;
+  const x=read90Form({...b,mine:true,timing},r,actual,bank,model,purpose);
+  if(x.roster.attendance!=='DISAHKAN')return null;
+  x.r6Until=Date.now()+remaining;x.r6Version=actual.attendanceVersion;outcome='SHARED_ATTENDANCE_READY';return x;
+ }catch(_){return null;}finally{console.info('[ERPH-PERF-R6]',JSON.stringify({op:'reflection',result:outcome,ms:Date.now()-at}));}
+}
+// Expiry removes the live roster from the form. Hold only the teacher's own edits for a short revalidation window.
+function r6Expire(){const x=lesson;if(!x?.r6Until||Date.now()<x.r6Until||busy)return false;
+ if(!valid()||tab!=='fill'){lesson=null;return true;}
+ const draft=saveTestDraft();if(draft){draft.r6Version=x.r6Version;draft.r6HeldUntil=Date.now()+90000;}
+ x.r6Held=draft;x.r6Until=0;x.r6Version=0;x.roster={pupils:[],absent:[],attendance:'BELUM_DIBACA',attendanceVersion:0,attendanceKey:'',source:'Akses tamat'};x.reflection={};x.p07State='HOLD';p07RenderStatus(x);return true;
+}
+function r6Sweep(){if(lesson?.r6Held&&Date.now()>=lesson.r6Held.r6HeldUntil)delete lesson.r6Held;r6Expire();}
 function p07Pending(x){return x?.p07State==='PENDING'||x?.p07State==='HOLD';}
 function p07CanSave(x,action,now){if(!x?.p07State)return true;if(x.p07State!=='PLAN'||!['draft','submit'].includes(action)||!Number.isFinite(now))return false;try{return p07Timing(x.lesson,now).canSubmit&&!p07Timing(x.lesson,now).canReflect&&now<Date.parse(x.timing.reflect.replace(' ','T')+':00+08:00')-60000;}catch(e){return false;}}
 function p07Active(x,gen){return gen===epoch&&valid()&&!test&&tab==='fill'&&lesson===x&&scopeData==='own';}
@@ -408,7 +438,7 @@ async function p07Enrich(x){
 }
 
 async function openLesson(k,focusReflection=false,preserve=false,freshRoster=false){updateTimings(data);const b=lookup(k);if(!b)return;if(!allowOpen(b))throw Error('RPH belum dibuka.');const pending=preserve&&lesson?.lesson?.key===k?saveTestDraft():null;processStep(focusReflection?'Membaca RPH sedia ada dan kehadiran kelas…':'Memuatkan sesi, bank RPH dan rekod…');const purpose=focusReflection?'reflection':'planning';
- let r=!focusReflection&&!preserve&&!freshRoster?await p07DirectPlan(b):null;
+ let r=!preserve&&!freshRoster?await p07DirectPlan(b,purpose):null;
  if(!r)r=!test&&!freshRoster&&(!preserve||read97Other(week))?await read90Lesson(b,purpose):null;
  // Never serve a cached personal form after a denied/expired direct read.
  if(!r){r=await api('erphLesson',{key:k,date:b.date,purpose,freshRoster,...(!test?{topicHistory:'defer'}:{})});}
@@ -458,7 +488,7 @@ function renderLesson(){
 }
 const refGroups={notAchieved:'Tidak mencapai objektif',guided:'Mencapai dengan bimbingan',noPdpc:'Tidak menjalani PdPc'};
 function refState(i){const s=lesson.selected.sp[i];const v=lesson.reflection[s.code]||{};const absent=new Set(lesson.roster.absent),validIds=new Set(lesson.roster.pupils.map(p=>p.id));for(const k of Object.keys(refGroups))v[k]=(v[k]||[]).filter(id=>validIds.has(id)&&!absent.has(id));v.confirm=v.confirm===true;lesson.reflection[s.code]=v;return v;}
-function canEditReflection(){return !lesson?.p07State&&!!lesson?.editable&&lesson.timing?.canReflect===true&&lesson.roster?.attendance==='DISAHKAN';}
+function canEditReflection(){return (!lesson?.r6Until||Date.now()<lesson.r6Until)&&!lesson?.p07State&&!!lesson?.editable&&lesson.timing?.canReflect===true&&lesson.roster?.attendance==='DISAHKAN';}
 function refPanel(i){const s=lesson.selected.sp[i],v=refState(i),roster=lesson.roster,absent=new Set(roster.absent),used=new Set([...Object.keys(refGroups).flatMap(k=>v[k]),...absent]),names=new Map(roster.pupils.map(p=>[p.id,p.name])),available=roster.pupils.filter(p=>!used.has(p.id)),readonly=!canEditReflection();
  const stat=(name,num,balance=false)=>'<div'+(balance?' data-ref-balance':'')+'><span>'+esc(name)+'</span><b>'+esc(num)+'</b></div>';
  return '<h3>'+esc(s.code+' · '+s.text)+'</h3><div class="ref-groups">'+Object.entries(refGroups).map(([k,n])=>'<div><label class="field"><span class="ref-label">'+esc(n)+' <span class="tag">'+v[k].length+'</span></span><select data-refpick="'+i+'" data-group="'+k+'" '+(readonly?'disabled':'')+'>'+opt('','Pilih nama murid','')+(readonly?'':available.map(p=>opt(p.id,p.name,'')).join(''))+'</select></label><div class="chips">'+v[k].map(id=>'<span class="chip">'+esc(names.get(id))+(readonly?'':' <button class="chip-remove" data-action="removePupil:'+i+':'+k+':'+esc(encodeURIComponent(id))+'" aria-label="Buang '+esc(names.get(id))+'">×</button>')+'</span>').join('')+'</div></div>').join('')+'</div><div class="fill-ref-stats">'+stat(v.confirm?'Mencapai':'Baki belum disahkan',available.length,true)+stat('Bimbingan',v.guided.length)+stat('Tidak mencapai',v.notAchieved.length)+stat('Tidak hadir',absent.size)+stat('Tiada PdPc',v.noPdpc.length)+'</div>'+(absent.size&&(lesson.timing?.canReflect||lesson.record?.reflection)?'<div class="fill-absent"><b>Tidak hadir:</b> '+esc([...absent].map(id=>names.get(id)||id).join(', '))+'</div>':'')+'<label class="fill-confirm"><input data-confirm="'+i+'" type="checkbox" '+(v.confirm?'checked ':'')+(readonly?'disabled':'')+'> Sahkan baki murid mencapai objektif bagi SP ini.</label>';
@@ -476,7 +506,7 @@ function applySaved(r){
  clearPdf();return matched;
 }
 async function save(action){
- const x=lesson;if(x?.p07State&&!p07CanSave(x,action,p07Clock(1200000))){if(x.p07State==='PENDING')throw Error('Pengesahan kehadiran sedang berjalan. Kandungan dikekalkan.');await openLesson(x.lesson.key,false,true,true);if($('status').className!=='error')status('Semak semula borang sebelum menghantar. Tiada simpanan dibuat.','info');return;}
+ const x=lesson;if(x?.r6Until&&Date.now()>=x.r6Until)throw Error('Akses kehadiran tamat. Semak kehadiran terkini sebelum simpan.');if(x?.p07State&&!p07CanSave(x,action,p07Clock(1200000))){if(x.p07State==='PENDING')throw Error('Pengesahan kehadiran sedang berjalan. Kandungan dikekalkan.');await openLesson(x.lesson.key,false,true,true);if($('status').className!=='error')status('Semak semula borang sebelum menghantar. Tiada simpanan dibuat.','info');return;}
  const bank=x.selected,t=x.timing||{},isReflection=['complete','reflectionDraft'].includes(action);
  if(!x.editable||!t.canSubmit)throw Error('RPH belum boleh dikemas kini.');
  if(['draft','submit'].includes(action)&&t.canReflect&&x.roster.attendance==='DISAHKAN')throw Error('Refleksi telah dibuka. Gunakan Simpan draf refleksi atau Hantar RPH lengkap + refleksi.');
@@ -530,8 +560,8 @@ function renderTestControls(){
  el.innerHTML='<div class="test-heading"><div><h2>Mod Ujian <span class="tag test-label">UJIAN SAHAJA</span></h2><p class="muted">Pilih guru dan minggu rasmi. Jam ujian berasingan daripada minggu paparan.</p></div><div class="actions">'+button('Mulakan ujian baharu','newTest')+button('Keluar Mod Ujian','exitTest')+'</div></div><div class="test-fields"><label class="field">Peranan<select id="testRole">'+[['guru','Guru'],['gpk','GPK'],['gb','GB'],['admin','Admin Sistem']].map(([v,n])=>opt(v,n,test.role)).join('')+'</select></label><label class="field">Nama guru<select id="testStaff">'+staff.map(s=>opt(s.id,s.name+' · '+s.category,test.staffId)).join('')+'</select></label><label class="field">Jam sistem<select id="testClockMode">'+opt('real','Tarikh & masa semasa',test.clockMode)+opt('manual','Tarikh & masa pilihan',test.clockMode)+'</select></label><label class="field">Tarikh ujian<input id="testDate" type="date" value="'+esc(test.clockMode==='real'?real.date:test.date)+'" '+(test.clockMode==='real'?'disabled':'')+'></label><label class="field">Masa ujian<input id="testTime" type="time" value="'+esc(test.clockMode==='real'?real.time:test.time)+'" '+(test.clockMode==='real'?'disabled':'')+'></label></div><div class="test-foot"><span>Jam berkuat kuasa: <b id="effectiveClock">'+esc(boot?.context?.test&&boot.context.viewer.id===test.staffId&&boot.context.clockMode===test.clockMode&&(test.clockMode==='real'||clock.date===test.date&&clock.time===test.time)?fmtDate(clock.date)+' '+clock.time+' MYT':'Sedang disahkan')+'</b></span><span>Pilih Sesi / Minggu pada bar atas. Kehadiran ujian hanya berkuat kuasa dalam sesi ujian ini.</span></div>';
 }
 function showTest(){if(busy||!boot?.context?.realAdmin||test)return;const clock=boot.context.realClock||boot.context.clock;realStaffId=boot.context.viewer.id;test={staffId:realStaffId,role:'guru',clockMode:'real',date:clock.date,time:clock.time,runId:crypto.randomUUID()};$('test').hidden=true;changeContext();}
-function saveTestDraft(){if(!lesson?.editable||!lesson.selected)return null;return {revision:lesson.record?.revision||0,bank:lesson.selected,content:readContent(),reflection:!lesson.p07State&&lesson.timing?.canReflect?readReflection():{},absent:[...lesson.roster.absent]};}
-function restoreTestDraft(d){if(!d||!lesson?.editable)return;if(d.revision!==(lesson.record?.revision||0)){status('Rekod telah berubah sejak draf paparan. Sila semak kandungan terkini.','error');return;}const candidate=lesson.bank.find(b=>b.id===d.bank.id&&b.revision===d.bank.revision)|| (lesson.record?.bank?.id===d.bank.id&&lesson.record.bank.revision===d.bank.revision?lesson.record.bank:null);if(!candidate)return;lesson.selected=candidate;lesson.content=d.content;lesson.reflection=d.reflection;if(JSON.stringify([...d.absent].sort())!==JSON.stringify([...lesson.roster.absent].sort()))for(const v of Object.values(lesson.reflection))v.confirm=false;renderLesson();}
+function saveTestDraft(){if(!lesson?.editable||!lesson.selected)return null;if(lesson.r6Held&&Date.now()<lesson.r6Held.r6HeldUntil)return {...lesson.r6Held,content:readContent()};return {revision:lesson.record?.revision||0,bank:lesson.selected,content:readContent(),reflection:!lesson.p07State&&lesson.timing?.canReflect?readReflection():{},absent:[...lesson.roster.absent],...(lesson.r6Until?{r6Version:lesson.r6Version,r6PupilIds:lesson.roster.pupils.map(p=>p.id).sort()}:{})};}
+function restoreTestDraft(d){if(!d||!lesson?.editable)return;if(d.revision!==(lesson.record?.revision||0)){status('Rekod telah berubah sejak draf paparan. Sila semak kandungan terkini.','error');return;}const candidate=lesson.bank.find(b=>b.id===d.bank.id&&b.revision===d.bank.revision)|| (lesson.record?.bank?.id===d.bank.id&&lesson.record.bank.revision===d.bank.revision?lesson.record.bank:null);if(!candidate)return;lesson.selected=candidate;lesson.content=d.content;const r6Changed=d.r6Version!==undefined&&(d.r6Version!==lesson.roster.attendanceVersion||JSON.stringify(d.r6PupilIds)!==JSON.stringify(lesson.roster.pupils.map(p=>p.id).sort()));lesson.reflection=r6Changed?{}:d.reflection;if(r6Changed)status('Kehadiran atau roster berubah. Pilih semula refleksi sebelum simpan.','info');if(JSON.stringify([...d.absent].sort())!==JSON.stringify([...lesson.roster.absent].sort()))for(const v of Object.values(lesson.reflection))v.confirm=false;renderLesson();}
 function changeContext(resume=false){pendingView=resume?{tab,lessonKey:lesson?.lesson?.key,draft:saveTestDraft(),attendancePick:{...attendancePick}}:null;if($('dialog').open)$('dialog').close();reset();$('testbar').hidden=!test;$('testbar').textContent=test?'UJIAN · konteks sedang disahkan':'';renderTestControls();$('tabs').innerHTML='';$('view').innerHTML='<div class="panel muted">Memuatkan jadual mengikut konteks dipilih…</div>';loadBoot();}
 function applyTestChange(el){
  if(!test)return;const v=el.value;if(el.id==='testRole'){const staff=roleStaff(v);if(!staff.length){status('Tiada staf rasmi untuk peranan ini.','error');renderTestControls();return;}test={...test,role:v,staffId:staff.some(s=>s.id===test.staffId)?test.staffId:staff[0].id};}
@@ -584,9 +614,10 @@ document.addEventListener('click',e=>{if(busy){e.preventDefault?.();return;}cons
 });
 
 // Revalidate stale cache on foreground; never interrupt an active RPH form.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&valid()&&!busy&&lesson?.p07State==='HOLD')p07RenderStatus(lesson);if(document.hidden||!valid()||busy||lesson||!week)return;const key=weekKey(),hit=cache.get(key);if(['summary','fill','directory'].includes(tab)&&hit&&Date.now()-hit.at>180000)fetchWeek(readScope(),week,key).catch(()=>{});if(tab==='relief')loadRelief().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)r6Sweep();if(!document.hidden&&valid()&&!busy&&lesson?.p07State==='HOLD')p07RenderStatus(lesson);if(document.hidden||!valid()||busy||lesson||!week)return;const key=weekKey(),hit=cache.get(key);if(['summary','fill','directory'].includes(tab)&&hit&&Date.now()-hit.at>180000)fetchWeek(readScope(),week,key).catch(()=>{});if(tab==='relief')loadRelief().catch(()=>{});});
 // Refresh real-clock status while viewing the test summary; never interrupt editing.
 if(typeof setInterval==='function'){
+ setInterval(r6Sweep,1000);
  setInterval(()=>{if(document.hidden||!valid()||busy||lesson||!week||test&&test.clockMode==='manual')return;if(['summary','review','fill'].includes(tab)&&data){updateTimings(data);render();}const key=weekKey(),hit=cache.get(key);if(['summary','fill','directory'].includes(tab)&&hit&&Date.now()-hit.at>180000)fetchWeek(readScope(),week,key).catch(()=>{});},60000);
  // Advance only at an actual boundary; do not poll or redraw an active form every minute.
  setInterval(()=>{if(!valid()||busy||p07Pending(lesson)||!lesson?.editable||!clockAnchor||test&&test.clockMode!=='real')return;const t=lesson.timing;if(!t)return;
