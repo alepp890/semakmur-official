@@ -229,13 +229,63 @@ function changeWeek(w){clearForms();week=w;lesson=null;pick={day:'',key:''};dirD
 function switchTab(next){tab=next;lesson=null;if(next==='fill')pick.key='';if(['bank','settings','relief'].includes(tab)){render();return;}const hit=cache.get(weekKey());if(hit){adoptWeek(hit.value,readScope(),false,false);render();if(Date.now()-hit.at>180000)fetchWeek(readScope(),week,weekKey()).catch(()=>{});}else if(scopeData===readScope()&&data){render();}else if(['summary','fill','directory','review','attendance','relief'].includes(tab)){data=null;scopeData='';syncSummaryToolbar();$('view').innerHTML='<div class="panel muted">Memuatkan paparan…</div>';run(()=>loadWeek());}else render();
  if(tab==='attendance'&&attendancePick.classId&&!attendanceView&&!busy)run(attendanceLoad);
 }
+// One request per loaded weekly snapshot. The verified result stays in session RAM.
+const er107Policies=new WeakMap();
+function er107Status(b){
+ return !test && scopeData==='own' && er107Policies.get(data)?.states?.get(b.key);
+}
+function er107Waiting(){return !test&&scopeData==='own'&&er107Policies.get(data)?.pending===true;}
+function er107Exempt(b){return er107Status(b)==='EXEMPT';}
+function er107ReadWeek(){
+ if(test||!valid()||scopeData!=='own'||!data||!['summary','fill'].includes(tab)||er107Policies.has(data))return;
+ const snapshot=data,gen=epoch;
+ const lessons=snapshot.days.flatMap(d=>d.lessons).filter(b=>b.mine);
+ const state={message:'Menyemak ketetapan RPH…',pending:true,states:new Map()};
+ er107Policies.set(snapshot,state);
+ if(!lessons.length){state.message='';return;}
+ const slots=lessons.map(b=>({date:b.date,from:b.start,to:b.end}));
+ const start=slots.map(s=>s.date).sort()[0];
+ api('erphWeek',{viewScope:'own',weekId:week,kb107PolicyOnly:true,start,slots}).then(result=>{
+  if(result.schema!==2||!Array.isArray(result.sessions)||result.sessions.length!==slots.length)throw Error();
+  result.sessions.forEach((policy,i)=>{
+    const stateCode=policy.state==='CONFIRMED'&&policy.rph==='EXEMPT'?'EXEMPT':
+      policy.state==='UNCONFIRMED'?'HOLD':
+      policy.rph==='REQUIRED'&&['NO_MATCH','REPORTED','CONFIRMED'].includes(policy.state)?'REQUIRED':'HOLD';
+    state.states.set(lessons[i].key,stateCode);
+  });
+  state.message='';
+ }).catch(()=>{state.message='Ketetapan keberadaan belum disahkan. Tekan Muat semula untuk menyemak semula.';})
+ .finally(()=>{state.pending=false;if(valid()&&epoch===gen&&snapshot===data&&(tab==='summary'||tab==='fill'&&!lesson))render();});
+}
+function er107Badge(b){
+ const s=er107Status(b);
+ if(s==='EXEMPT')return '<span class="tag complete">Dikecualikan RPH</span>';
+ const detail=s==='HOLD'?'Ketetapan belum disahkan':s==='REQUIRED'?'Wajib RPH':'';
+ return tag(lessonStatus(b))+(detail?'<small class="ref-time">'+detail+'</small>':'');
+}
+function er107ReviewBadge(b){
+ if(test||b.kb107Primary==='REQUIRED')return tag(lessonStatus(b));
+ if(b.kb107Primary==='EXEMPT')return '<span class="tag complete">Dikecualikan · guru utama</span>';
+ return b.record?tag(b.record.status)+'<small class="ref-time">Ketetapan belum disahkan</small>':'Ketetapan belum disahkan';
+}
+function er107ReviewRow(id,name,lessons){
+ const rows=lessons.filter(b=>!b.mine&&b.teachers[0]===id);
+ const official=!test;
+ const count=(policy)=>rows.filter(b=>b.kb107Primary===policy).length;
+ const eligible=official?rows.filter(b=>b.kb107Primary==='REQUIRED'):rows;
+ const held=rows.length-count('REQUIRED')-count('EXEMPT');
+ return '<tr><td>'+esc(name)+'</td><td>'+rows.length+'</td>'+
+ (official?'<td>'+count('EXEMPT')+'</td><td>'+held+'</td>':'<td>—</td><td>—</td>')+
+ ['missing','submitted','complete','approved'].map(st=>'<td>'+eligible.filter(b=>(b.record?.status||'missing')===st).length+'</td>').join('')+'</tr>';
+}
+
 function lessonStatus(b){if(b.record)return b.record.status;if(b.timing&&!b.timing.canSubmit)return 'locked';if(b.timing)return b.timing.late?'late':'ready';return 'missing';}
 function allowOpen(b){return !!b&&(!!b.record||b.timing?.canSubmit===true);}
-function canFill(b){return b.mine&&b.timing?.canSubmit===true&&!['complete','approved'].includes(b.record?.status);}
+function canFill(b){return !er107Waiting()&&!er107Exempt(b)&&b.mine&&b.timing?.canSubmit===true&&!['complete','approved'].includes(b.record?.status);}
 function reflectionState(r){return r?.reflectionState||(['complete','approved'].includes(r?.status)||r?.completedAt&&r?.reflection?'complete':r?.reflection&&Object.keys(r.reflection).length?'draft':'none');}
-function reflectionHtml(b){const state=reflectionState(b.record),t=b.timing;if(state==='complete')return '<span class="tag complete">Lengkap</span>';if(state==='draft')return '<span class="tag draft">Draf refleksi</span>';if(t?.canReflect)return '<span class="tag missing">Belum diisi</span>';if(t)return '<span class="tag locked">Belum dibuka</span><small class="ref-time">'+esc(fmtDate(t.reflect))+'</small>';return '<span class="tag missing">Belum diisi</span>';}
+function reflectionHtml(b){if(er107Exempt(b))return 'Dikecualikan';const state=reflectionState(b.record),t=b.timing;if(state==='complete')return '<span class="tag complete">Lengkap</span>';if(state==='draft')return '<span class="tag draft">Draf refleksi</span>';if(t?.canReflect)return '<span class="tag missing">Belum diisi</span>';if(t)return '<span class="tag locked">Belum dibuka</span><small class="ref-time">'+esc(fmtDate(t.reflect))+'</small>';return '<span class="tag missing">Belum diisi</span>';}
 function lessonButton(b,label){return allowOpen(b)?button(label,'lesson:'+b.key,'primary'):'<button disabled title="Dibuka '+esc(fmtDate(b.timing?.earliest||'—'))+'">Terkunci</button>';}
-function rowActions(b){if(!b.mine)return b.record?button('Semak','record:'+b.record.id):'—';const r=b.record,state=reflectionState(r);if(r&&['submitted','returned'].includes(r.status)&&b.timing?.canSubmit&&b.timing?.canReflect&&state!=='complete')return '<div class="actions row-actions">'+button(state==='draft'?'Sambung refleksi':'Isi refleksi','reflect:'+b.key,'primary')+button('Buka','lesson:'+b.key)+button('Baca RPH','record:'+r.id)+'</div>';return r?'<div class="actions row-actions">'+lessonButton(b,'Buka')+button('Baca RPH','record:'+r.id)+'</div>':lessonButton(b,'Isi RPH');}
+function rowActions(b){if(er107Waiting()&&b.mine&&!b.record)return 'Menyemak…';if(er107Exempt(b))return b.record?button('Baca RPH','record:'+b.record.id):'—';if(!b.mine)return b.record?button('Semak','record:'+b.record.id):'—';const r=b.record,state=reflectionState(r);if(r&&['submitted','returned'].includes(r.status)&&b.timing?.canSubmit&&b.timing?.canReflect&&state!=='complete')return '<div class="actions row-actions">'+button(state==='draft'?'Sambung refleksi':'Isi refleksi','reflect:'+b.key,'primary')+button('Buka','lesson:'+b.key)+button('Baca RPH','record:'+r.id)+'</div>';return r?'<div class="actions row-actions">'+lessonButton(b,'Buka')+button('Baca RPH','record:'+r.id)+'</div>':lessonButton(b,'Isi RPH');}
 function timingHtml(b){const t=b.timing;if(!t)return '—';return '<div class="timing-cell">'+(!t.canSubmit?'<span class="muted">RPH: '+esc(fmtDate(t.earliest))+'</span>':'<span>RPH: dibuka</span>')+(t.canReflect?'<span class="time-open">Refleksi: dibuka</span>':'<span class="muted">Refleksi: '+esc(fmtDate(t.reflect))+'</span>')+'</div>';}
 // BB0107: show only open, editable own sessions; keep a read-only session opened from Ringkasan.
 function fillDays(){return (data?.days||[]).filter(d=>d.status==='SEKOLAH'&&d.lessons.some(b=>canFill(b)||lesson?.lesson?.key===b.key&&b.mine&&allowOpen(b)));}
@@ -266,7 +316,7 @@ function preschoolNote(d){
 function vacancyNote(d){if(tab!=='review'||!d.vacancies?.length)return '';return '<p class="muted" style="margin:8px 0"><span class="tag draft">Tiada guru tetap</span> '+esc(d.vacancies.length)+' slot · '+[...new Set(d.vacancies.map(x=>x.className+' · '+x.subjectName))].map(esc).join(' / ')+' — Tidak dikira sebagai RPH belum hantar. Rujuk e-Relief.</p>';}
 // BB0105: presentation only; reuse existing status, reflection and action functions.
 function summaryScheduleHtml(d,ls){
- const rows=ls.map(b=>'<tr><td class="schedule-time nowrap">'+esc(b.start+' – '+b.end)+'</td><td class="schedule-class"><b>'+esc(b.className)+'</b><span class="schedule-subject">'+esc(b.subjectName)+'</span></td><td class="schedule-status"><span class="mobile-label" aria-hidden="true">RPH</span>'+tag(lessonStatus(b))+'</td><td class="schedule-reflection"><span class="mobile-label" aria-hidden="true">Refleksi</span>'+reflectionHtml(b)+'</td><td class="schedule-actions">'+rowActions(b)+'</td></tr>').join('');
+ const rows=ls.map(b=>'<tr><td class="schedule-time nowrap">'+esc(b.start+' – '+b.end)+'</td><td class="schedule-class"><b>'+esc(b.className)+'</b><span class="schedule-subject">'+esc(b.subjectName)+'</span></td><td class="schedule-status"><span class="mobile-label" aria-hidden="true">RPH</span>'+er107Badge(b)+'</td><td class="schedule-reflection"><span class="mobile-label" aria-hidden="true">Refleksi</span>'+reflectionHtml(b)+'</td><td class="schedule-actions">'+rowActions(b)+'</td></tr>').join('');
  return '<section class="panel schedule-panel"><div class="panel-head schedule-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="schedule-count">'+ls.length+' sesi</span></div>'+preschoolNote(d)+(ls.length?'<div class="table schedule-table"><table aria-label="Jadual RPH '+esc(dayLabel(d.date))+'"><thead><tr><th scope="col">Masa</th><th scope="col">Kelas / Subjek</th><th scope="col">Status RPH</th><th scope="col">Refleksi</th><th scope="col">Tindakan</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="schedule-empty muted">Tiada PdPc dalam skop paparan.</div>')+'</section>';
 }
 // BB0106: persistent toolbar keeps the original refresh button and handler.
@@ -278,6 +328,7 @@ function syncSummaryToolbar(){
  if(active)$('summaryDay').innerHTML=opt('','Semua hari',summaryDay)+opt('near','Hari ini & esok',summaryDay)+data.days.map(d=>opt(d.date,dayLabel(d.date),summaryDay)).join('');
 }
 function render(){
+ er107ReadWeek();
  syncSummaryToolbar();tabs();if(tab==='attendance'){renderAttendance();return;}if(tab==='relief'){renderRelief();return;}if(tab==='bank'){renderBank();return;}if(tab==='settings'){renderSettings();return;}if(tab==='fill'&&lesson){renderLesson();return;}
  if(!data){if(tab==='fill'){renderFillEmpty();return;}$('view').innerHTML='<div class="empty">Tiada minggu persekolahan rasmi atau data belum tersedia.</div>';return;}
  updateTimings(data);
@@ -285,13 +336,13 @@ function render(){
  if(tab==='fill'){renderFillEmpty();return;}
  const lessons=data.days.flatMap(d=>d.lessons);
  const reviewTeachers=[...new Map(lessons.filter(b=>!b.mine).map(b=>[b.teachers[0],b.teacherNames[0]])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ms'));
- let html='';
- if(tab==='review'){html+='<div class="panel"><div class="panel-head"><div><h2>Semakan guru seliaan</h2><p class="muted">Paparan pada masa bacaan · gunakan Muat semula untuk status terkini.</p><p class="muted">Penyelia daripada Manual Pengurusan · '+esc(fmtDate(data.supervision?.asOf||boot.supervision?.asOf||'—'))+'</p>'+((data.supervision||boot.supervision)?.ready===false?'<p class="muted">Sumber penyelia belum tersedia. Tiada akses penyelia diberikan.</p>':boot.context.gpk&&!(data.supervision||boot.supervision)?.assignedToViewer?'<p class="muted">Tiada guru seliaan aktif dalam sesi ini.</p>':'<p class="muted">Hanya GPK yang dilantik boleh membuat semakan.</p>')+'</div><select id="reviewFilter">'+opt('','Semua guru',reviewFilter)+reviewTeachers.map(([id,name])=>opt(id,name,reviewFilter)).join('')+'</select>'+'<select id="reviewDay">'+opt('','Pilih hari',reviewDay)+data.days.map(d=>opt(d.date,dayLabel(d.date),reviewDay)).join('')+'</select>'+button('PDF harian','reviewPdf')+'</div><div class="table"><table><thead><tr><th>Guru</th><th>Sesi</th><th>Belum hantar</th><th>Dihantar</th><th>Lengkap</th><th>Disahkan</th></tr></thead><tbody>'+reviewTeachers.map(([id,name])=>{const rows=lessons.filter(b=>b.teachers.includes(id));return '<tr><td>'+esc(name)+'</td><td>'+rows.length+'</td>'+['missing','submitted','complete','approved'].map(st=>'<td>'+rows.filter(r=>(r.record?.status||'missing')===st).length+'</td>').join('')+'</tr>';}).join('')+'</tbody></table></div></div>';}
+ let html=tab==='summary'&&er107Policies.get(data)?.message?'<p class="muted">'+esc(er107Policies.get(data).message)+'</p>':'';
+ if(tab==='review'){if(!test&&data.kb107Review!=='READY')html+='<p class="muted">Ketetapan cuti belum disahkan. Sesi berkenaan berada dalam lajur Belum disahkan. Tekan Muat semula untuk bacaan terkini.</p>';html+='<div class="panel"><div class="panel-head"><div><h2>Semakan guru seliaan</h2><p class="muted">Paparan pada masa bacaan · gunakan Muat semula untuk status terkini.</p><p class="muted">Penyelia daripada Manual Pengurusan · '+esc(fmtDate(data.supervision?.asOf||boot.supervision?.asOf||'—'))+'</p>'+((data.supervision||boot.supervision)?.ready===false?'<p class="muted">Sumber penyelia belum tersedia. Tiada akses penyelia diberikan.</p>':boot.context.gpk&&!(data.supervision||boot.supervision)?.assignedToViewer?'<p class="muted">Tiada guru seliaan aktif dalam sesi ini.</p>':'<p class="muted">Hanya GPK yang dilantik boleh membuat semakan.</p>')+'</div><select id="reviewFilter">'+opt('','Semua guru',reviewFilter)+reviewTeachers.map(([id,name])=>opt(id,name,reviewFilter)).join('')+'</select>'+'<select id="reviewDay">'+opt('','Pilih hari',reviewDay)+data.days.map(d=>opt(d.date,dayLabel(d.date),reviewDay)).join('')+'</select>'+button('PDF harian','reviewPdf')+'</div><div class="table"><table><thead><tr><th>Guru utama</th><th>Sesi</th><th>Dikecualikan</th><th>Belum disahkan</th><th>Belum hantar</th><th>Dihantar</th><th>Lengkap</th><th>Disahkan</th></tr></thead><tbody>'+reviewTeachers.map(([id,name])=>er107ReviewRow(id,name,lessons)).join('')+'</tbody></table></div></div>';}
 
  const days=tab==='summary'?shownDays():data.days;
  for(const d of days){const ls=d.lessons.filter(b=>tab==='summary'?b.mine:!b.mine&&(!reviewFilter||b.teachers.includes(reviewFilter)));if(d.status!=='SEKOLAH'){html+='<div class="panel"><div class="row"><b>'+esc(dayLabel(d.date))+'</b>'+tag(d.status)+'</div><p class="muted">'+esc(fmtDate(d.title))+'</p></div>';continue;}
  if(tab==='summary'){html+=summaryScheduleHtml(d,ls);continue;}
- html+='<div class="panel"><div class="panel-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="muted">'+ls.length+' sesi</span></div>'+preschoolNote(d)+vacancyNote(d)+(!ls.length?'<div class="muted">Tiada PdPc dalam skop paparan.</div>':'<div class="table"><table><thead><tr><th>Masa</th><th>Kelas / Subjek</th>'+(tab==='review'?'<th>Guru</th>':'')+'<th>Status RPH</th><th>Refleksi</th><th></th></tr></thead><tbody>'+ls.map(b=>'<tr><td class="nowrap">'+esc(b.start+' – '+b.end)+'</td><td><b>'+esc(b.className)+'</b><br>'+esc(b.subjectName)+'</td>'+(tab==='review'?'<td>'+esc(b.teacherNames.join(' / '))+'</td>':'')+'<td>'+tag(lessonStatus(b))+'</td><td>'+reflectionHtml(b)+'</td><td>'+rowActions(b)+'</td></tr>').join('')+'</tbody></table></div>')+'</div>';}
+ html+='<div class="panel"><div class="panel-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="muted">'+ls.length+' sesi</span></div>'+preschoolNote(d)+vacancyNote(d)+(!ls.length?'<div class="muted">Tiada PdPc dalam skop paparan.</div>':'<div class="table"><table><thead><tr><th>Masa</th><th>Kelas / Subjek</th>'+(tab==='review'?'<th>Guru</th>':'')+'<th>Status RPH</th><th>Refleksi</th><th></th></tr></thead><tbody>'+ls.map(b=>'<tr><td class="nowrap">'+esc(b.start+' – '+b.end)+'</td><td><b>'+esc(b.className)+'</b><br>'+esc(b.subjectName)+'</td>'+(tab==='review'?'<td>'+esc(b.teacherNames.join(' / '))+'</td>':'')+'<td>'+er107ReviewBadge(b)+'</td><td>'+(b.kb107Primary==='EXEMPT'?'Dikecualikan · guru utama':reflectionHtml(b))+'</td><td>'+rowActions(b)+'</td></tr>').join('')+'</tbody></table></div>')+'</div>';}
  const visibleHistory=data.history.filter(r=>tab==='summary'?r.lesson.teachers.includes(boot.context.viewer.id)&&days.some(d=>d.date===r.lesson.date):!r.lesson.teachers.includes(boot.context.viewer.id)&&(!reviewFilter||r.lesson.teachers.includes(reviewFilter)));
  if(visibleHistory.length)html+='<div class="panel"><h2>Rekod sejarah / versi jadual terdahulu</h2>'+visibleHistory.map(r=>'<div class="row" style="margin-top:8px">'+esc(fmtDate(r.lesson.date)+' '+r.lesson.className+' '+r.lesson.subjectName)+' '+tag(r.status)+' '+button('Lihat','record:'+r.id)+'</div>').join('')+'</div>';
  if(!days.length)html+='<div class="empty">Tiada hari dipilih dalam minggu ini.</div>';
@@ -455,7 +506,7 @@ async function p07Enrich(x){
  finally{console.info('[ERPH-PERF-P07]',JSON.stringify({op:'attendance-enrichment',result:outcome,ms:Date.now()-at}));}
 }
 
-async function openLesson(k,focusReflection=false,preserve=false,freshRoster=false){updateTimings(data);const b=lookup(k);if(!b)return;if(!allowOpen(b))throw Error('RPH belum dibuka.');const pending=preserve&&lesson?.lesson?.key===k?saveTestDraft():null;processStep(focusReflection?'Membaca RPH sedia ada dan kehadiran kelas…':'Memuatkan sesi, bank RPH dan rekod…');const purpose=focusReflection?'reflection':'planning';
+async function openLesson(k,focusReflection=false,preserve=false,freshRoster=false){updateTimings(data);const b=lookup(k);if(!b)return;if(er107Exempt(b))throw Error('Sesi ini dikecualikan RPH.');if(!allowOpen(b))throw Error('RPH belum dibuka.');const pending=preserve&&lesson?.lesson?.key===k?saveTestDraft():null;processStep(focusReflection?'Membaca RPH sedia ada dan kehadiran kelas…':'Memuatkan sesi, bank RPH dan rekod…');const purpose=focusReflection?'reflection':'planning';
  let r=!preserve&&!freshRoster?await p07DirectPlan(b,purpose):null;
  if(!r)r=!test&&!freshRoster&&(!preserve||read97Other(week))?await read90Lesson(b,purpose):null;
  // Never serve a cached personal form after a denied/expired direct read.
@@ -604,7 +655,7 @@ function attendanceCounts(){const els=[...document.querySelectorAll('[data-att-i
 async function attendanceLoad(){attendanceView=await api('erphTestAttendance',{date:attendancePick.date,classId:attendancePick.classId});renderAttendance();}
 async function attendanceSave(action){const a=attendanceView;if(!a?.canEdit)throw Error('Kehadiran ujian belum boleh diisi.');const els=[...document.querySelectorAll('[data-att-id]')];if(action==='override'&&els.some(e=>!['present','absent'].includes(e.value)))throw Error('Tandakan semua murid terlebih dahulu.');attendanceView=await api('erphTestAttendanceSave',{date:a.date,classId:a.classId,expectedRevision:a.revision,action,pupilIds:els.map(e=>e.dataset.attId),absent:els.filter(e=>e.value==='absent').map(e=>e.dataset.attId),confirm:true});cache.clear();renderAttendance();status(action==='override'?'Kehadiran ujian disimpan. Refleksi dalam run ini menggunakan rekod ujian.':'Kehadiran rasmi kembali menjadi sumber.','info');}
 document.addEventListener('change',e=>{if(busy)return;const el=e.target;if(['testRole','testStaff','testClockMode','testDate','testTime'].includes(el.id)){applyTestChange(el);return;}if(el.id==='attendanceDate'||el.id==='attendanceClass'){if(busy)return;if(el.id==='attendanceDate'){attendancePick.date=el.value;attendancePick.classId='';}else attendancePick.classId=el.value;attendanceView=null;renderAttendance();run(attendanceLoad);return;}if(el.dataset.attId!==undefined){attendanceCounts();return;}if(el.id==='bankSubject'||el.id==='bankYear'){bankRows=[];bank91Selection=null;bankList();return;}if(el.id==='year'){if(busy){el.value=year;return;}year=el.value;week='';pendingView=null;reset();loadBoot();}else if(el.id==='week'){if(busy){el.value=week;return;}changeWeek(el.value);}else if(el.id==='summaryDay'){summaryDay=el.value;render();}else if(el.id==='reviewDay'){reviewDay=el.value;}else if(el.id==='pickDay'){changeFillDay(el);}else if(el.id==='pickSlot'){changeFillSlot(el);}else if(el.id==='reviewFilter'){reviewFilter=el.value;render();}else if(el.id==='topic'&&lesson?.editable){const b=lesson.bank.find(x=>x.id===el.value);lesson.selected=b||null;lesson.content=b?{...b.variants[0]}:{};lesson.reflection={};renderLesson();}else if(el.id==='variant'&&el.value!==''&&lesson?.editable){lesson.content={...lesson.selected.variants[Number(el.value)]};if(canEditReflection())lesson.reflection=readReflection();renderLesson();}else if(el.dataset.refpick!==undefined&&el.value&&canEditReflection()){const i=Number(el.dataset.refpick),v=refState(i);v[el.dataset.group].push(el.value);v.confirm=false;$('refpanel-'+i).innerHTML=refPanel(i);}else if(el.dataset.confirm!==undefined&&canEditReflection()){const i=Number(el.dataset.confirm);refState(i).confirm=el.checked;refreshRefBalance(i);}});
-$('refresh').onclick=()=>{if(lesson?.p07State==='PENDING')return;return run(async()=>{parent.FiDashboard?.erphSessionClear?.(uid,window);const oldBankSelection=bank91Selection;read90Reset();clearForms();const old=lesson?.lesson?.key;if(old&&lookup(old)&&allowOpen(lookup(old))){await openLesson(old,lesson.reflectionOnly===true,true,true);return;}if(tab==='relief'){await loadRelief(true);return;}if(tab==='bank'){await load91Bank(!!oldBankSelection?.includeInactive,true);return;}if(tab==='settings'){await p04Settings();return;}await loadWeek(true);if(tab==='directory'&&dirDay){await selectDaily(dirDay);return;}if(tab==='attendance'&&attendancePick.classId)await attendanceLoad();});};$('test').onclick=showTest;
+$('refresh').onclick=()=>{if(data)er107Policies.delete(data);if(lesson?.p07State==='PENDING')return;return run(async()=>{parent.FiDashboard?.erphSessionClear?.(uid,window);const oldBankSelection=bank91Selection;read90Reset();clearForms();const old=lesson?.lesson?.key;if(old&&lookup(old)&&allowOpen(lookup(old))){await openLesson(old,lesson.reflectionOnly===true,true,true);return;}if(tab==='relief'){await loadRelief(true);return;}if(tab==='bank'){await load91Bank(!!oldBankSelection?.includeInactive,true);return;}if(tab==='settings'){await p04Settings();return;}await loadWeek(true);if(tab==='directory'&&dirDay){await selectDaily(dirDay);return;}if(tab==='attendance'&&attendancePick.classId)await attendanceLoad();});};$('test').onclick=showTest;
 document.addEventListener('click',e=>{if(busy){e.preventDefault?.();return;}const el=e.target.closest('button');if(!el||el.classList.contains('close'))return;if(el.dataset.tab){if(busy||tab===el.dataset.tab)return;switchTab(el.dataset.tab);return;}const [act,a,b,c]=String(el.dataset.action||'').split(':');if(!act)return;
  if(act==='dirWeek'){if(!busy&&week!==a){$('week').value=a;changeWeek(a);}return;}
  if(act==='dirDay'){if(!busy){if(pdfCache.has(pdfKey(a))||preview91Cache.has(pdfKey(a))){dirDay=a;renderDirectory();}else run(()=>selectDaily(a));}return;}

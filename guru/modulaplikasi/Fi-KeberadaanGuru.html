@@ -21,6 +21,50 @@
 #kb107-hint,#kb107-live,#kb107-status{font-size:14px;line-height:1.55;color:#304971}
 #kb107-live:not(:empty){background:#edf2ff;padding:10px;border-radius:10px}
 #kb107-hint:empty,#kb107-live:empty{display:none}
+</style>
+<style>
+/* BB0107 R2 — keep controls visible inside both dashboard shells. */
+body .kb-content-shell #tabs [hidden],body #kb-filter-top[hidden],body #kb107-band [hidden],body #panel-borang [hidden],body #panel-mastercuti [hidden],body #panel-mastercuti[hidden]{display:none!important}
+body #kb107-band{display:flex;flex-wrap:wrap;gap:10px;align-items:center;grid-column:1/-1;grid-row:1;padding:14px 18px;background:#172f54;color:white;border-radius:14px;font-size:14px;min-width:0}
+#kb107-band b{font-size:18px;letter-spacing:-.35px}
+#kb107-band small{font-size:13px;color:#c6ddff;font-weight:600}
+#kb107-connection{display:flex;gap:8px;align-items:center;line-height:1.5;flex:1 1 210px;justify-content:flex-end;overflow-wrap:anywhere;font-size:13px;color:#e7ecff}
+#kb107-connection:before{content:"";border-radius:99px;width:8px;height:8px;flex:none;background:#f7cc7b}
+#kb107-connection[data-state=ok]:before{background:#62e5b6}
+#kb107-connection[data-state=err]:before{background:#ff937f}
+body #kb107-band button{border:1px solid #6f8cae!important;background:#25446f!important;color:white!important;font-size:13px!important;min-height:36px!important;padding:7px 11px!important;border-radius:9px!important;width:auto!important}
+body #kb-filter-top:not([hidden]){margin:10px 0!important;display:flex!important;align-items:center;gap:12px;width:100%;padding:8px 12px;min-width:0}
+body .kb-content-shell #tabs{display:flex!important;gap:6px!important;flex-wrap:wrap!important;margin:0 0 14px!important;overflow:visible!important}
+body #tabs button[data-tab]{flex:0 1 auto!important;white-space:normal!important;width:auto!important;font-size:13px!important;min-height:38px!important;padding:8px 12px!important;border-radius:9px!important;line-height:1.4!important}
+body #tabs button[data-tab=mastercuti]:not(.active){color:#3944a8!important;background:#edf0ff!important;border-color:#c7cdf9!important}
+#kb107-groups,#kb107-mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:4px 0 18px;grid-column:1/-1}
+#kb107-mode{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr)}
+body #kb107-groups button,body #kb107-mode button{border:1px solid #d6dfed!important;border-radius:12px!important;display:flex!important;gap:10px!important;justify-content:flex-start!important;text-align:left!important;background:#fff!important;color:#314865!important;padding:13px!important;font-size:14px!important;font-weight:700!important;align-items:center;min-width:0;line-height:1.4!important;white-space:normal!important;min-height:56px!important;width:100%!important}
+body #kb107-mode button{justify-content:center!important;text-align:center!important;min-height:42px!important;padding:9px!important}
+body #kb107-groups button[aria-pressed=true],body #kb107-mode button[aria-pressed=true]{color:#293da4!important;background:#edf1ff!important;border-color:#5364cb!important;box-shadow:0 0 0 1px #5364cb inset!important}
+body #kb107-groups svg{width:23px;height:23px;flex:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.7}
+#kb107-hint,#kb107-status{padding:10px 14px;margin:8px 0 14px;border-radius:9px;background:#eff4fb;grid-column:1/-1;font-size:14px}
+#kb107-hint[data-policy=EXEMPT]{background:#e2f6f0;color:#145d52}
+#kb107-metrics{font-size:14px;color:#214466;font-weight:700;line-height:1.65}
+body #kb107-items .item{grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #dbe3f0;background:#fff;gap:10px;min-width:0}
+body #kb107-items .item.policy{grid-template-columns:minmax(0,1fr) minmax(175px,.62fr);align-items:center}
+body #kb107-items .item.policy strong{grid-column:auto;font-size:14px;line-height:1.6}
+#kb107-items h3{font-size:15px;color:#36447b;margin:20px 0 10px}
+body #kb107-items .item strong{font-size:14px}
+body #panel-mastercuti button{font-size:13px}
+#panel-mastercuti .actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#panel-mastercuti .actions button{flex:auto}
+#panel-mastercuti details{margin:16px 0;font-size:14px}
+#panel-mastercuti summary{cursor:pointer;font-weight:700;color:#405179;padding:10px 0}
+@media(max-width:740px){
+ body #kb107-band{padding:12px;gap:7px;margin-bottom:10px}
+ #kb107-connection{justify-content:flex-start;flex-basis:100%}
+ body #kb107-groups{gap:6px}
+ body #kb107-groups button{flex-direction:column!important;text-align:center!important;justify-content:flex-start!important;font-size:13px!important;gap:7px!important;padding:10px 4px!important;overflow-wrap:anywhere}
+ body #kb107-mode button{font-size:13px!important}
+ body #kb107-items .item,body #kb107-items .item.policy{grid-template-columns:minmax(0,1fr)}
+ body #tabs button[data-tab]{flex:1 1 42%!important;padding:8px 4px!important}
+}
 </style></head>
 <body>
 <header class="top"><div class="topinner">
@@ -30,23 +74,37 @@
 <main class="wrap">
 <div class="kb-titlebar"><div><h1>Smart Keberadaan</h1><p>Rekod keberadaan, tindakan pentadbir dan jadual relief.</p></div><div class="headright"><span class="mode-label" id="mode-label">Fi</span><span class="role-label" id="role-label">Guru</span></div></div>
 <div class="kb-content-shell">
-<button id="kb106-refresh" type="button" class="secondary mini" hidden>Muat Semula Rekod Rasmi</button><div class="kb-filter-top" hidden="" id="kb-filter-top"><label for="list-status-filter">Status</label><select aria-label="Tapis status" disabled="" id="list-status-filter"><option value="SEMUA">Semua status</option><option value="AKTIF">Perlu tindakan</option><option value="SELESAI">Selesai</option></select></div>
+<div id="kb107-band"><b>Smart e-Keberadaan</b><small>V2.0 · R2</small>
+<span id="kb107-connection" role="status">Menyambung…</span>
+<button id="kb107-retry" type="button" hidden>Sambung semula</button>
+<button id="kb106-refresh" type="button" class="secondary mini" hidden>Muat Semula Rekod</button></div>
 <div class="kb-main-column">
+<div class="kb-filter-top" hidden="" id="kb-filter-top"><label for="list-status-filter">Status</label><select aria-label="Tapis status" disabled="" id="list-status-filter"><option value="SEMUA">Semua status</option><option value="AKTIF">Perlu tindakan</option><option value="SELESAI">Selesai</option></select></div>
 <div aria-live="polite" class="alert" hidden="" id="alert" role="status"></div>
-<nav aria-label="Bahagian e-Keberadaan" class="tabs" id="tabs"><button class="active" data-tab="borang" type="button">Borang Keberadaan</button><button data-tab="status" type="button">Status Permohonan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="my-count"></b></button><button data-tab="tindakan" hidden="" type="button">Tindakan / Makluman <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="work-count"></b></button><button data-tab="peringatan" hidden="" type="button">Peringatan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="remind-count"></b></button><button data-tab="daftar" hidden type="button">Daftar Guru</button><button data-tab="makmal" hidden type="button">Makmal Admin</button><button data-tab="mastercuti" hidden type="button">Master Jenis Cuti</button></nav>
+<nav aria-label="Bahagian e-Keberadaan" class="tabs" id="tabs"><button class="active" data-tab="borang" type="button">Borang Keberadaan</button><button data-tab="mastercuti" hidden type="button">Master Jenis Cuti</button><button data-tab="status" type="button">Status Permohonan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="my-count"></b></button><button data-tab="tindakan" hidden="" type="button">Tindakan / Makluman <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="work-count"></b></button><button data-tab="peringatan" hidden="" type="button">Peringatan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="remind-count"></b></button><button data-tab="daftar" hidden type="button">Daftar Guru</button><button data-tab="makmal" hidden type="button">Makmal Admin</button></nav>
 <p id="kb107-live" role="status"></p><section aria-label="Borang Keberadaan" class="panel" id="panel-borang"><div class="panelhead"><h2>Borang Keberadaan</h2></div><form id="apply-form">
-<div class="fieldrow"><label for="type">Kategori *</label><select id="type" required=""><option value="">Pilih kategori</option><option value="CRK">CRK</option><option value="CTR">CTR</option><option value="MC">MC</option><option value="RASMI">Urusan Rasmi / Bengkel / LDP / PLC / Tugas Khas</option><option value="KECEMASAN">Kecemasan / Kebenaran Keluar</option></select></div>
+<div id="kb107-groups" role="group" aria-label="Kategori keberadaan">
+<button type="button" data-group="CUTI" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></svg>Cuti</button>
+<button type="button" data-group="RASMI" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M2 12q10 4 20 0M12 12v4"/></svg>Urusan Rasmi</button>
+<button type="button" data-group="KECEMASAN" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4L2 19q-1 2 2 2h16q3 0 2-2L13 4q-1-2-2 0ZM12 9v5m0 3v.2"/></svg>Kecemasan / Kebenaran Keluar</button>
+</div>
+<div class="two"><div class="fieldrow"><label for="start">Tarikh mula *</label><input id="start" required="" type="date"/></div><div class="fieldrow"><label for="end">Tarikh tamat *</label><input id="end" required="" type="date"/></div></div>
+<div class="fieldrow" id="kb107-leave"><label for="type">Jenis cuti *</label><select id="type" required><option value="">Pilih jenis cuti</option></select></div>
 <p id="kb107-hint" role="status"></p><div class="fieldrow" hidden="" id="scope-row"><label for="scope">Lokasi urusan *</label><select id="scope"><option value="">Pilih lokasi</option><option value="LUAR">Luar sekolah</option><option value="DALAM">Dalam sekolah</option></select></div>
 <div class="fieldrow" hidden="" id="task-row"><label for="task">Tujuan tugas *</label><select id="task"><option value="">Pilih tujuan</option><option value="PERLU_RELIEF">Tidak dapat mengajar (perlu relief)</option><option value="SEKAT_CALON">Tidak boleh diberi relief (tetap mengajar)</option></select></div>
 <div class="fieldrow" hidden="" id="emergency-row"><label for="emergency">Jenis kecemasan *</label><select id="emergency"><option value="">Pilih jenis</option><option value="UMUM">Kecemasan / belum pasti jenis cuti</option><option value="KELUAR">Keluar semasa waktu bekerja</option></select></div>
-<div class="two"><div class="fieldrow"><label for="start">Tarikh mula *</label><input id="start" required="" type="date"/></div><div class="fieldrow"><label for="end">Tarikh tamat *</label><input id="end" required="" type="date"/></div></div>
+
 <div class="fieldrow" hidden="" id="period-row"><label for="period">Tempoh *</label><select id="period"><option value="PENUH">Sepanjang hari</option><option value="SEPARUH">Separuh hari / masa tertentu</option></select></div>
 <div class="two" hidden="" id="time-row"><div class="fieldrow"><label for="from">Masa mula *</label><input id="from" type="time"/></div><div class="fieldrow"><label for="to">Masa tamat *</label><input id="to" type="time"/></div></div>
 <div class="fieldrow" hidden="" id="file-row"><label for="document">Dokumen kelulusan / surat diminitkan</label><input accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" id="document" type="file"/><small id="document-status" role="status">Pilih PDF, JPG atau PNG (maksimum 5 MB). Dokumen disimpan secara persendirian melalui Google Drive sekolah.</small></div>
 <div class="fieldrow"><label for="note">Tujuan ringkas *</label><textarea id="note" maxlength="240" placeholder="Contoh: Kursus PBD / Urusan keluarga" required="" rows="2"></textarea></div>
 <div class="formbar"><span id="form-status" role="status"></span><button class="primary" id="submit" type="submit">Hantar Keberadaan</button></div>
 </form></section>
-<section class="panel" hidden id="panel-mastercuti"><div class="panelhead"><h2>Master Jenis Cuti</h2></div><p>Pilih jenis cuti yang dibenarkan sekolah. Semak dasar RPH dan tarikh mula sebelum menyimpan.</p><button id="kb107-migrate" type="button" class="secondary mini">Semak dan migrasi rekod lama</button><p id="kb107-status" role="status"></p><div class="fieldrow"><label for="kb107-effective">Tarikh kuat kuasa versi</label><input id="kb107-effective" type="date"></div><div class="fieldrow"><label for="kb107-search">Cari jenis cuti</label><input id="kb107-search" type="search" placeholder="Nama atau kod cuti"></div><div class="actions"><button class="secondary" id="kb107-reload" type="button">Muat semula</button><button class="secondary" id="kb107-add" type="button" disabled>Tambah jenis cuti</button><button class="primary" id="kb107-save" type="button" disabled>Simpan versi</button></div><div id="kb107-items"></div></section>
+<section class="panel" hidden id="panel-mastercuti"><div class="panelhead"><h2>Master Jenis Cuti</h2></div><div id="kb107-mode" role="group" aria-label="Tetapan cuti">
+<button type="button" data-mode="jenis" aria-pressed="true">Jenis &amp; status</button>
+<button type="button" data-mode="rph" aria-pressed="false">Tetapan Tanggungjawab RPH</button>
+</div><div id="kb107-metrics"></div><p id="kb107-status" role="status"></p><div class="fieldrow"><label for="kb107-effective">Tarikh kuat kuasa versi</label><input id="kb107-effective" type="date"></div><div class="fieldrow"><label for="kb107-search">Cari jenis cuti</label><input id="kb107-search" type="search" placeholder="Nama atau kod cuti"></div><div class="actions"><button class="secondary" id="kb107-reload" type="button">Muat semula</button><button class="secondary" id="kb107-add" type="button" disabled>Tambah jenis cuti</button><button class="primary" id="kb107-save" type="button" disabled>Simpan versi</button></div><div id="kb107-items"></div>
+<details><summary>Rekod lama</summary><button id="kb107-migrate" type="button" class="secondary mini">Semak dan migrasi rekod lama</button></details></section>
 <section class="panel" hidden="" id="panel-status"><div class="panelhead"><h2>Status Permohonan</h2><span id="status-total">0 rekod</span></div><div class="compact-list" id="my-list"></div><a class="fi51-relief-link" href="Fi-eReliefGuru.html?embed=1">Buka Modul Smart e-Relief →</a><details class="relief-box" id="my-relief-box"><summary>Jadual Relief Saya</summary><div class="compact-list" id="my-relief-list"></div></details></section>
 <section class="panel" hidden="" id="panel-tindakan"><div class="panelhead"><h2 id="action-title">Tindakan / Makluman</h2><span id="action-total">0 rekod</span></div><section id="kb82-auto" class="relief-box" hidden>
  <div class="panelhead"><h3>Rekod automatik · Guru berpindah</h3><span id="kb82-auto-count">—</span></div>
@@ -97,5 +155,5 @@
 </main>
 <nav aria-label="Navigasi mudah alih" class="kb-bottom-nav"><a href="../Fi-DashboardGuru.html"><span aria-hidden="true">⌂</span>Utama</a><a aria-current="page" class="active" href="#tabs"><span aria-hidden="true">▤</span>Keberadaan</a><a href="../Fi-DashboardGuru.html#pentadbiran"><span aria-hidden="true">☷</span>Menu</a></nav>
 
-<script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><script src="Fi-KeberadaanGuru.js?v=bb0107-v2" type="module"></script>
+<script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><script src="Fi-KeberadaanGuru.js?v=bb0107-r2" type="module"></script>
 </body></html>
