@@ -16,11 +16,35 @@ let fbApp,auth,db,user=null,teacher=null,index=null,selected=null,roster=null,re
 let stopIndex=null,stopRoster=null,stopRecord=null;
 let rosterReady=false,recordReady=false,loadSeq=0,statusSeq=0,saving=false,ack=false,dirty=false,absent=new Set();
 let combinedClass=null,combinedUntil=0;
+let r4Draft=null,r4DraftTimer=null;
+function r4DraftClear(){clearTimeout(r4DraftTimer);r4DraftTimer=null;r4Draft=null;}
 let attEpoch=0,fastIds=new Set(),fastDeadline=0,fastTimer=null,fastSelected=false;
-function fastClear(){combinedClass=null;combinedUntil=0;clearTimeout(fastTimer);fastTimer=null;fastIds.clear();fastDeadline=0;fastSelected=false;}
-function fastExpire(){fastIds.clear();fastDeadline=0;if(!fastSelected)return;fastSelected=false;++loadSeq;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();message('Tempoh bacaan pantas tamat. Tekan Muat Semula untuk bacaan rasmi.',true);}
-function attPerf(op,source,start){console.info('[ATT-PERF-R3]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
-async function fastRead(date,id){if(!fastIds.has(id)||performance.now()>=fastDeadline)return null;try{let timer;const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_att_r2_view',date+'__'+id)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DIRECT_TIMEOUT')),2500);})]).finally(()=>clearTimeout(timer));if(!snap.exists()||performance.now()>=fastDeadline)return null;const d=snap.data();if(d.date!==date||d.classDocId!==id||!Array.isArray(d.roster?.murid)||typeof d.roster.revision!=='string')return null;return {roster:d.roster,record:d.record};}catch(_){return null;}}
+function fastClear(){r4DraftClear();combinedClass=null;combinedUntil=0;clearTimeout(fastTimer);fastTimer=null;fastIds.clear();fastDeadline=0;fastSelected=false;}
+function fastExpire(){fastIds.clear();fastDeadline=0;if(!fastSelected)return;if(saving){fastTimer=setTimeout(fastExpire,1000);return;}fastSelected=false;const keep=dirty&&selected&&rosterReady&&recordReady&&roster?.revision;r4DraftClear();if(keep){r4Draft={epoch:attEpoch,date:dateValue(),id:selected.docId,revision:roster.revision,version:record?.version||0,ids:[...absent],until:performance.now()+90000};r4DraftTimer=setTimeout(r4DraftClear,90000);}++loadSeq;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();message(keep?'Akses tamat. Pilih kelas yang sama untuk sambung draf dalam 90 saat; data akan disahkan semula.':'Tempoh akses tamat. Pilih kelas semula untuk pembaharuan.',true);}
+function attPerf(op,source,start){console.info('[ATT-PERF-R4]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
+async function fastRead(date,id){if(!fastIds.has(id)||performance.now()>=fastDeadline)return null;try{let timer;const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_att_r4_view',date+'__'+id)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DIRECT_TIMEOUT')),2500);})]).finally(()=>clearTimeout(timer));if(!snap.exists()||performance.now()>=fastDeadline)return null;const d=snap.data();if(d.date!==date||d.classDocId!==id||!Array.isArray(d.roster?.murid)||typeof d.roster.revision!=='string')return null;return {roster:d.roster,record:d.record};}catch(_){return null;}}
+
+let r4Renewing=null;
+function r4Arm(ids,ttl,classesForGrant){
+ clearTimeout(fastTimer);fastTimer=null;fastIds=new Set(ids.filter(id=>classesForGrant.some(c=>c.docId===id)));fastDeadline=performance.now()+Math.max(0,ttl);
+ if(fastIds.size&&ttl>0)fastTimer=setTimeout(fastExpire,ttl);
+}
+async function r4OwnGrant(date){
+ const t=performance.now(),uid=user?.uid,epoch=attEpoch;if(!uid||date!==dateMY())return null;
+ try{let timer;const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_att_r4_grant',uid)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('GRANT_GET_TIMEOUT')),2500);})]).finally(()=>clearTimeout(timer));
+ if(epoch!==attEpoch||uid!==user?.uid||!snap.exists())return null;const g=snap.data(),end=g.expiresAt?.toMillis?.(),issued=g.issuedAt?.toMillis?.();
+ const ttl=Math.min(120000,end-Date.now(),end-issued)-Math.ceil(performance.now()-t)-1000;
+ if(g.uid!==uid||g.email!==user.email||g.date!==date||!['UAT','READ_ONLY'].includes(g.mode)||!Number.isFinite(ttl)||ttl<=0||!Array.isArray(g.classes)||!Array.isArray(g.classIds)||g.classes.length!==g.classIds.length||g.classes.length>24||!g.classes.every((c,i)=>c.docId===g.classIds[i]&&/^c_[a-f0-9]{32}$/.test(c.docId)&&typeof c.namaKelas==='string'))return null;
+ return {classes:g.classes,today:date,writeEnabled:g.mode==='UAT',fastR4:true,fastClassIds:g.classIds,fastTtlMs:ttl,fromGrant:true};
+ }catch(_){return null;}
+}
+async function r4Renew(date,seq,epoch){
+ if(r4Renewing)return r4Renewing;
+ const work=(async()=>{const start=performance.now();try{const res=await attApi('attList',{date,fastPilot:false,fastR4:true,includeOwnClass:false});if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return false;if(!res.fastR4){index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:false};guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();return false;}
+ const ttl=Math.min(120000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-start);if(ttl<=0||!Array.isArray(res.fastClassIds))return false;
+ index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:true};r4Arm(res.fastClassIds,ttl,res.classes);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();attPerf('renew','GRANT_READY',start);return true;
+ }catch(_){return false;}})();r4Renewing=work;try{return await work;}finally{if(r4Renewing===work)r4Renewing=null;}
+}
 
 let mode='rekod',guruKelas=null,parentReport=null,stopParent=null,canReview=false;
 const nameKey=v=>str(v).toLocaleUpperCase('ms').replace(/\s+/g,' ');
@@ -34,7 +58,7 @@ async function attApi(operation,params={}){
  const input=document.createElement('input');input.name='payload';input.type='hidden';input.value=JSON.stringify({action:'fiRecovery106',operation,nonce,idToken,...params});form.append(input);
  let done=false;const finish=()=>{clearTimeout(timer);window.removeEventListener('message',receive);form.remove();frame.remove();};
  const valid=e=>{try{const u=new URL(e.origin),h=u.hostname; if(u.protocol!=='https:'||u.port||u.username||u.password||!(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com')))return false;let w=e.source;for(let i=0;w&&i<6;i++){if(w===frame.contentWindow)return true;const parent=w.parent;if(parent===w)break;w=parent;}return false;}catch(_){return false;}};
- function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(epoch!==attEpoch||current.uid!==user?.uid)return reject(Error('SESI_BERUBAH'));if(e.data.ok&&e.data.recoveryPerf?.build==='BB0106-R3')console.info('[ATT-RECOVERY-R3]',JSON.stringify(e.data.recoveryPerf));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
+ function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(epoch!==attEpoch||current.uid!==user?.uid)return reject(Error('SESI_BERUBAH'));if(e.data.ok&&['BB0106-R3','BB0106-R4'].includes(e.data.recoveryPerf?.build))console.info('[ATT-RECOVERY-'+(e.data.recoveryPerf.build==='BB0106-R4'?'R4':'R3')+']',JSON.stringify(e.data.recoveryPerf));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
  const timer=setTimeout(()=>{if(done)return;done=true;finish();reject(Error('TIADA_RESPONS_SEMAK_REKOD_SEBELUM_ULANG'));},90000);
  window.addEventListener('message',receive);document.body.append(frame,form);form.submit();});
 }
@@ -178,20 +202,21 @@ function ready(){
 }
 async function choose(id,forceAPI=false){
  if(saving)return;if(!forceAPI&&!dirty&&combinedClass===id&&performance.now()<combinedUntil&&selected?.docId===id&&rosterReady&&recordReady){combinedClass=null;combinedUntil=0;mobileStudents(true);return;}combinedClass=null;combinedUntil=0;if(dirty&&!confirm('Perubahan belum disimpan. Buka semula kelas?'))return;
- const c=classes().find(x=>x.docId===id);if(!c)return;if(forceAPI)fastClear();
+ const c=classes().find(x=>x.docId===id);if(!c)return;if(r4Draft&&r4Draft.id!==id){if(!confirm('Draf kelas terdahulu belum disimpan. Tukar kelas?'))return;r4DraftClear();}if(forceAPI){const draft=r4Draft;fastClear();if(draft&&draft.id===id&&draft.until>performance.now()){r4Draft=draft;r4DraftTimer=setTimeout(r4DraftClear,Math.max(0,draft.until-performance.now()));}}
  const t0=performance.now(),seq=++loadSeq,epoch=attEpoch,date=dateValue();fastSelected=false;selected=c;roster=null;record=null;rosterReady=recordReady=false;dirty=false;ack=false;absent.clear();mobileStudents(true);drawClasses();render();
  loading(true,'Membuka '+c.namaKelas,'Mengesahkan skop kelas dan rekod…');message('');
- try{let r=await fastRead(date,id),direct=!!r;if(seq!==loadSeq||epoch!==attEpoch||date!==dateValue())return;if(!r)r=await attApi('attRead',{date,classDocId:id});if(seq!==loadSeq||epoch!==attEpoch||date!==dateValue())return;if(direct&&performance.now()>=fastDeadline)throw Error('GRANT_TAMAT');fastSelected=direct;attPerf('choose',direct?'FIRESTORE_DIRECT':'API',t0);
+ try{let r=null;if(!forceAPI){if(index?.r4!==false&&(!fastIds.size||performance.now()>=fastDeadline)){await r4Renew(date,seq,epoch);if(seq!==loadSeq||epoch!==attEpoch||date!==dateValue())return;if(!classes().some(x=>x.docId===id))throw Error('SKOP_KELAS_BERUBAH');}r=await fastRead(date,id);}let direct=!!r;if(!direct&&index?.r4===true)attPerf('choose','DIRECT_HOLD',t0);if(seq!==loadSeq||epoch!==attEpoch||date!==dateValue())return;if(!r){const repair=fastIds.has(id)&&performance.now()<fastDeadline;r=await attApi('attRead',{date,classDocId:id,fastR4:true,repairR4:repair});}if(seq!==loadSeq||epoch!==attEpoch||date!==dateValue())return;if(direct&&performance.now()>=fastDeadline)throw Error('GRANT_TAMAT');fastSelected=direct;attPerf('choose',direct?'FIRESTORE_DIRECT':'API',t0);
  roster=r.roster;record=r.record;absent=new Set(record?.absentIds||[]);rosterReady=recordReady=true;
+ if(r4Draft){const d=r4Draft;r4DraftClear();if(d.epoch===attEpoch&&d.date===date&&d.id===id&&d.until>performance.now()&&d.revision===roster.revision&&d.version===(record?.version||0)&&d.ids.every(x=>roster.murid.some(m=>m.idMurid===x))){absent=new Set(d.ids);dirty=true;ack=false;message('Draf dipulihkan selepas pengesahan akses. Sila semak dan sahkan semula.');}else message('Draf tamat atau rekod berubah. Semak semula kehadiran sebelum menyimpan.',true);}
  cache.set('status:'+date+':'+id,record?{state:'done',present:record.present,total:record.total}:{state:'missing'});ready();
  }catch(e){if(seq!==loadSeq||epoch!==attEpoch)return;loading(false);message('Kelas belum dapat dibuka: '+e.message,true);$('details').textContent='Sila muat semula. Jangan anggap kehadiran sudah direkod.';}
 }
 async function save(){
- if(saving||!ack||!rosterReady||!recordReady||!teacher||!selected||index?.writeEnabled===false)return;
+ if(saving||!ack||!rosterReady||!recordReady||!teacher||!selected||index?.writeEnabled===false)return;if(fastSelected&&performance.now()>=fastDeadline){fastExpire();return;}
  const c=selected,date=dateValue(),epoch=attEpoch,seq=loadSeq,ids=[...absent].sort(),expectedVersion=record?.version||0;
  if(date!==dateMY()){message('Pemulihan hanya hari semasa.',true);return;}
  const tSave=performance.now();saving=true;render();loading(true,'Menyimpan Kehadiran','Pengesahan rasmi dan audit…');
- try{const r=await attApi('attSave',{date,classDocId:c.docId,absentIds:ids,expectedVersion,rosterRevision:roster.revision,confirm:true});
+ try{const r=await attApi('attSave',{date,classDocId:c.docId,absentIds:ids,expectedVersion,rosterRevision:roster.revision,confirm:true,fastR4:true});
  if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return;
  if(r.record?.version!==expectedVersion+1||r.record.total!==roster.murid.length)throw Error('RESPONS_TIDAK_SEPADAN_SEMAK_REKOD');
  attPerf('save','API_CONFIRMED',tSave);record=r.record;dirty=false;ack=false;absent=new Set(record.absentIds);cache.set('status:'+date+':'+c.docId,{state:'done',present:record.present,total:record.total});drawClasses();message('');popup(c.namaKelas,record.absentIds.length,record.total);
@@ -206,8 +231,8 @@ function setDate(){
 }
 async function startIndex(){
  if(!user||saving)return;fastClear();const t0=performance.now(),epoch=attEpoch,seq=++loadSeq,date=dateValue();index=null;selected=null;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();drawClasses();loading(true,'Menyediakan Senarai Kelas','Mengesahkan jadual dan pelantikan hari ini…');
- try{const res=await attApi('attList',{date,fastPilot:false,includeOwnClass:true});if(epoch!==attEpoch||seq!==loadSeq)return;
- index={classes:res.classes,writeEnabled:res.writeEnabled===true};const ttl=Math.min(120000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-t0);if(!index.writeEnabled&&ttl>0&&Array.isArray(res.fastClassIds)){fastIds=new Set(res.fastClassIds.filter(x=>res.classes.some(c=>c.docId===x)));fastDeadline=performance.now()+ttl;fastTimer=setTimeout(fastExpire,ttl);}attPerf('list',fastIds.size?'GRANT_READY':'API',t0);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);notifyParent('semakmur-fi-attendance-ready');message(res.classes.length?'Pemulihan: rekod hari semasa sahaja.':'Tiada skop kelas disahkan / bukan hari sekolah.');
+ try{let res=await r4OwnGrant(date);if(epoch!==attEpoch||seq!==loadSeq)return;if(!res)res=await attApi('attList',{date,fastPilot:false,fastR4:true,includeOwnClass:true});if(epoch!==attEpoch||seq!==loadSeq)return;
+ index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:res.fastR4===true};const ttl=Math.min(120000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-t0);if(res.fastR4===true&&ttl>0&&Array.isArray(res.fastClassIds))r4Arm(res.fastClassIds,ttl,res.classes);attPerf('list',res.fromGrant?'FIRESTORE_DIRECT':fastIds.size?'GRANT_READY':'API',t0);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);notifyParent('semakmur-fi-attendance-ready');message(res.classes.length?'Pemulihan: rekod hari semasa sahaja.':'Tiada skop kelas disahkan / bukan hari sekolah.');
  if(mode==='rekod'&&res.today===date&&date===dateMY()&&res.initial){const x=res.initial,c=classes().find(k=>k.docId===x.classDocId&&k.review===true);
   if(c&&Array.isArray(x.roster?.murid)&&typeof x.roster.revision==='string'&&(x.record===null||Number.isSafeInteger(x.record?.version))){selected=c;roster=x.roster;record=x.record;combinedClass=c.docId;combinedUntil=performance.now()+15000;rosterReady=recordReady=true;dirty=ack=false;absent=new Set(record?.absentIds||[]);cache.set('status:'+date+':'+c.docId,record?{state:'done',present:record.present,total:record.total}:{state:'missing'});ready();attPerf('initial','COMBINED_OWN_CLASS',t0);}}
  if(mode==='semakan')renderParentReview();
