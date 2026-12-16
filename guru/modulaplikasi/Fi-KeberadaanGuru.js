@@ -102,7 +102,15 @@ const str=x=>String(x??'').trim(), localDay=()=>{const x=Object.fromEntries(new 
 const niceDay=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)?x.split('-').reverse().join('/'):str(x);
 const TYPE={CRK:'CRK',CTR:'CTR',MC:'Cuti Sakit (MC)',RASMI:'Urusan Rasmi / Bengkel / LDP / PLC',KECEMASAN:'Kecemasan',TIDAK_HADIR:'MIA — Tidak Hadir Tanpa Makluman',MIA:'MIA — Tidak Hadir Tanpa Makluman'};
 let statsLoaded=false,user=null,roles=[],realRoles=[],profile=null,records=[],myRecords=[],reliefQueue=[],myRelief=[],reliefStaff=[],todayReliefRows=null,tab='borang',busy=false,db=null,fns=null,unsubs=[];
+let kb106Epoch=0,kb106ListSeq=0,kb106AdminReady=false,kb106PendingId='';
 const has=r=>roles.includes(r);
+async function kb106Refresh(){
+ if(!user||!isAdmin())return;const epoch=kb106Epoch,seq=++kb106ListSeq,uid=user.uid;kb106AdminReady=false;statsLoaded=false;records=[];draw();
+ try{const r=await transportDoc('fiRecovery106','',null,{operation:'kbList'});if(epoch!==kb106Epoch||seq!==kb106ListSeq||uid!==user?.uid)return;
+ if(!Array.isArray(r.records))throw Error('BB0106_READ_HOLD');records=r.records;kb106AdminReady=statsLoaded=true;draw();showMessage('Pemantauan rasmi terhad kepada rekod tamat dalam 30 hari lalu atau akan datang (maks. 100). Muat semula selepas tindakan.');
+ }catch(e){if(epoch!==kb106Epoch||seq!==kb106ListSeq)return;records=[];kb106AdminReady=statsLoaded=false;draw();showMessage('Pemantauan belum disahkan: '+e.message,'error');}
+}
+
 const isAdmin=()=>roles.some(r=>['ADMIN_SISTEM','GPK','GB'].includes(r));
 const isReliefViewer=()=>roles.some(r=>['ADMIN_SISTEM','GPK','GB','RELIEF_PEMANTAU'].includes(r));
 const docRequired=r=>['CRK','CTR'].includes(r.finalType||r.type)||(r.type==='RASMI'&&r.scope==='LUAR');
@@ -148,7 +156,7 @@ function showActionError(error){
 }
 function setRoleUI(){
  const personal=roles.filter(r=>['GB','GPK','ADMIN_SISTEM','RELIEF_PEMANTAU'].includes(r)).map(r=>r==='ADMIN_SISTEM'?'Admin Sistem':r==='RELIEF_PEMANTAU'?'Pemantau Relief':r);
- $('role-label').textContent=personal.join(' / ')||'Guru';
+ $('role-label').textContent=personal.join(' / ')||'Guru';$('kb106-refresh').hidden=!isAdmin();
  $('tabs').querySelector('[data-tab=tindakan]').hidden=!isReliefViewer();
  $('tabs').querySelector('[data-tab=peringatan]').hidden=!isAdmin();
  $('relief-box').hidden=!isReliefViewer();
@@ -319,12 +327,12 @@ function renderActions(){
  if(filt==='SELESAI')x=x.filter(completed);
  x.sort((a,b)=>b.createdMs-a.createdMs);
  $('action-title').textContent=has('GPK')?'Tindakan GPK':has('GB')?'Pemantauan & Pembatalan GB':has('ADMIN_SISTEM')?'Pemantauan Admin Sistem':'Pemantauan e-Relief';
- $('action-total').textContent=x.length+' rekod';showList('action-list',x,'action');
+ $('action-total').textContent=kb106AdminReady?x.length+' rekod':'—';if(kb106AdminReady)showList('action-list',x,'action');else $('action-list').textContent='Pemantauan rasmi belum disahkan. Klik Muat Semula Rekod.';
 }
 function renderReminders(){
  const filter=listFilterValue.peringatan;
  const x=records.filter(r=>filter==='SEMUA'||(filter==='AKTIF'?needAttention(r):completed(r))).sort((a,b)=>b.createdMs-a.createdMs);
- $('reminders-total').textContent=x.length+' rekod';showList('reminder-list',x,'remind');
+ $('reminders-total').textContent=kb106AdminReady?x.length+' rekod':'—';if(kb106AdminReady)showList('reminder-list',x,'remind');else $('reminder-list').textContent='Pemantauan rasmi belum disahkan.';
 }
 
 function reliefTag(r){if(r.status==='DIAGIH'&&r.assignmentMode==='PECAH_PAIRING')return 'Guru Pasangan Dialihkan';return ({DIAGIH:'Guru Ganti Ditugaskan',TIADA_GANTI:'Tiada Guru Ganti',DIBATALKAN:'Relief Dibatalkan',DIBATALKAN_GPK:'Relief Dibatalkan oleh GPK',PAIRING_DITERUSKAN:'Guru Pasangan Kekal',JADUAL_ASAL_DIPULIHKAN:'Relief Dibatalkan',PERLU_SERAH_TUGAS:'Perlu Serah Tugas'})[r.status]||krLabel(r.status)||'Belum Agih';}
@@ -335,9 +343,9 @@ function reliefItem(r,admin=false){
 }
 function renderReliefQueue(){
  const q=$('relief-queue');if(!q)return;
- const x=reliefQueue.filter(r=>r.engineVersion===3).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.from||'').localeCompare(b.from||''));
+ const x=Array.isArray(todayReliefRows)?todayReliefRows.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.from||'').localeCompare(b.from||'')):[];
  $('relief-total').textContent=String(x.filter(r=>['DIAGIH','TIADA_GANTI','PERLU_SERAH_TUGAS'].includes(r.status)).length);
- q.innerHTML=x.length?x.map(r=>reliefItem(r,true)).join(''):'<div class="empty">Tiada jadual relief automatik lagi.</div>';
+ q.innerHTML=x.length?x.map(r=>reliefItem(r,false)).join(''):'<div class="empty">Jadual relief belum diterbitkan atau belum tersedia. Gunakan modul Smart e-Relief untuk tindakan rasmi.</div>';if(!Array.isArray(todayReliefRows))$('relief-total').textContent='—';
  const pending=x.filter(r=>r.status==='TIADA_GANTI'||r.status==='PERLU_SERAH_TUGAS').length;
  const btn=$('relief-alert-count');if(btn){btn.hidden=!pending;btn.textContent=String(pending);}
 }
@@ -382,10 +390,10 @@ async function applyAction(id,act){
  if(!r)throw Error('Rekod tidak ditemui.');if(r.testMode===true)throw Error('Rekod ujian lama tidak boleh diubah.');
  if(busy)return;
  const note=str($('admin-note')?.value),fType=$('final-type')?.value;
- if(act.startsWith('kb61')||act==='kb62GbCancel'||act==='kb64ReturnEarly'){const kinds={kb64ReturnEarly:'PULANG_AWAL',kb61Explain:'PENJELASAN',kb61Classify:'KATEGORI',kb61Cancel:'BATAL',kb61Support:'SOKONG',kb61Reject:'TOLAK',kb62GbCancel:'GB_BATAL'};busy=true;try{await transportDoc('kb61OfficialAction',id,null,{kind:kinds[act],note,finalType:fType});closeDialog();toast(act==='kb64ReturnEarly'?'Kembali awal direkod. Semak jadual relief yang dikemas kini.':'Tindakan rasmi direkodkan.');}finally{busy=false;}return;}
+ if(act.startsWith('kb61')||act==='kb62GbCancel'||act==='kb64ReturnEarly'){const kinds={kb64ReturnEarly:'PULANG_AWAL',kb61Explain:'PENJELASAN',kb61Classify:'KATEGORI',kb61Cancel:'BATAL',kb61Support:'SOKONG',kb61Reject:'TOLAK',kb62GbCancel:'GB_BATAL'};busy=true;try{await transportDoc('kb61OfficialAction',id,null,{kind:kinds[act],note,finalType:fType});closeDialog();toast(act==='kb64ReturnEarly'?'Kembali awal direkod. Semak jadual relief yang dikemas kini.':'Tindakan rasmi direkodkan.');if(isAdmin())await kb106Refresh();}finally{busy=false;}return;}
  if(['cancelRequest','cancelMyRelief','reviewProof'].includes(act)){
   if(note.length<6)throw Error('Sila masukkan sebab sekurang-kurangnya 6 aksara.');
-  busy=true;try{const result=await transportDoc(act,id,null,{reason:note});closeDialog();toast('Tindakan berjaya direkodkan. '+(result.sync||''));}
+  busy=true;try{const result=await transportDoc(act,id,null,{reason:note});closeDialog();toast('Tindakan berjaya direkodkan. '+(result.sync||''));if(isAdmin())await kb106Refresh();}
   finally{busy=false;}return;
  }
  if(act==='upload'){
@@ -394,18 +402,7 @@ async function applyAction(id,act){
   busy=true;try{await uploadProof(id,file);closeDialog();toast('Dokumen telah disimpan di Google Drive.');}finally{busy=false;}return;
  }
  if(!has('GPK'))throw Error('Akses GPK diperlukan.');
- let change={updatedAt:fns.serverTimestamp(),updatedByUid:user.uid};
- if(act==='support'||act==='reject'){
-  if(!requireGpk(r)||r.gpkStatus!=='menunggu')throw Error('Tiada sokongan GPK yang tertunggak untuk rekod ini.');
-  change.gpkStatus=act==='support'?'disahkan':'ditolak';
- }
- else if(act==='final'){
-  if(r.type!=='KECEMASAN'||r.task!=='UMUM'||!fType)throw Error('Jenis akhir hanya untuk kecemasan.');
-  change.finalType=fType==='KECEMASAN'?'':fType;change.docReviewed=false;
- }else if(act==='remind')change.reminderAt=fns.serverTimestamp();
- else throw Error('Tindakan tidak disokong.');
- if(note)change.adminNote=note.slice(0,200);
- busy=true;try{await commitChange(id,change,act);closeDialog();toast('Tindakan direkodkan.');}finally{busy=false;}
+ busy=true;try{await transportDoc('fiRecovery106',id,null,{operation:'kbReview',kind:act,note,finalType:fType||'',expectedVersion:r.revision});closeDialog();toast('Tindakan direkodkan.');await kb106Refresh();}finally{busy=false;}
 }
 function confirmReliefAction(r,action){
  let body=`<p><strong>${esc(r.className||r.classId||'Kelas')}</strong> · ${esc(niceDay(r.date))} · ${esc(r.from)}–${esc(r.to)}</p>`;
@@ -425,22 +422,7 @@ async function applyReliefAction(id,action){
  finally{busy=false;}
 }
 // Every update atomically creates an immutable audit row. A transaction prevents lost writes.
-async function commitChange(id,change,action){
- const ref=fns.doc(db,'semakmur_fi_keberadaan',id);
- const audit=fns.doc(fns.collection(db,'semakmur_fi_keberadaan_audit'));
- await fns.runTransaction(db,async tr=>{
-   const snapshot=await tr.get(ref);if(!snapshot.exists())throw Error('Rekod sudah tiada. Muat semula.');
-   const before=snapshot.data();
-   if(before.testMode===true)throw Error('Rekod UJIAN lama tidak boleh dipinda.');
-   const revision=Number(before.revision||0)+1;
-   const update={...change,revision,lastActionId:audit.id,updatedAt:fns.serverTimestamp(),updatedByUid:user.uid,updatedByEmail:user.email};
-   // created/owner fields cannot be changed; Firebase Rules enforce the same constraint.
-   tr.update(ref,update);
-   tr.set(audit,{requestId:id,ownerUid:before.ownerUid,action,byUid:user.uid,byEmail:user.email,revision,
-     gpkStatus:update.gpkStatus??before.gpkStatus,relief:update.relief??before.relief,
-     finalType:update.finalType??before.finalType,testMode:before.testMode===true,at:fns.serverTimestamp()});
- });
-}
+// Browser direct mutation removed (RC9).
 // Google Drive via Apps Script Web App. Form POST to isolated iframe avoids Apps Script CORS redirects.
 // Never put a service-account key or Drive folder ID in frontend. Endpoint is public, requests require Firebase ID token.
 function docEndpoint(){
@@ -461,7 +443,7 @@ async function transportDoc(action,id,file,extra={}){
  if(!app)throw Error('Firebase belum disambungkan.');
  const auth=(await import('https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js')).getAuth(app);
  if(!auth.currentUser)throw Error('Sila log masuk semula.');
- const idToken=await auth.currentUser.getIdToken(true);
+ const epoch=kb106Epoch,uid=user.uid,idToken=await auth.currentUser.getIdToken(true);if(epoch!==kb106Epoch||uid!==user?.uid||auth.currentUser?.uid!==uid)throw Error('Sesi berubah.');
  const nonce=(crypto.randomUUID?.()||String(Date.now())+Math.random().toString(36));
  const body={action,requestId:id,idToken,nonce,...extra};
  if(file){body.fileName=file.name;body.mimeType=file.type;body.base64=await fileBase64(file);}
@@ -473,9 +455,9 @@ async function transportDoc(action,id,file,extra={}){
   let ended=false;
   function cleanup(){window.clearTimeout(watchdog);window.removeEventListener('message',onMessage);form.remove();iframe.remove();}
   function onMessage(ev){
-   if(!trustedKbOrigin(ev.origin))return;
+   if(!trustedKbOrigin(ev.origin))return;try{let w=ev.source,matched=false;for(let i=0;w&&i<6;i++){if(w===iframe.contentWindow){matched=true;break;}const parent=w.parent;if(parent===w)break;w=parent;}if(!matched)return;}catch(_){return;}
    const data=ev.data;if(data?.channel!=='semakmur-fi-doc-v1'||data.nonce!==nonce)return;
-   if(ended)return;ended=true;cleanup();data.ok?resolve(data):reject(Error(data.error||'Operasi dokumen gagal.'));
+   if(ended)return;ended=true;cleanup();if(epoch!==kb106Epoch||uid!==user?.uid)return reject(Error('Sesi berubah.'));data.ok?resolve(data):reject(Error(data.error||'Operasi dokumen gagal.'));
   }
   const watchdog=window.setTimeout(()=>{if(ended)return;ended=true;cleanup();reject(Error('Tiada respons Apps Script. Semak deployment dan sambungan internet.'));},90000);
   window.addEventListener('message',onMessage);document.body.append(iframe,form);form.submit();
@@ -500,12 +482,13 @@ async function showDocument(id){
 }
 async function submit(ev){ev.preventDefault();if(busy)return;let d;try{d=payload();}catch(e){$('form-status').textContent=e.message;return;}
 
- busy=true;$('submit').disabled=true;$('form-status').textContent='Menyimpan…';try{if(d.file)docEndpoint();const id=fns.doc(fns.collection(db,'semakmur_fi_keberadaan')).id;
- const rec={id,testMode:false,ownerUid:user.uid,ownerEmail:user.email,ownerName:user.name,type:d.type,scope:d.scope,task:d.task,start:d.start,end:d.end,period:d.period,from:d.from,to:d.to,note:d.note,docPath:'',docName:'',docReviewed:false,gpkStatus:'menunggu',relief:'belum',finalType:'',adminNote:'',updatedByUid:user.uid,createdAt:fns.serverTimestamp(),updatedAt:fns.serverTimestamp(),createdMs:Date.now()};
- {const audit=fns.doc(fns.collection(db,'semakmur_fi_keberadaan_audit'));rec.revision=1;rec.lastActionId=audit.id;rec.updatedByEmail=user.email;const b=fns.writeBatch(db);b.set(fns.doc(db,'semakmur_fi_keberadaan',id),rec);b.set(audit,{requestId:id,ownerUid:user.uid,action:'CREATE',byUid:user.uid,byEmail:user.email,revision:1,gpkStatus:rec.gpkStatus,relief:rec.relief,finalType:rec.finalType,testMode:rec.testMode,at:fns.serverTimestamp()});await b.commit();}
+ busy=true;$('submit').disabled=true;$('form-status').textContent='Menyimpan…';try{docEndpoint();const {file,...request}=d;
+ const id=kb106PendingId||(kb106PendingId='kb106_'+crypto.randomUUID().replace(/-/g,''));
+ const result=await transportDoc('fiRecovery106',id,null,{operation:'kbCreate',request});if(!['CREATED','ALREADY_CREATED'].includes(result.status)||result.id!==id)throw Error('BB0106_COMMIT_UNCERTAIN_REFRESH');kb106PendingId='';
+
  if(d.file){$('form-status').textContent='Rekod disimpan. Memuat naik lampiran ke Google Drive…';try{await uploadProof(id,d.file);}catch(uploadError){$('form-status').textContent='Permohonan telah direkodkan tetapi fail belum disimpan: '+(uploadError.message||uploadError);tab='status';draw();return;}}
- $('apply-form').reset();$('start').value=localDay();$('end').value=localDay();syncForm();tab='status';draw();toast('Rekod keberadaan dihantar.');
- }catch(e){$('form-status').textContent='Gagal menyimpan: '+krMessage(e.code||e.message||e);}finally{busy=false;$('submit').disabled=false;if($('form-status').textContent==='Menyimpan…')$('form-status').textContent='';}}
+ $('apply-form').reset();$('start').value=localDay();$('end').value=localDay();syncForm();tab='status';draw();toast('Rekod keberadaan dihantar.');if(isAdmin())await kb106Refresh();
+ }catch(e){$('form-status').textContent='Simpanan belum disahkan. Semak Status Saya sebelum mengulang. '+krMessage(e.code||e.message||e);}finally{busy=false;$('submit').disabled=false;if($('form-status').textContent==='Menyimpan…')$('form-status').textContent='';}}
 
 const FI_EMBED=new URLSearchParams(location.search).get('embed')==='1';
 function tellDashboard(type,message=''){
@@ -526,44 +509,33 @@ function handlers(){document.addEventListener('click',ev=>{
  $('apply-form').addEventListener('submit',submit);['type','scope','period','start'].forEach(id=>$(id).addEventListener('change',syncForm));$('list-status-filter').addEventListener('change',e=>{if(tab!=='borang'){listFilterValue[tab]=e.target.value;draw();}});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))closeDialog()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog();});
 
 }
-async function init(){handlers();$('start').min=localDay();$('end').min=localDay();$('start').value=localDay();$('end').value=localDay();syncForm();
+async function init(){handlers();$('kb106-refresh').addEventListener('click',kb106Refresh);$('start').min=localDay();$('end').min=localDay();$('start').value=localDay();$('end').value=localDay();syncForm();
  try{const cfg=window.SeMAKMURFirebasePilotConfig;if(!cfg?.projectId)throw Error('Konfigurasi Firebase tidak tersedia.');const [app,authlib,dbLib]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js')]);
  const fb=app.getApps().find(a=>a.name==='semakmur-fi-dashboard')||app.initializeApp(cfg,'semakmur-fi-dashboard');const auth=authlib.getAuth(fb);db=dbLib.getFirestore(fb);fns={...dbLib};
- authlib.onAuthStateChanged(auth,async u=>{kb82Clear();unsubs.forEach(fn=>fn());unsubs=[];user=null;roles=[];realRoles=[];window.KB61?.clear();records=[];myRecords=[];myRelief=[];reliefQueue=[];todayReliefRows=null;statsLoaded=false;renderStats();if(!u){$('user-label').textContent='Belum log masuk';showMessage('Sila log masuk melalui Fi-LoginSession.html.','error');tellDashboard('semakmur-fi-kb-error','Sesi log masuk tidak tersedia.');return;}try{const staff=await dbLib.getDoc(dbLib.doc(db,'semakmur_dashboard_fi',u.uid));const raw=staff.data();if(!staff.exists()||raw?.active!==true||str(raw.ownerEmail).toLowerCase()!==str(u.email).toLowerCase()||raw.profile?.email?.toLowerCase()!==u.email.toLowerCase())throw Error('Akaun guru tidak sah atau belum aktif.');user={uid:u.uid,email:u.email,name:str(raw.profile?.namaPenuh)||u.displayName||'Guru'};profile=raw;$('user-label').textContent=user.name;
- try{const roleSnap=await dbLib.getDoc(dbLib.doc(db,'semakmur_fi_keberadaan_roles',u.uid));const roleData=roleSnap.data();realRoles=roleSnap.exists()&&roleData.active===true&&roleData.ownerEmail===u.email?(roleData.roles||[]):[];}catch{realRoles=[];}
+ authlib.onAuthStateChanged(auth,async u=>{const epoch=++kb106Epoch;++kb106ListSeq;kb106PendingId='';kb106AdminReady=false;kb82Clear();unsubs.forEach(fn=>fn());unsubs=[];user=null;roles=[];realRoles=[];window.KB61?.clear();records=[];myRecords=[];myRelief=[];reliefQueue=[];todayReliefRows=null;statsLoaded=false;renderStats();if(!u){$('user-label').textContent='Belum log masuk';showMessage('Sila log masuk melalui Fi-LoginSession.html.','error');tellDashboard('semakmur-fi-kb-error','Sesi log masuk tidak tersedia.');return;}try{const staff=await dbLib.getDocFromServer(dbLib.doc(db,'semakmur_dashboard_fi',u.uid));if(epoch!==kb106Epoch)return;const raw=staff.data();if(!staff.exists()||raw?.active!==true||str(raw.ownerEmail).toLowerCase()!==str(u.email).toLowerCase()||raw.profile?.email?.toLowerCase()!==u.email.toLowerCase())throw Error('Akaun guru tidak sah atau belum aktif.');user={uid:u.uid,email:u.email,name:str(raw.profile?.namaPenuh)||u.displayName||'Guru'};profile=raw;$('user-label').textContent=user.name;
+ try{const roleSnap=await dbLib.getDocFromServer(dbLib.doc(db,'semakmur_fi_keberadaan_roles',u.uid));if(epoch!==kb106Epoch)return;const roleData=roleSnap.data();realRoles=roleSnap.exists()&&roleData.active===true&&roleData.ownerEmail===u.email?(roleData.roles||[]):[];}catch{realRoles=[];}
  roles=realRoles.filter(r=>['GB','GPK','ADMIN_SISTEM','RELIEF_PEMANTAU'].includes(r));
  $('mode-label').textContent='RASMI';
  setRoleUI();
  const coll=dbLib.collection(db,'semakmur_fi_keberadaan');
- unsubs.push(dbLib.onSnapshot(dbLib.query(coll,dbLib.where('ownerUid','==',u.uid),dbLib.limit(100)),s=>{
-   myRecords=s.docs.map(x=>x.data()).filter(r=>r.testMode===false);statsLoaded=true;
+ unsubs.push(dbLib.onSnapshot(dbLib.query(coll,dbLib.where('ownerUid','==',u.uid),dbLib.where('ownerEmail','==',u.email),dbLib.limit(100)),{includeMetadataChanges:true},s=>{
+   if(epoch!==kb106Epoch)return;if(s.metadata.fromCache||s.metadata.hasPendingWrites){myRecords=[];if(!isAdmin())statsLoaded=false;draw();return;}myRecords=s.docs.map(x=>x.data()).filter(r=>r.testMode===false&&r.ownerUid===u.uid&&r.ownerEmail===u.email);if(!isAdmin())statsLoaded=true;
+   // Keep the request ID until a verified acknowledgement; no auto duplicate after timeout.
    if(!isAdmin())records=[...myRecords];
    draw();
  },e=>showMessage('Gagal membaca rekod sendiri: '+(e.code||e.message),'error')));
- if(isAdmin()){
-   unsubs.push(dbLib.onSnapshot(dbLib.query(coll,dbLib.where('testMode','==',false),dbLib.limit(100)),s=>{
-     records=s.docs.map(x=>x.data()).filter(r=>r.testMode===false);statsLoaded=true;draw();
-   },e=>showMessage('Bacaan rekod rasmi gagal. Semak Firestore Rules dan peranan rasmi: '+(e.code||e.message),'error')));
-   if(isReliefViewer()){
-     unsubs.push(dbLib.onSnapshot(dbLib.query(dbLib.collection(db,'semakmur_fi_relief_harian'),dbLib.orderBy('date','desc'),dbLib.limit(100)),s=>{reliefQueue=s.docs.map(x=>({id:x.id,...x.data()})).filter(r=>r.engineVersion===3);renderReliefQueue();renderStats();},e=>console.warn('Senarai relief belum tersedia:',e.code||e.message)));
-   }
- }
+ if(isAdmin())kb106Refresh();
  // Ringkasan relief untuk hari ini perlu menggunakan jadual rasmi V5.1 yang diterbitkan.
  unsubs.push(dbLib.onSnapshot(dbLib.doc(db,'semakmur_fi_relief_public_harian',localDay()),snap=>{
    const data=snap.exists()?snap.data():null;
-   todayReliefRows=data?.published===true&&Array.isArray(data.rows)?data.rows:null;
-   renderStats();
+   if(epoch!==kb106Epoch)return;todayReliefRows=data?.published===true&&Array.isArray(data.rows)?data.rows:null;
+   renderStats();if(tab==='tindakan')renderReliefQueue();
  },e=>{todayReliefRows=null;renderStats();console.warn('Jadual Relief V5.1 belum dapat dibaca:',e.code||e.message)}));
  // Tugasan relief yang ditujukan kepada guru ini, dibaca terus daripada Firestore.
  unsubs.push(dbLib.onSnapshot(dbLib.query(dbLib.collection(db,'semakmur_fi_relief_harian'),dbLib.where('replacementUid','==',u.uid),dbLib.limit(100)),snap=>{
    myRelief=snap.docs.map(x=>({id:x.id,...x.data()})).filter(r=>r.engineVersion===3);renderMyRelief();
  },e=>console.warn('Relief guru tidak dapat dibaca:',e.code||e.message)));
- if(has('GPK')){
-   dbLib.getDoc(dbLib.doc(db,'semakmur_fi_relief_staf','active')).then(snap=>{
-     reliefStaff=(snap.data()?.staff||[]).filter(x=>x.idStaf&&x.name);renderReliefQueue();
-   }).catch(e=>console.warn('Senarai guru relief belum diselaraskan:',e.code||e.message));
- }
- showMessage('');draw();tellDashboard('semakmur-fi-kb-ready');}catch(e){$('user-label').textContent='Semakan akaun gagal';tellDashboard('semakmur-fi-kb-error',String(e.code||e.message||e));showMessage('Semakan akaun gagal: '+(e.code||e.message||e),'error');}}
+ if(epoch!==kb106Epoch)return;draw();tellDashboard('semakmur-fi-kb-ready');}catch(e){$('user-label').textContent='Semakan akaun gagal';tellDashboard('semakmur-fi-kb-error',String(e.code||e.message||e));showMessage('Semakan akaun gagal: '+(e.code||e.message||e),'error');}}
  ,e=>{$('user-label').textContent='Pengesahan gagal';showMessage('Pengesahan Firebase gagal: '+(e.code||e.message||e),'error');tellDashboard('semakmur-fi-kb-error',String(e.code||e.message||e));}
  );
  }catch(e){$('user-label').textContent='Sambungan gagal';showMessage('Modul belum dapat disambungkan: '+(e.code||e.message||e),'error');tellDashboard('semakmur-fi-kb-error',String(e.code||e.message||e));}
@@ -571,6 +543,7 @@ async function init(){handlers();$('start').min=localDay();$('end').min=localDay
 window.addEventListener('message',e=>{if(!FI_EMBED||e.origin!==location.origin||e.source!==window.parent)return;if(e.data?.type==='semakmur-fi-kb-request-state'&&user)tellDashboard('semakmur-fi-kb-ready');if(e.data?.type==='semakmur-fi-kb-show-relief'&&isReliefViewer()){tab='tindakan';draw();$('relief-box').open=true;}});
 init();
 
+window.addEventListener('pagehide',()=>{++kb106Epoch;++kb106ListSeq;records=[];myRecords=[];});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 window.KB61Bridge={api:(action,body={})=>transportDoc(action,'',null,body),roles:()=>user?roles.slice():[],today:localDay,esc};
 
 ;

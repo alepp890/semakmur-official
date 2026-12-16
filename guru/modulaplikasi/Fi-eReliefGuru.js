@@ -213,22 +213,18 @@ function loadStaff(force=false){
   $('generate-simulation').disabled=true;
   $('reload-sim-staff').disabled=true;
   $('absent-staff').innerHTML='';$('emergency-staff').innerHTML='';
-  staffStatus('Memuatkan senarai guru daripada Firestore…');
+  staffStatus('Mengesahkan roster melalui API rasmi…');
   try{
    if(!user||!roles.includes('ADMIN_SISTEM'))throw Error('Akses Makmal Admin memerlukan peranan ADMIN_SISTEM.');
-   if(!fns?.getDocFromServer||!db)throw Error('Sambungan Firestore belum tersedia.');
-   const snap=await fns.getDocFromServer(fns.doc(db,'semakmur_fi_relief_staf','active'));
-   if(!snap.exists())throw Error('Dokumen semakmur_fi_relief_staf/active tidak wujud. Jalankan sync roster dahulu.');
-   const source=snap.data()?.staff;
-   if(!Array.isArray(source)||!source.length)throw Error('Roster Firestore kosong.');
-   staff=source.map(x=>({id:String(x?.idStaf||'').trim(),name:String(x?.name||'').trim(),category:String(x?.category||x?.kategori||'—').trim()}))
-    .filter(x=>x.id&&x.name);
+   const uid=user.uid,res=await api('relief51Staff');if(uid!==user?.uid||!roles.includes('ADMIN_SISTEM'))throw Error('Sesi berubah.');
+   const source=res.staff;if(!Array.isArray(source)||!source.length)throw Error('Roster rasmi kosong.');
+   staff=source.map(x=>({id:String(x?.id||'').trim(),name:String(x?.name||'').trim(),category:String(x?.category||'—').trim()})).filter(x=>x.id&&x.name);
    staff=[...new Map(staff.map(x=>[x.id,x])).values()].sort((a,b)=>a.name.localeCompare(b.name,'ms'));
    if(!staff.length)throw Error('Roster tiada medan idStaf/name yang sah.');
    $('absent-staff').innerHTML=staffOptions(staff);
    $('emergency-staff').innerHTML=staffOptions(staff);
    $('generate-simulation').disabled=false;
-   staffStatus(staff.length+' guru tersedia daripada Firestore.','success');
+   staffStatus(staff.length+' guru tersedia daripada API rasmi.','success');
    window.dispatchEvent(new CustomEvent('semakmur-relief-staff-loaded',{detail:{staff:fiStudioRosterCopy()}}));
    return fiStudioRosterCopy();
   }catch(e){

@@ -1,13 +1,8 @@
-/* SeMAKMUR Fi Bestari V4.4.0 — skrip modul asal, nama diseragamkan. */
-/**
- * SeMAKMUR Fi V4: Firestore read/write directly for attendance.
- * Source of truth for Fi attendance: semakmur_fi_kehadiran_harian, NOT Google Sheets.
- * All school staff active in semakmur_dashboard_fi may mark any class.
- * Atomic: one class/day document + one immutable audit log per edit.
- */
+/* BB0106-R1 — current-day scoped attendance through verified server API.
+ * Authoritative attendance record and audit retained; no direct client mutation. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { getFirestore, doc, onSnapshot, getDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+import { getFirestore, doc, onSnapshot, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = s => String(s??'').trim();
@@ -20,16 +15,31 @@ const dateValid = s => /^\d{4}-\d{2}-\d{2}$/.test(str(s));
 let fbApp,auth,db,user=null,teacher=null,index=null,selected=null,roster=null,record=null;
 let stopIndex=null,stopRoster=null,stopRecord=null;
 let rosterReady=false,recordReady=false,loadSeq=0,statusSeq=0,saving=false,ack=false,dirty=false,absent=new Set();
+let attEpoch=0;
 let mode='rekod',guruKelas=null,parentReport=null,stopParent=null,canReview=false;
 const nameKey=v=>str(v).toLocaleUpperCase('ms').replace(/\s+/g,' ');
 const humanDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${m[3]}/${m[2]}/${m[1]}`:s;};
+async function attApi(operation,params={}){
+ const current=auth?.currentUser,epoch=attEpoch;if(!current||current.uid!==user?.uid)throw Error('SESI_TAMAT');
+ const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'');if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('URL_API_TIDAK_SAH');
+ const idToken=await current.getIdToken(),nonce=crypto.randomUUID();if(epoch!==attEpoch||current.uid!==user?.uid)throw Error('SESI_BERUBAH');
+ return new Promise((resolve,reject)=>{const frame=document.createElement('iframe');frame.name='att106-'+nonce;frame.hidden=true;frame.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
+ const form=document.createElement('form');form.method='POST';form.action=url;form.target=frame.name;form.hidden=true;
+ const input=document.createElement('input');input.name='payload';input.type='hidden';input.value=JSON.stringify({action:'fiRecovery106',operation,nonce,idToken,...params});form.append(input);
+ let done=false;const finish=()=>{clearTimeout(timer);window.removeEventListener('message',receive);form.remove();frame.remove();};
+ const valid=e=>{try{const u=new URL(e.origin),h=u.hostname; if(u.protocol!=='https:'||u.port||u.username||u.password||!(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com')))return false;let w=e.source;for(let i=0;w&&i<6;i++){if(w===frame.contentWindow)return true;const parent=w.parent;if(parent===w)break;w=parent;}return false;}catch(_){return false;}};
+ function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(epoch!==attEpoch||current.uid!==user?.uid)return reject(Error('SESI_BERUBAH'));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
+ const timer=setTimeout(()=>{if(done)return;done=true;finish();reject(Error('TIADA_RESPONS_SEMAK_REKOD_SEBELUM_ULANG'));},90000);
+ window.addEventListener('message',receive);document.body.append(frame,form);form.submit();});
+}
+
 function teacherClass(){
  const roles=Array.isArray(teacher?.peranan)?teacher.peranan:[];
  const found=roles.find(r=>nameKey(r.peranan)==='GURU KELAS' && nameKey(r.jawatankuasa).includes('PENGURUSAN KELAS') && str(r.skop));
  // Tiada fallback guruKelas lama: pelantikan rasmi aktif daripada Fi-Sync diperlukan.
  return str(found?.skop);
 }
-function resolveGuruClass(){const match=classes().find(c=>nameKey(c.namaKelas)===nameKey(teacherClass()));return match||null;}
+function resolveGuruClass(){const a=classes().filter(c=>c.review===true);return a.length===1?a[0]:null;}
 function reportAttendanceSection(){
  const title=mode==='semakan'?'Semakan Kehadiran':(selected?.namaKelas||'Kehadiran Kelas');
  const ownHeader=$('fi-v6-attendance-header-title');if(ownHeader)ownHeader.textContent=title;
@@ -38,12 +48,13 @@ function reportAttendanceSection(){
 function updateReviewAccess(){
  const c=resolveGuruClass();
  // Kelayakan ikut Peranan_Staf *dan* guruKelas terselaras yang dibaca Firestore Rules V8.
- canReview=!!(c && nameKey(teacher?.profile?.guruKelas)===nameKey(c.namaKelas));
+ canReview=!!c;
  $('fi-attendance-tabs').hidden=!canReview;
  $('tab-semakan').hidden=!canReview;
  if(!canReview&&mode==='semakan')tabSelect('rekod');
 }
 function tabSelect(next){
+ if(saving)return;if(dirty&&!confirm('Perubahan belum disimpan. Tukar tab?'))return;
  if(next==='semakan'&&!canReview)return;
  mode=next; selected=null; if(stopRoster)stopRoster();if(stopRecord)stopRecord();if(stopParent)stopParent();
  stopRoster=stopRecord=stopParent=null; ++loadSeq;recordReady=rosterReady=false;dirty=false;ack=false;absent.clear();mobileStudents(false);
@@ -62,14 +73,10 @@ async function renderParentReview(){
  const date=dateValue(),key=date+'__'+c.docId;
  el.innerHTML=`<div class="review-heading"><strong>${esc(c.namaKelas)}</strong><span>${esc(humanDate(date))}</span></div><div class="empty">Memeriksa kehadiran dan laporan penjaga…</div>`;
  try{
-   const [attendance,rosterDoc,parents]=await Promise.all([
-     getDoc(doc(db,'semakmur_fi_kehadiran_harian',key)),getDoc(doc(db,'semakmur_fi_kelas',c.docId)),
-     getDoc(doc(db,'semakmur_fi_semakan_penjaga',key)).catch(()=>null)]);
-   if(mode!=='semakan'||date!==dateValue())return;
-   if(!attendance.exists()) {el.innerHTML=`<div class="review-heading"><strong>${esc(c.namaKelas)}</strong><span>${esc(humanDate(date))}</span></div><div class="empty">Kehadiran kelas ini belum direkodkan pada tarikh dipilih.</div>`;return;}
-   const absentIds=attendance.data().absentIds||[], rosterKids=rosterDoc.data()?.murid||[];
-   const map=new Map(rosterKids.map(m=>[m.idMurid,m.namaMurid]));
-   const report=parents?.exists()?parents.data():null;
+   const seq=loadSeq,epoch=attEpoch,res=await attApi('attReview',{date,classDocId:c.docId});
+   if(mode!=='semakan'||date!==dateValue()||seq!==loadSeq||epoch!==attEpoch)return;
+   if(!res.record){el.innerHTML='<div class="empty">Kehadiran kelas ini belum direkodkan.</div>';return;}
+   const absentIds=res.record.absentIds||[],map=new Map(res.roster.murid.map(m=>[m.idMurid,m.namaMurid])),report=res.parent;
    const flags=report?.sebabById||{};
    const list=absentIds.map((id,i)=>{
      const known=Boolean(report?.syncReady),info=flags[id];
@@ -78,7 +85,7 @@ async function renderParentReview(){
      return `<div class="review-pupil"><span class="student-number">${i+1}</span><strong>${esc(map.get(id)||id)}</strong><span class="review-status ${cls}">${esc(title)}</span></div>`;
    }).join('');
    el.innerHTML=`<div class="review-heading"><strong>${esc(c.namaKelas)}</strong><span>${esc(humanDate(date))}</span></div><div class="review-summary">${absentIds.length} murid tidak hadir</div>${!report?.syncReady?'<p class="review-warning">Laporan penjaga belum diselaraskan ke Firebase. Status di bawah bukan pengesahan bahawa penjaga sudah atau belum melapor.</p>':''}${list||'<div class="empty">Tiada murid tidak hadir direkodkan untuk kelas ini.</div>'}`;
- }catch(e){el.innerHTML='<div class="empty">Tidak dapat membaca data semakan. '+esc(e.code||e.message||'')+'</div>';}
+ }catch(e){if(mode==='semakan'&&date===dateValue())el.innerHTML='<div class="empty">Tidak dapat membaca data semakan. '+esc(e.code||e.message||'')+'</div>';}
 }
 
 const cache=new Map();
@@ -104,27 +111,8 @@ function mobileStudents(on){
 }
 // Firestore Rules V4 membenarkan GET dokumen harian, bukan LIST; baca status setiap kelas terus.
 async function refreshClassStatuses(){
- if(!db||!user||!index)return;
- const seq=++statusSeq, date=dateValue(),list=classes();
- for(const c of list)if(!cache.has('status:'+date+':'+c.docId))cache.set('status:'+date+':'+c.docId,{state:'loading'});
+ // Status authoritative only when selected class is loaded; no per-class scan.
  drawClasses();
- let n=0;
- async function worker(){
-   while(n<list.length){
-     const c=list[n++], key=date+'__'+c.docId;
-     try{
-       const snap=await getDoc(doc(db,'semakmur_fi_kehadiran_harian',key));
-       if(seq!==statusSeq||date!==dateValue())return;
-       const rec=snap.exists()?snap.data():null;
-       cache.set('status:'+date+':'+c.docId,rec?{state:'done',present:Number(rec.present),total:Number(rec.total)}:{state:'missing'});
-     }catch(e){
-       if(seq!==statusSeq)return;
-       cache.set('status:'+date+':'+c.docId,{state:'error'});
-     }
-     if(seq===statusSeq)drawClasses();
-   }
- }
- await Promise.all(Array.from({length:Math.min(6,list.length)},()=>worker()));
 }
 
 function loggedOut(s='Sila masuk menggunakan Fi-LoginSession.'){
@@ -140,7 +128,7 @@ function stateLabel(c){
    if(record)return {label:`${Number(record.present)}/${Number(record.total)}`,type:'done',detail:''};
    return {label:'Tiada Rekod',type:'missing',detail:''};
  }
- if(!x || x.state==='loading')return {label:'Menyemak…',type:'loading',detail:''};
+ if(!x || x.state==='loading')return {label:'Pilih untuk semak',type:'loading',detail:''};
  if(x.state==='error')return {label:'Gagal semak',type:'error',detail:''};
  if(x.state==='done')return {label:`${Number(x.present)}/${Number(x.total)}`,type:'done',detail:''};
  return {label:'Tiada Rekod',type:'missing',detail:''};
@@ -153,7 +141,7 @@ function drawClasses(){
  $('classes').innerHTML=filtered.map(c=>{
    const isSel=selected?.docId===c.docId,status=stateLabel(c);
    const cls=status.type==='done'?'done':status.type==='missing'?'missing':status.type;
-   return `<button class="class${isSel?' selected':''}" type="button" data-id="${esc(c.docId)}"><div class="fi-v6-class-name"><strong>${esc(c.namaKelas)}</strong><small>${Number(c.jumlahMurid||0)} orang</small></div><div class="fi-v6-class-status"><span class="pill ${cls}">${esc(status.label)}</span>${status.detail?`<small>${esc(status.detail)}</small>`:''}</div><span class="fi-v6-class-arrow" aria-hidden="true">›</span></button>`;
+   return `<button class="class${isSel?' selected':''}" type="button" data-id="${esc(c.docId)}"><div class="fi-v6-class-name"><strong>${esc(c.namaKelas)}</strong><small>${Number.isInteger(c.jumlahMurid)?c.jumlahMurid+' orang':'—'}</small></div><div class="fi-v6-class-status"><span class="pill ${cls}">${esc(status.label)}</span>${status.detail?`<small>${esc(status.detail)}</small>`:''}</div><span class="fi-v6-class-arrow" aria-hidden="true">›</span></button>`;
  }).join('')||'<div class="empty">Tiada kelas sepadan.</div>';
  $('classes').querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.id)));
 }
@@ -182,83 +170,44 @@ function render(){
 function ready(){
  if(rosterReady&&recordReady){loading(false);drawClasses();render();}
 }
-function choose(id){
- if(saving)return;
+async function choose(id){
+ if(saving)return;if(dirty&&!confirm('Perubahan belum disimpan. Buka semula kelas?'))return;
  const c=classes().find(x=>x.docId===id);if(!c)return;
- if(stopRoster)stopRoster();if(stopRecord)stopRecord();stopRoster=stopRecord=null;
- const seq=++loadSeq;selected=c;roster=cache.get('roster:'+id)||null;
- rosterReady=!!roster;recordReady=false;record=null;dirty=false;ack=false;absent.clear();mobileStudents(true);drawClasses();render();
- loading(true,'Membuka '+c.namaKelas,'Menyediakan senarai murid dan rekod kehadiran…');
- stopRoster=onSnapshot(doc(db,'semakmur_fi_kelas',id),snap=>{
-   if(seq!==loadSeq)return;
-   const data=snap.data();if(!snap.exists()||data?.active!==true||!Array.isArray(data?.murid)){
-     loading(false);message('Senarai murid belum tersedia.',true);return;
-   }
-   roster=data;rosterReady=true;cache.set('roster:'+id,data);ready();
- },e=>{if(seq===loadSeq){loading(false);message('Tidak dapat membaca murid: '+(e.code||e.message),true);}});
- const key=dateValue()+'__'+id;
- stopRecord=onSnapshot(doc(db,'semakmur_fi_kehadiran_harian',key),snap=>{
-   if(seq!==loadSeq)return;
-   const incoming=snap.exists()?snap.data():null;
-   // Do not erase unsaved checkboxes if another user updates the record.
-   if(dirty && incoming?.version!==record?.version){
-     if(saving && incoming?.updatedByUid===user?.uid && incoming?.version===(record?.version||0)+1){
-       record=incoming;dirty=false;ack=false;absent=new Set(incoming.absentIds||[]);
-     }else{
-       message('Guru lain telah mengubah rekod ini. Sila semak dan muat semula sebelum menyimpan.',true);
-     }
-   }else if(!dirty){
-     record=incoming;absent=new Set(Array.isArray(incoming?.absentIds)?incoming.absentIds:[]);
-     ack=false;
-   }
-   recordReady=true;cache.set('status:'+dateValue()+':'+id,incoming?{state:'done',present:Number(incoming.present),total:Number(incoming.total)}:{state:'missing'});ready();
- },e=>{if(seq===loadSeq){loading(false);message('Tidak dapat membaca rekod: '+(e.code||e.message),true);}});
+ const seq=++loadSeq,epoch=attEpoch,date=dateValue();selected=c;roster=null;record=null;rosterReady=recordReady=false;dirty=false;ack=false;absent.clear();mobileStudents(true);drawClasses();render();
+ loading(true,'Membuka '+c.namaKelas,'Mengesahkan skop kelas dan rekod…');message('');
+ try{const r=await attApi('attRead',{date,classDocId:id});if(seq!==loadSeq||epoch!==attEpoch||date!==dateValue())return;
+ roster=r.roster;record=r.record;absent=new Set(record?.absentIds||[]);rosterReady=recordReady=true;
+ cache.set('status:'+date+':'+id,record?{state:'done',present:record.present,total:record.total}:{state:'missing'});ready();
+ }catch(e){if(seq!==loadSeq||epoch!==attEpoch)return;loading(false);message('Kelas belum dapat dibuka: '+e.message,true);$('details').textContent='Sila muat semula. Jangan anggap kehadiran sudah direkod.';}
 }
 async function save(){
  if(saving||!ack||!rosterReady||!recordReady||!teacher||!selected)return;
- const c=selected,date=dateValue(),n=roster.murid.length,ids=[...absent].sort(),expectedVersion=record?.version||0;
- if(!dateValid(date)||date>dateMY()){message('Tarikh tidak sah.',true);return;}
- if(ids.some(id=>!roster.murid.some(m=>m.idMurid===id))){message('Terdapat ID murid yang tidak sepadan.',true);return;}
- saving=true;render();loading(true,'Menyimpan Kehadiran','Mengesahkan rekod dan log perubahan dalam Firebase…');
- try{
-   const key=date+'__'+c.docId,ref=doc(db,'semakmur_fi_kehadiran_harian',key);
-   await runTransaction(db,async t=>{
-     const before=await t.get(ref);const old=before.exists()?before.data():null;
-     if((old?.version||0)!==expectedVersion)throw new Error('CONFLICT');
-     const version=expectedVersion+1,auditId=key+'__v'+version+'__'+user.uid;
-     const stamp=serverTimestamp();
-     const data={key,date,classDocId:c.docId,idKelas:c.idKelas,absentIds:ids,total:n,present:n-ids.length,
-       version,updatedAt:stamp,updatedByUid:user.uid,updatedByEmail:user.email,
-       createdAt:old?.createdAt||stamp,createdByUid:old?.createdByUid||user.uid,createdByEmail:old?.createdByEmail||user.email,auditId};
-     t.set(ref,data);
-     t.set(doc(db,'semakmur_fi_kehadiran_log',auditId),{key,date,classDocId:c.docId,version,absentIds:ids,uid:user.uid,email:user.email,updatedAt:stamp});
-   });
-   dirty=false;ack=false;
-   cache.set('status:'+date+':'+c.docId,{state:'done',present:n-ids.length,total:n});drawClasses();
-   message('');loading(false);popup(c.namaKelas,ids.length,n);
- }catch(e){
-   loading(false);
-   if(String(e?.message||'').includes('CONFLICT'))message('Rekod telah diubah oleh guru lain. Sila buka semula kelas sebelum menyimpan.',true);
-   else if(e.code==='permission-denied')message('Akses ditolak. Pastikan Firestore Rules V4 dan senarai murid V4 sudah dipasang.',true);
-   else message('Simpanan gagal: '+(e.message||e),true);
- }finally{saving=false;render();}
+ const c=selected,date=dateValue(),epoch=attEpoch,seq=loadSeq,ids=[...absent].sort(),expectedVersion=record?.version||0;
+ if(date!==dateMY()){message('Pemulihan hanya hari semasa.',true);return;}
+ saving=true;render();loading(true,'Menyimpan Kehadiran','Pengesahan rasmi dan audit…');
+ try{const r=await attApi('attSave',{date,classDocId:c.docId,absentIds:ids,expectedVersion,rosterRevision:roster.revision,confirm:true});
+ if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return;
+ if(r.record?.version!==expectedVersion+1||r.record.total!==roster.murid.length)throw Error('RESPONS_TIDAK_SEPADAN_SEMAK_REKOD');
+ record=r.record;dirty=false;ack=false;absent=new Set(record.absentIds);cache.set('status:'+date+':'+c.docId,{state:'done',present:record.present,total:record.total});drawClasses();message('');popup(c.namaKelas,record.absentIds.length,record.total);
+ }catch(e){if(epoch===attEpoch&&seq===loadSeq){ack=false;recordReady=false;message('Simpanan belum disahkan. Muat semula rekod sebelum mencuba lagi. '+e.message,true);}}
+ finally{if(epoch===attEpoch&&seq===loadSeq){saving=false;loading(false);render();}}
 }
+
 function setDate(){
- const d=dateValue();if(!dateValid(d)||d>dateMY()){$('date').value=dateMY();message('Pilih tarikh hari ini atau sebelumnya.',true);}
- loadSeq++;if(stopRoster)stopRoster();if(stopRecord)stopRecord();stopRoster=stopRecord=null;
- selected=null;roster=null;record=null;rosterReady=recordReady=false;dirty=false;ack=false;absent.clear();mobileStudents(false);
- drawClasses();render(); if(index)refreshClassStatuses(); if(mode==='semakan')renderParentReview();
+ if(saving){$('date').value=dateMY();return;}
+ $('date').value=dateMY();$('date').min=dateMY();$('date').max=dateMY();
+ ++loadSeq;selected=null;roster=null;record=null;rosterReady=recordReady=false;dirty=false;ack=false;absent.clear();mobileStudents(false);startIndex();
 }
-function startIndex(){
- if(stopIndex)stopIndex();loading(true,'Menyediakan Senarai Kelas','Membaca daftar kelas daripada Firebase…');
- stopIndex=onSnapshot(doc(db,'semakmur_fi_kehadiran_index','active'),s=>{
-   if(!s.exists()||s.data().active!==true){loading(false);notifyParent('semakmur-fi-attendance-error');message('Daftar kelas belum diselaraskan.',true);return;}
-   index=s.data();guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);if(mode==='semakan')renderParentReview();notifyParent('semakmur-fi-attendance-ready');message('');refreshClassStatuses();
-   if(mode==='rekod'&&window.innerWidth>780&&!selected && classes().length)choose(classes()[0].docId);
- },e=>{loading(false);notifyParent('semakmur-fi-attendance-error');message('Gagal membaca senarai kelas: '+(e.code||e.message),true);});
+async function startIndex(){
+ if(!user)return;const epoch=attEpoch,seq=++loadSeq,date=dateValue();index=null;drawClasses();loading(true,'Menyediakan Senarai Kelas','Mengesahkan jadual dan pelantikan hari ini…');
+ try{const res=await attApi('attList',{date});if(epoch!==attEpoch||seq!==loadSeq)return;
+ index={classes:res.classes};guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);notifyParent('semakmur-fi-attendance-ready');message(res.classes.length?'Pemulihan: rekod hari semasa sahaja.':'Tiada skop kelas disahkan / bukan hari sekolah.');
+ if(mode==='semakan')renderParentReview();
+ }catch(e){if(epoch!==attEpoch||seq!==loadSeq)return;loading(false);notifyParent('semakmur-fi-attendance-error');message('Skop kehadiran belum dapat disahkan: '+e.message,true);}
 }
+
 function init(){
- $('date').value=dateMY();$('date').max=dateMY();$('date').addEventListener('change',setDate);
+ $('date').value=dateMY();$('date').min=dateMY();$('date').max=dateMY();$('date').addEventListener('change',setDate);
  $('tab-rekod').addEventListener('click',()=>tabSelect('rekod'));$('tab-semakan').addEventListener('click',()=>tabSelect('semakan'));
  $('fi-v6-top-back')?.addEventListener('click',()=>mobileStudents(false));
  window.addEventListener('message',e=>{
@@ -274,17 +223,18 @@ function init(){
  fbApp=initializeApp(window.SeMAKMURFirebasePilotConfig,'semakmur-fi-dashboard');auth=getAuth(fbApp);db=getFirestore(fbApp);
  loading(true,'Menyemak Akaun Guru','Mengesahkan akses Firebase anda…');
  onAuthStateChanged(auth,async u=>{
-   closeListeners();++statusSeq;user=u;teacher=null;index=null;selected=null;canReview=false;cache.clear();$('fi-attendance-tabs').hidden=true;
+   closeListeners();++attEpoch;++loadSeq;++statusSeq;saving=false;roster=null;record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();user=u;teacher=null;index=null;selected=null;canReview=false;cache.clear();render();drawClasses();$('fi-attendance-tabs').hidden=true;
    mode='rekod';$('fi-rekod-panel').hidden=false;$('fi-rekod-panel').style.display='';$('fi-semakan-panel').hidden=true;$('fi-semakan-panel').style.display='none';$('fi-semakan-content').textContent='';
    if(!u){loggedOut();return;}
    try{
-     const r=await getDoc(doc(db,'semakmur_dashboard_fi',u.uid));
+     const epoch=attEpoch,r=await getDocFromServer(doc(db,'semakmur_dashboard_fi',u.uid));if(epoch!==attEpoch)return;
      if(!r.exists()||r.data().active!==true||str(r.data().ownerEmail).toLowerCase()!==str(u.email).toLowerCase()){
        loggedOut('Akaun ini belum diberikan akses staf aktif.');return;
      }
      teacher=r.data();$('account').textContent=teacher.profile?.namaSamaran||u.email||'Guru';$('fi-attendance-tabs').hidden=true;canReview=false;startIndex();
    }catch(e){loading(false);message('Tidak dapat mengesahkan staf: '+(e.code||e.message),true);}
  },e=>loggedOut('Firebase Auth gagal: '+e.message));
+ window.addEventListener('pagehide',()=>{++attEpoch;++loadSeq;roster=record=null;cache.clear();absent.clear();});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
  let today=dateMY();setInterval(()=>{const next=dateMY();if(next!==today){today=next;$('date').max=next;if($('date').value!==next){$('date').value=next;setDate();}}},30000);
 }
 init();
