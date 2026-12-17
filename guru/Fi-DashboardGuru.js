@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R3'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -96,7 +96,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function fiP03SafeBoot_(b){
     const fail=reason=>{console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'summary-projection',reason}));return null;};
     const c=b?.context,v=b?.weekData,id=c?.viewer?.id;
-    if(b?.build!=='ERPH-BB0108-R3'||b.directWeekSafe!==true||v?.days?.some(d=>(d.lessons||[]).some(x=>x.pra||x.special||x.coPI||x.remedial||x.rphExempt)))return fail('DYNAMIC_WEEK');
+    if(!['ERPH-BB0108-R3','ERPH-BB0108-R4'].includes(b?.build)||b.directWeekSafe!==true||v?.days?.some(d=>(d.lessons||[]).some(x=>x.pra||x.special||x.coPI||x.remedial||x.rphExempt)))return fail('DYNAMIC_WEEK');
     if(!id||typeof id!=='string'||c.test!==false||v?.viewScope!=='own'||!/^20\d{2}$/.test(b.year)||!b.selectedWeek||!Array.isArray(b.weeks)||!Array.isArray(v.days)||!Array.isArray(v.records)||!Array.isArray(v.history)||v.days.length>7||v.records.length>=250||v.history.length>=250||!Number.isFinite(v.clockMs)||b.weekError)return fail('STRUCTURE');
     const own=x=>Array.isArray(x?.teachers)&&x.teachers.includes(id);
     if(v.days.some(d=>!Array.isArray(d.lessons)||d.lessons.some(x=>!own(x)||x.mine!==true||x.record&&!own(x.record.lesson)))||[...v.records,...v.history].some(r=>!own(r.lesson)))return fail('OWNERSHIP');
@@ -1790,7 +1790,7 @@ async function fiOPRNetworkRequest_(query,uid,source){
  if(['templatePublish','templateRevise','templateDisable','templateEnable','templateDelete','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error(mode==='efail'?'Pengurusan direktori hanya untuk Admin Sistem.':'Pengurusan templat hanya untuk Admin Sistem.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi Fi-APIConfig.js tidak sah.');
- const idToken=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');
+ const tokenAt=Date.now(),idToken=await auth.currentUser.getIdToken(),tokenMs=Date.now()-tokenAt;if(!scope())throw Error('Sesi berubah.');
  const pilot=mode==='erph'?fiP06Pilot_(query,uid,source,generation):null;
  if(pilot){const direct=await fiP06JsonRequest_(url,query,uid,source,generation,scope,idToken,pilot);if(!direct.fallback)return direct.result;if(!scope())throw Error('Sesi berubah.');}
  // Strip transport marker from the original path. A fallback read has a fresh nonce.
@@ -1801,8 +1801,8 @@ async function fiOPRNetworkRequest_(query,uid,source){
   const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
   iframe.name='fi-opr-'+nonce;iframe.hidden=true;iframe.setAttribute('aria-hidden','true');iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
   form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;field.type='hidden';field.name='payload';field.value=payload;form.appendChild(field);
-  let done=false,timer,scopeTimer;
-  function finish(error,result){if(done)return;done=true;clearTimeout(timer);clearInterval(scopeTimer);window.removeEventListener('message',receive);field.value='';form.remove();iframe.remove();error?reject(error):resolve(result);}
+  let done=false,timer,scopeTimer;const wireAt=Date.now();
+  function finish(error,result){if(done)return;done=true;if(mode==='erph')console.info('[ERPH-PERF-R4]',JSON.stringify({op:query.operation,transport:'IFRAME',ok:!error,tokenMs,wireMs:Date.now()-wireAt}));clearTimeout(timer);clearInterval(scopeTimer);window.removeEventListener('message',receive);field.value='';form.remove();iframe.remove();error?reject(error):resolve(result);}
   function receive(e){
    if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
    if(!scope()){finish(Error('Sesi berubah.'));return;}
@@ -1857,6 +1857,22 @@ async function fiP03BProofRead_(uid,source,entry){
   const pd=p.data();return String(pd.profile?.namaPenuh||'').trim()===entry.name.trim()&&String(pd.profile?.jawatan||'').trim()===entry.category.trim();
  }catch(e){fiP03BLog_('PROOF_UNAVAILABLE');return false;}finally{clearTimeout(timer);}
 }
+// R4: existing owner-only Rules; listen solely for invalidation, not data delivery.
+async function fiER110PolicyWatch_(uid,source,changed){
+ const gen=oprWorkspaceEpoch,scope=()=>gen===oprWorkspaceEpoch&&fiP03Scope_(uid,source);
+ if(!scope()||typeof changed!=='function')return ()=>{};
+ const email=String(auth.currentUser.email||'').trim().toLowerCase(),f=await import("https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js");
+ if(!scope())return ()=>{};
+ let previous=null,closed=false;
+ const off=f.onSnapshot(f.query(f.collection(db,'semakmur_fi_keberadaan'),f.where('ownerUid','==',uid),f.where('ownerEmail','==',email),f.limit(100)),{includeMetadataChanges:true},snap=>{
+  if(closed||!scope()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+  const sig=JSON.stringify(snap.docs.map(d=>{const r=d.data();if(r.ownerUid!==uid||r.ownerEmail!==email||r.testMode!==false)return null;return [d.id,r.revision,r.lifecycle,r.gpkStatus,r.leaveVerified];}).filter(Boolean).sort((a,b)=>a[0].localeCompare(b[0])));
+  if(previous!==null&&previous!==sig){fiP03Drop_();changed();}previous=sig;
+ },()=>{/* Explicit refresh and bounded policy TTL remain the fallback. */});
+ const timer=setInterval(()=>{if(!scope())stop();},1500);
+ function stop(){if(closed)return;closed=true;clearInterval(timer);off();}
+ return stop;
+}
 window.FiDashboard={
  erphWorkspaceProof:fiP03BProofRead_,
  erphWorkspaceProjection:(uid,source,b)=>fiP03Scope_(uid,source)?fiP03SafeBoot_(b):null,
@@ -1865,6 +1881,7 @@ window.FiDashboard={
  erphSessionRead:fiP03ReadBoot_,
  erphSessionClear:(uid,source)=>{if(fiP03Scope_(uid,source))fiP03Drop_();},
  erphReadToken:fiP02ErphReadToken_,
+ erphPolicyWatch:fiER110PolicyWatch_,
  erphAdminReadHint:(uid,source)=>oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&fiJejakAdminAllowed===true,
  oprRequest:fiOPRRequest_,
  oprWatch:fiOPRWatch_,
