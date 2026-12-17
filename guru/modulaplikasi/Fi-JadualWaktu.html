@@ -495,7 +495,7 @@
   <div class="flex flex-wrap items-center gap-2"><label>Tarikh kuat kuasa (Ahad) <input id="jw108Effective" type="date" class="border rounded p-2"></label><button class="jw-agihan-btn" onclick="jw108Activate()">Sahkan & aktifkan versi disimpan</button></div>
   <div id="jw108Versions"></div>
  </div>
- <div class="bg-white p-4 rounded-xl border space-y-3"><h3 class="font-bold">Cadangan relief tetap</h3>
+ <div class="bg-white p-4 rounded-xl border space-y-3"><h3 class="font-bold">Cadangan relief tetap</h3><label class="block text-sm">Tanggungjawab guru ganti<select id="jw108Responsibility" class="w-full border rounded p-2"><option value="OWN_RPH">Relief tetap — ambil alih RPH dan refleksi</option><option value="DAILY_NOTE">Keutamaan relief harian — catatan sahaja</option></select></label>
   <div class="grid gap-2 md:grid-cols-3"><label>Guru asal <select id="jw108Original" class="border rounded p-2 w-full"></select></label><label>Rekod cuti <select id="jw108Leave" class="border rounded p-2 w-full"><option value="">Muat rekod cuti dahulu</option></select></label><label>Had minit PdPc + relief sehari <input id="jw108Cap" type="number" min="30" max="360" value="240" class="border rounded p-2 w-full"></label><label>Tarikh mula <input id="jw108From" type="date" class="border rounded p-2 w-full"></label><label>Tarikh tamat <input id="jw108To" type="date" class="border rounded p-2 w-full"></label></div>
   <button class="jw-agihan-btn jw-agihan-btn-light" onclick="jw108Leaves()">Muat rekod cuti aktif</button> <button class="jw-agihan-btn" onclick="jw108Propose()">Cadangkan agihan (draf sahaja)</button><p id="jw108Proposal"></p>
  <h4 class="font-semibold">Guru sementara</h4><label>Guru ganti <select id="jw108Temp" class="border rounded p-2"></select></label> <button class="jw-agihan-btn" onclick="jw108TempApply()">Masukkan pertukaran ke draf</button>
@@ -548,6 +548,6 @@
 <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
 <script src="../../firebase-pilot-config.js"></script>
 <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-<script defer="" src="Fi-JadualWaktu.js?v=BB0108-R1"></script>
+<script defer="" src="Fi-JadualWaktu.js?v=BB0108-R2"></script>
 </body>
 </html>
