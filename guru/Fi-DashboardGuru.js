@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=bb0106-r7'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R3'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -96,6 +96,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function fiP03SafeBoot_(b){
     const fail=reason=>{console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'summary-projection',reason}));return null;};
     const c=b?.context,v=b?.weekData,id=c?.viewer?.id;
+    if(b?.build!=='ERPH-BB0108-R3'||b.directWeekSafe!==true||v?.days?.some(d=>(d.lessons||[]).some(x=>x.pra||x.special||x.coPI||x.remedial||x.rphExempt)))return fail('DYNAMIC_WEEK');
     if(!id||typeof id!=='string'||c.test!==false||v?.viewScope!=='own'||!/^20\d{2}$/.test(b.year)||!b.selectedWeek||!Array.isArray(b.weeks)||!Array.isArray(v.days)||!Array.isArray(v.records)||!Array.isArray(v.history)||v.days.length>7||v.records.length>=250||v.history.length>=250||!Number.isFinite(v.clockMs)||b.weekError)return fail('STRUCTURE');
     const own=x=>Array.isArray(x?.teachers)&&x.teachers.includes(id);
     if(v.days.some(d=>!Array.isArray(d.lessons)||d.lessons.some(x=>!own(x)||x.mine!==true||x.record&&!own(x.record.lesson)))||[...v.records,...v.history].some(r=>!own(r.lesson)))return fail('OWNERSHIP');
@@ -116,10 +117,10 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       const staff=o=>pick(o,'id name short category'),clock=o=>pick(o,'date time'),week=o=>({...pick(o,'idTakwim mingguKe tarikhMula tarikhTamat kumpulan'),days:(o?.days||[]).map(d=>pick(d,'date school status'))});
       const supervision=o=>o?pick(o,'source year asOf ready assignedToViewer myReviewer myReviewerName mapped'):null;
       const lesson=o=>({...pick(o,'date year version hash classId className classYear subjectId subjectName subjectCode start end key'),teachers:strs(o?.teachers),teacherNames:strs(o?.teacherNames),...(Array.isArray(o?.originalTeachers)?{originalTeachers:strs(o.originalTeachers)}:{})});
-      const lite=o=>o?{...pick(o,'id status revision submittedAt completedAt reflectionState'),lesson:lesson(o.lesson)}:null;
+      const lite=o=>o?{...pick(o,'id status revision submittedAt completedAt reflectionState pdpcState'),lesson:lesson(o.lesson)}:null;
       const day=o=>({...pick(o,'date status title'),excluded:(o.excluded||[]).map(x=>pick(x,'classId className reason slotCount mineSlotCount')),lessons:o.lessons.map(x=>({...lesson(x),mine:true,record:lite(x.record),timing:pick(x.timing,'earliest start end reflect canSubmit canReflect canComplete late warning')}))});
       const v=q.weekData;
-      const projected={...pick(q,'build year selectedWeek myReviewer folderConfigured'),context:{...pick(q.context,'role test realAdmin clockMode admin gpk gb'),viewer:staff(q.context.viewer),clock:clock(q.context.clock),realClock:clock(q.context.realClock)},weeks:q.weeks.map(week),staff:(q.staff||[]).map(staff),subjects:(q.subjects||[]).map(x=>pick(x,'id name')),supervision:supervision(q.supervision),weekData:{...pick(v,'viewScope clockMs readSource'),clock:clock(v.clock),week:week(v.week),supervision:supervision(v.supervision),days:v.days.map(day),records:v.records.map(lite),history:v.history.map(lite)}};
+      const projected={...pick(q,'build year selectedWeek myReviewer folderConfigured directWeekSafe operations108 pdpcAvailable'),context:{...pick(q.context,'role test realAdmin clockMode admin gpk gb'),viewer:staff(q.context.viewer),clock:clock(q.context.clock),realClock:clock(q.context.realClock)},weeks:q.weeks.map(week),staff:(q.staff||[]).map(staff),subjects:(q.subjects||[]).map(x=>pick(x,'id name')),supervision:supervision(q.supervision),weekData:{...pick(v,'viewScope clockMs readSource'),clock:clock(v.clock),week:week(v.week),supervision:supervision(v.supervision),days:v.days.map(day),records:v.records.map(lite),history:v.history.map(lite)}};
       return JSON.stringify(projected);
     }catch(e){return fail(['PRIVATE_SHAPE','PRIVATE_VALUE'].includes(e?.message)?e.message:'INVALID_SHAPE');}
   }
@@ -242,6 +243,8 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function bolehUrusJadual(){
     // Tiada sesi Apps Script untuk Fi.
     if(fiManualAccessAllowed || (currentUser && currentUser.is_admin===true))return true;
+    // Navigation only; the server independently enforces the exact Pra/Pemulihan assignment.
+    const p=dashboardData?.profile,u=window.FiAuthenticatedUser;if(dashboardAuthenticated&&u?.uid&&u.email&&String(p?.email||'').trim().toLowerCase()===String(u.email).trim().toLowerCase()&&/^GURU\s+(?:PRASEKOLAH|PEMULIHAN)$/i.test(String(p?.jawatan||'').trim()))return true;
     const roles=dashboardData?.peranan||[];
     return roles.some(r=>/penyelaras\s+jadual\s+waktu/i.test([r.peranan,r.jawatankuasa,r.skop].filter(Boolean).join(' ')));
   }
@@ -508,7 +511,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function openFiJadualWorkspace(){
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(!dashboardAuthenticated||!window.FiAuthenticatedUser){showInfo('Akses Fi belum disahkan.');return;}
-    if(!bolehUrusJadual()){showInfo('Anda tidak mempunyai peranan pentadbir untuk Generator.');return;}
+    if(!bolehUrusJadual()){showInfo('Akses pengurusan atau Jadual Tambahan belum disahkan.');return;}
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
     closeErphWorkspace(true);closeKehadiranWorkspace(true);closeKeberadaanWorkspace(true);
     closeReliefWorkspace(true);closeTugasanWorkspace(true);closePengurusanMuridWorkspace(true);closeMobileMenu();
@@ -517,8 +520,8 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     rememberWorkspace('jadual');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#fi-jadual');
     if(frame.dataset.fiReady==='1')$('fi-jadual-loading').hidden=true;
-    else fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…','Mengesahkan pentadbir dan membaca data CORE/LIVE.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=3.1D-MASTER-BATCH';
+    else fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…','Mengesahkan peranan dan membaca data CORE/LIVE.');
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0108-R3';
     if(frame.dataset.fiReady!=='1')fiJadualStartWatchdog();
     fiV6Header();
   }
@@ -534,7 +537,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('fi-jadual-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';fiJadualWorkspaceStatus('Muat semula Fi-JadualWaktu…','Menyemak sesi pentadbir Fi.');
     fiJadualStartWatchdog();
-    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=3.1D-MASTER-BATCH&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0108-R3&retry='+Date.now();
   }
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
@@ -832,7 +835,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     }
     if(!await window.FiDashboard?.ensureOfficial()){showInfo('Modul ini masih menggunakan sistem lama dan belum dipindahkan ke Fi.');return;}
     if(!dashboardAuthenticated){showInfo('Akses sedang disahkan. Sila cuba sebentar lagi.');return;}
-    if(id==='jadual'){if(!bolehUrusJadual()){showInfo('Akses pengurusan jadual terhad kepada pentadbir Fi.');return;}openFiJadualWorkspace();return;}
+    if(id==='jadual'){if(!bolehUrusJadual()){showInfo('Akses pengurusan atau Jadual Tambahan belum disahkan.');return;}openFiJadualWorkspace();return;}
     if(!m.url)return;
     if(id==='erph'){openErphWorkspace();return;}
     window.open(m.url,'_blank','noopener');
