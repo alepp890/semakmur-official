@@ -82,6 +82,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   // BB0105-P03A: short-lived RAM cache of the already authorised own boot/weekly summary.
   // Never a permission grant. Restore requires fresh server proof of both RC12H lease documents.
   const fiP03BootTTL=120000,fiP03BootMax=600000;
+  let r42PolicyStamp=null;
   let fiP03BootEntry=null,fiP03BootEpoch=0,fiP03BootTimer=null;
   function fiP03Drop_(){fiP03BootEntry=null;fiP03BootEpoch++;if(fiP03BootTimer!==null){clearTimeout(fiP03BootTimer);fiP03BootTimer=null;}}
   function fiP03Date_(ms=Date.now()){return new Date(ms+8*3600000).toISOString().slice(0,10);}
@@ -1893,7 +1894,6 @@ async function fiP03BProofRead_(uid,source,entry){
  }catch(e){fiP03BLog_('PROOF_UNAVAILABLE');return false;}finally{clearTimeout(timer);}
 }
 // R4: existing owner-only Rules; listen solely for invalidation, not data delivery.
-var r42PolicyStamp=null;
 async function fiER110PolicyWatch_(uid,source,changed){
  const gen=oprWorkspaceEpoch,scope=()=>gen===oprWorkspaceEpoch&&fiP03Scope_(uid,source);
  if(!scope()||typeof changed!=='function')return ()=>{};
