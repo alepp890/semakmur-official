@@ -175,3 +175,47 @@
 }
 
 @media(max-width:760px){.r4-empty-fill #contentPanel,.r4-empty-fill #reflectionPanel{display:none!important}}
+
+/* R4.2: mobile-only rules; copied tab palette, typography and 2-column sizing from Tugasan Mingguan PWA. */
+@media(max-width:767px){
+ body.r42-pwa main{padding:0 12px 12px;max-width:none}
+ body.r42-pwa .toolbar.erph-navline{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:0;margin:0 -12px;padding:0;background:transparent}
+ body.r42-pwa #tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:40px;gap:10px;width:100%;max-width:100%;white-space:normal;overflow:visible;padding:13px 13px 14px;background:#fff;border-bottom:1px solid #d7e5f7}
+ body.r42-pwa #tabs button{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:40px;min-height:40px;margin:0;padding:5px 9px;border:1px solid #d7e5f7!important;border-radius:12px!important;background:#f2f7ff!important;color:#315b86!important;font:750 13px/1.22 'Plus Jakarta Sans',Arial,sans-serif;white-space:normal;box-shadow:none}
+ body.r42-pwa #tabs button.active{background:linear-gradient(120deg,#168ec8 0%,#245cb4 100%)!important;color:#fff!important;border-color:#1e71b3!important;box-shadow:0 4px 12px #225ca025!important}
+ body.r42-pwa #globalControls{display:flex;align-items:center;padding:0 12px;margin:0 0 6px;gap:8px}
+ body.r42-pwa #globalControls:has(>label:only-of-type select#year){display:none}
+ body.r42-pwa label:has(>select#year),body.r42-pwa #test,body.r42-pwa #refresh,body.r42-pwa #status,body.r42-pwa #summaryToolbar h2{display:none!important}
+ body.r42-pwa #globalControls label:has(>select#week){width:100%;display:block}
+ body.r42-pwa #summaryToolbar{display:block;margin:0 0 10px;padding:0;border:0;background:transparent}
+ body.r42-pwa #summaryTools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%}
+ body.r42-pwa #summaryTools>label{min-width:0;width:100%;margin:0}
+ body.r42-pwa #summaryTools select{width:100%;max-width:none;min-width:0;height:42px;font-size:13px}
+ body.r42-pwa #summaryTools .summary-filter{font-size:0;gap:0}
+ body.r42-pwa .schedule-panel{padding:0;overflow:hidden;margin-bottom:12px}
+ body.r42-pwa .schedule-head{margin:0;padding:11px 12px;border-bottom:1px solid var(--line)}
+ .r42-session{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,43%);gap:7px;padding:11px 12px;border-bottom:1px solid var(--line);align-items:start}
+ .r42-session:last-child{border-bottom:0}.r42-session-detail,.r42-session-action{display:flex;flex-direction:column;gap:3px;min-width:0}
+ .r42-session-detail b{font-size:14px;overflow-wrap:anywhere}.r42-session-detail .schedule-time{font-size:13px}
+ .r42-session-action{align-items:flex-end;gap:7px;text-align:right}.r42-session-action .tag{white-space:normal;text-align:right;overflow-wrap:anywhere;font-size:12px}
+ .r42-session-action button{font-size:12px;min-height:36px;padding:6px 9px;white-space:normal;max-width:100%}
+ body.r42-pwa .fill-workspace>.panel{padding:12px}
+ body.r42-pwa .r4-empty-fill #contentPanel,body.r42-pwa .r4-empty-fill #reflectionPanel{display:none!important}
+ body.r42-pwa .r4-step-hidden{display:none!important}
+ body.r42-pwa.r42-wizard .toolbar,body.r42-pwa.r42-wizard #summaryToolbar{display:none!important}
+ body.r42-pwa.r42-wizard main{padding:10px 12px 0}
+ body.r42-pwa.r42-wizard .fill-selectors{display:none!important}
+ body.r42-pwa.r42-wizard #basicPanel .fill-basic-actions{margin-top:8px}
+ body.r42-pwa.r42-wizard .r4-wizard-nav{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:8px 10px;border:0;background:transparent}
+ body.r42-pwa.r42-wizard .r4-wizard-nav progress{grid-column:1/-1;width:100%;height:5px;accent-color:#245cb4}
+ body.r42-pwa.r42-wizard .r4-wizard-footer{position:sticky;bottom:0;z-index:5;background:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:8px;padding:10px 0 max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+ body.r42-pwa.r42-wizard .r4-wizard-footer>button,body.r42-pwa.r42-wizard .r4-wizard-footer>.actions button{width:100%;min-height:44px;white-space:normal;font-size:13px}
+ body.r42-pwa.r42-wizard .r4-wizard-footer>.actions{display:flex;min-width:0;flex-direction:column;gap:5px}
+ body.r42-pwa.r42-wizard .r4-wizard-footer #p07Actions{min-width:0}
+ body.r42-pwa.r42-wizard #p07Actions .sticky-actions{position:static;padding:0;display:flex;flex-direction:column;gap:6px;background:none;border:0;box-shadow:none}
+ body.r42-pwa.r42-wizard #p07Actions button{width:100%;min-height:44px;white-space:normal;font-size:13px}
+ body.r42-pwa.r42-wizard #p07Actions>.info{font-size:12px;margin:0 0 4px;padding:4px;line-height:1.35}
+ body.r42-pwa.r42-wizard #contentPanel .fill-content-grid{grid-template-columns:1fr}
+ body.r42-pwa.r42-wizard #topic,body.r42-pwa.r42-wizard #variant{width:100%;min-height:42px}
+ body.r42-pwa.r42-wizard .r42-ref-tools{display:flex;gap:8px;flex-wrap:wrap}
+}

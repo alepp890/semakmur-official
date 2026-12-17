@@ -2280,3 +2280,12 @@ html body.dashboard-v6{color:var(--v6-ink)!important;background:#e7f2ff!importan
 #fi-jadual-workspace>.erph-workspace-toolbar{display:none!important}
 #fi-jadual-workspace .fi-keberadaan-frame-wrap{height:100%;min-height:0}
 }
+
+/* BB0108 R4.2: PWA module context. Restore global navigation automatically when closed. */
+@media(max-width:767px){
+ body.r42-erph-pwa #mobile-bottom-nav,body.r42-erph-pwa #v4-profile{display:none!important}
+ body.r42-erph-pwa #opr-workspace{padding-bottom:0!important;margin-bottom:0!important}
+ body.r42-erph-pwa #r42-erph-refresh:not([hidden]){display:grid!important;place-items:center;flex:0 0 auto;width:40px;height:40px;padding:0;border-radius:50%}
+ body.r42-erph-pwa #v4-header-title{font-size:16px!important}
+}
+#r42-erph-refresh[hidden]{display:none!important}
