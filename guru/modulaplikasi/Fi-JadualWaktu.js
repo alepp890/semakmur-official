@@ -44,6 +44,7 @@ async function fiJWEnsureAccess(){
   const status=await fiJWRequest({action:'fiJWStatus'});
   if(!status.success)throw Error(status.error||'Akses Modul Jadual Waktu tidak dibenarkan.');
   fiJWServerStatus=status;
+  const opTab=document.getElementById('jw-tab-ops108');if(opTab)opTab.hidden=status.ops108!==true;
   return user;
 }
 let fiJWServerStatus=null;
@@ -284,7 +285,7 @@ function fiJWMessageParent(type,message){
     }
 
     function switchView(viewId, btnEl) {
-      const views = ['viewGridMasa', 'viewMasterSubjek', 'viewAgihanTugas', 'viewGuruConstraints', 'viewGeneratorConsole','viewPraCore'];
+      const views = ['viewGridMasa', 'viewMasterSubjek', 'viewAgihanTugas', 'viewGuruConstraints', 'viewGeneratorConsole','viewPraCore','viewOps108'];
       // Abaikan ID yang tidak wujud: tiada perubahan pada panel lain.
       if (!views.includes(viewId) || !JW_BOOT_READY || JW_BOOT_BUSY || (fiJWServerStatus?.praOnly&&viewId!=='viewPraCore')) return;
       views.forEach(id => {
@@ -303,10 +304,10 @@ function fiJWMessageParent(type,message){
       });
       const labels = {viewGridMasa:'Grid Masa',viewMasterSubjek:'Tetapan Subjek',
         viewAgihanTugas:'Agihan Guru',viewGuruConstraints:'Constraints',
-        viewGeneratorConsole:'Jana & Jadual Rasmi',viewPraCore:'Jadual Tetap Pra'};
+        viewGeneratorConsole:'Jana & Jadual Rasmi',viewPraCore:'Jadual Tetap Pra',viewOps108:'Jadual Khas & Ganti'};
       const bread = document.getElementById('txtBreadcrumb');
       if (bread) bread.textContent = labels[viewId];
-      if(viewId==='viewPraCore')jw15PraEnsure();
+      if(viewId==='viewPraCore')jw15PraEnsure();if(viewId==='viewOps108'&&!JW108.state)jw108Load();
     }
 
     // Navigasi papan kekunci sama seperti komponen tab: anak panah kiri/kanan, Home, End.
@@ -3668,3 +3669,33 @@ function jw15PraTab(tab){const edit=tab!=='history';document.getElementById('jw1
 function jw15PraEnsure(preload=false){const s=JW_PRA11;if(JW15_PRA_FLIGHT)return JW15_PRA_FLIGHT;if(s.busy||s.dirty||s.loaded&&!JW15_PRA_STALE&&JW15_PRA_READ_DAY===jw15Today())return Promise.resolve();JW15_PRA_STALE=false;JW15_PRA_FLIGHT=Promise.resolve(jwPraLoad(false,{},false)).finally(()=>{JW15_PRA_FLIGHT=null;});return JW15_PRA_FLIGHT;}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{jw15PraTab('edit');});else jw15PraTab('edit');
 
+
+// BB0108 — authoritative operations editor. No direct Firestore writes.
+const JW108={state:null,busy:false};
+const jw108El=id=>document.getElementById('jw108'+id);
+function jw108Msg(t){jw108El('Status').textContent=t;}
+function jw108Plan(){const p=JSON.parse(jw108El('Plan').value);if(!p||!Array.isArray(p.special)||!Array.isArray(p.covers)||!Array.isArray(p.pi))throw Error('JSON perlu mempunyai special, covers dan pi.');return p;}
+async function jw108Run(fn){if(JW108.busy)return;JW108.busy=true;jw108Msg('Memproses…');try{await fn();}catch(e){jw108Msg(e.message||'Tidak dapat disahkan.');}finally{JW108.busy=false;}}
+async function jw108Api(action,data={}){const r=await fiJWRequest({action,data});if(r.success!==true)throw Error(r.error||'Permintaan tidak disahkan.');return r;}
+function jw108State(r,reload=false){
+ const prev=JW108.state;JW108.state={...prev,...r};jw108El('Plan').value=JSON.stringify(r.draft,null,2);
+ const v=jw108El('Versions');v.replaceChildren();(r.versions||[]).forEach(x=>{const line=document.createElement('div');line.className='flex gap-2 items-center py-1';const label=document.createElement('span');label.textContent=x.effective+' · versi '+x.revision+' · '+x.days+' hari diperiksa';line.append(label);if(x===r.versions.at(-1)&&x.effective>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kuala_Lumpur'})){const b=document.createElement('button');b.type='button';b.className='jw-agihan-btn jw-agihan-btn-light';b.textContent='Batal versi akan datang';b.onclick=()=>jw108Cancel(x.effective);line.append(b);}v.append(line);});
+ if(reload){
+  for(const [id,rows] of [['Original',r.staff],['Temp',r.staff],['PiA',r.staff],['PiB',r.staff],['Class',r.classes]]){const select=jw108El(id);select.replaceChildren(new Option('Pilih…',''));(rows||[]).forEach(x=>select.add(new Option(x.name+' · '+x.id,x.id)));}
+  jw108El('Refs').textContent=['staff','classes','subjects'].map(k=>k.toUpperCase()+'\n'+(r[k]||[]).map(x=>x.id+' — '+x.name).join('\n')).join('\n\n');
+ }
+ jw108Msg('Draf versi '+r.revision+(r.activeEffective?' · Aktif mulai '+r.activeEffective:' · Belum aktif'));
+}
+function jw108Load(){return jw108Run(async()=>jw108State(await jw108Api('fiJW108Get'),true));}
+function jw108Save(){return jw108Run(async()=>{if(!JW108.state)throw Error('Muat semula dahulu.');jw108State(await jw108Api('fiJW108Save',{expectedRevision:JW108.state.revision,plan:jw108Plan()}));});}
+function jw108Activate(){return jw108Run(async()=>{if(!JW108.state||JSON.stringify(jw108Plan())!==JSON.stringify(JW108.state.draft))throw Error('Simpan draf dahulu.');const effective=jw108El('Effective').value;if(!effective)throw Error('Pilih tarikh kuat kuasa.');if(!confirm('Aktifkan draf yang disimpan mulai '+effective+'? Jadual LIVE asal tidak ditukar.'))return;jw108State(await jw108Api('fiJW108Activate',{expectedRevision:JW108.state.revision,effective}));});}
+function jw108Cancel(effective){return jw108Run(async()=>{if(!confirm('Batal versi akan datang '+effective+'?'))return;jw108State(await jw108Api('fiJW108Cancel',{expectedRevision:JW108.state.revision,effective}));});}
+async function jw108Import(input){try{const f=input.files?.[0];if(!f)return;if(f.size>450000)throw Error('Fail terlalu besar.');const x=JSON.parse(await f.text()),p=jw108Plan();if(x.schema===1&&['TRANSISI','KECERIAAN'].includes(x.kind))p.special.push(x);else if(Array.isArray(x.special)&&Array.isArray(x.covers)&&Array.isArray(x.pi)){if(!confirm('Gantikan draf di skrin?'))return;Object.assign(p,x);}else if(x.classId&&x.groups)p.pi.push(x);else throw Error('Kontrak JSON tidak dikenali.');jw108El('Plan').value=JSON.stringify(p,null,2);jw108Msg('Import ke draf sahaja. Semak, sunting dan simpan.');}catch(e){jw108Msg(e.message);}finally{input.value='';}}
+function jw108Export(){try{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(jw108Plan(),null,2)],{type:'application/json'}));a.href=url;a.download='SeMAKMUR_Jadual_Khas_Draf.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){jw108Msg(e.message);}}
+function jw108Template(type){try{const p=jw108Plan();if(type==='special')p.special.push({schema:1,kind:'TRANSISI',name:'Transisi',revision:0,from:'',to:'',rows:[{date:'',classId:'',start:'08:10',end:'08:40',mode:'CONTENT',theme:'',activity:''}]});if(type==='pi')p.pi.push({classId:'',from:'',teacherIds:['',''],eligiblePupilIds:[],groups:[{teacherId:'',pupilIds:[]},{teacherId:'',pupilIds:[]}],confirmEligible:false});if(type==='temp')p.covers.push({id:'',mode:'TEMP',from:'',to:'',originalId:'',teacherId:'',leaveId:''});jw108El('Plan').value=JSON.stringify(p,null,2);}catch(e){jw108Msg(e.message);}}
+function jw108Roster(){return jw108Run(async()=>{const classId=jw108El('Class').value,r=await jw108Api('fiJW108Roster',{classId});JW108.piRoster={classId,...r};const container=jw108El('Roster');container.replaceChildren();r.pupils.forEach(x=>{const row=document.createElement('label');row.className='flex items-center justify-between gap-2 border-b py-1';const n=document.createElement('span');n.textContent=x.name+' · '+x.id;const sel=document.createElement('select');sel.className='border rounded p-1';sel.dataset.pupil=x.id;for(const [v,t] of [['','Bukan PI / belum dipilih'],['A','Guru A'],['B','Guru B']])sel.add(new Option(t,v));if(r.islam&&!r.islam.includes(x.id))sel.disabled=true;row.append(n,sel);container.append(row);});jw108El('PiEditor').hidden=false;jw108El('PiConfirm').checked=false;jw108Msg(r.islam?'Roster Islam wujud dalam Master.':'Gunakan senarai murid PI yang disahkan oleh pentadbir.');});}
+function jw108PiApply(){try{if(!JW108.piRoster||JW108.piRoster.classId!==jw108El('Class').value||!jw108El('PiConfirm').checked)throw Error('Semak roster dan sahkan agihan.');const a=jw108El('PiA').value,b=jw108El('PiB').value,from=jw108El('PiFrom').value;if(!a||!b||a===b||!from)throw Error('Pilih dua guru dan tarikh.');const nodes=[...jw108El('Roster').querySelectorAll('select[data-pupil]')],group=v=>nodes.filter(x=>x.value===v).map(x=>x.dataset.pupil);const A=group('A'),B=group('B');if(!A.length||!B.length)throw Error('Kedua-dua kumpulan mesti ada murid.');const p=jw108Plan(),classId=JW108.piRoster.classId;p.pi=p.pi.filter(x=>!(x.classId===classId&&x.from===from&&x.teacherIds?.includes(a)&&x.teacherIds?.includes(b)));p.pi.push({classId,from,teacherIds:[a,b],eligiblePupilIds:[...A,...B],groups:[{teacherId:a,pupilIds:A},{teacherId:b,pupilIds:B}],confirmEligible:true});jw108El('Plan').value=JSON.stringify(p,null,2);jw108Msg('Agihan PI dimasukkan ke draf. Simpan kemudian aktifkan.');}catch(e){jw108Msg(e.message);}}
+function jw108Leaves(){return jw108Run(async()=>{const r=await jw108Api('fiJW108Leaves');JW108.leaves=r.leaves;const x=jw108El('Leave');x.replaceChildren(new Option('Pilih rekod…',''));r.leaves.forEach(l=>x.add(new Option((JW108.state.staff.find(t=>t.id===l.staffId)?.name||l.staffId)+' · '+l.from+' – '+l.to,l.id)));x.onchange=()=>{const l=JW108.leaves.find(v=>v.id===x.value);if(l){jw108El('Original').value=l.staffId;jw108El('From').value=l.from;jw108El('To').value=l.to;}};jw108Msg('Rekod cuti aktif dimuatkan.');});}
+function jw108TempApply(){try{const p=jw108Plan(),originalId=jw108El('Original').value,teacherId=jw108El('Temp').value,leaveId=jw108El('Leave').value,from=jw108El('From').value,to=jw108El('To').value;if(!originalId||!teacherId||teacherId===originalId||!leaveId||!from||!to)throw Error('Lengkapkan rekod cuti, guru asal, guru ganti dan tarikh.');p.covers.push({id:'temp-'+leaveId+'-'+teacherId,mode:'TEMP',originalId,teacherId,leaveId,from,to});jw108El('Plan').value=JSON.stringify(p,null,2);jw108Msg('Pertukaran dimasukkan ke draf. Simpan dan aktifkan selepas semakan.');}catch(e){jw108Msg(e.message);}}
+
+function jw108Propose(){return jw108Run(async()=>{const p=jw108Plan(),r=await jw108Api('fiJW108Propose',{originalId:jw108El('Original').value,leaveId:jw108El('Leave').value.trim(),from:jw108El('From').value,to:jw108El('To').value,capMinutes:Number(jw108El('Cap').value)});p.covers.push(...r.covers);jw108El('Plan').value=JSON.stringify(p,null,2);jw108El('Proposal').textContent=r.assigned+' slot dicadangkan, '+r.unassigned+' slot kekal relief harian. Semak draf sebelum simpan.';jw108Msg('Cadangan sahaja; tiada perubahan LIVE.');});}
