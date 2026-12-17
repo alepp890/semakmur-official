@@ -219,3 +219,24 @@
  body.r42-pwa.r42-wizard #topic,body.r42-pwa.r42-wizard #variant{width:100%;min-height:42px}
  body.r42-pwa.r42-wizard .r42-ref-tools{display:flex;gap:8px;flex-wrap:wrap}
 }
+
+/* R4.3 — equal gaps; footer anchored to bottom of iframe (portal bar is outside). */
+@media(max-width:767px){
+ body.r42-pwa .toolbar.erph-navline{margin-bottom:10px}
+ body.r42-pwa.r43-summary #globalControls{display:none!important}
+ body.r42-pwa #summaryToolbar{margin-top:0;margin-bottom:10px}
+ body.r42-pwa #summaryTools>.summary-filter,body.r42-pwa #summaryTools>label{padding:0}
+ body.r42-pwa.r42-wizard{height:100%;overflow:hidden}
+ body.r42-pwa.r42-wizard #app{height:100dvh;min-height:0;max-height:100dvh;padding:10px 12px 0;display:flex;flex-direction:column;overflow:hidden}
+ body.r42-pwa.r42-wizard #view{display:flex;flex:1 1 auto;min-height:0;overflow:hidden}
+ body.r42-pwa.r42-wizard .fill-workspace{width:100%;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:contain;position:relative;padding-bottom:calc(var(--r43-footer-height,76px) + 12px)}
+ body.r42-pwa.r42-wizard .fill-workspace>.panel,body.r42-pwa.r42-wizard .r4-wizard-nav{flex:none}
+ body.r42-pwa.r42-wizard .r4-wizard-footer{flex:none;position:fixed;bottom:0;left:0;right:0;padding:10px 12px;z-index:5;box-shadow:0 -4px 12px #071b2b0d;align-items:end}
+ body.r42-pwa.r42-wizard .r4-wizard-footer>button,body.r42-pwa.r42-wizard .r4-wizard-footer button{min-height:44px}
+ body.r42-pwa .r43-attendance-action{display:flex;justify-content:center;padding:16px 0}
+ body.r42-pwa .r43-edit-link{display:flex;justify-content:flex-end;margin-top:8px}
+ body.r42-pwa .r43-text-link{background:none;border:0;padding:5px 0;color:#167d8d;font-size:13px;font-weight:700;min-height:32px}
+ body.r42-pwa #reflectionPanel .fill-section-head{border-bottom:1px solid var(--line);padding-bottom:10px;gap:8px;align-items:center;flex-wrap:wrap}
+ body.r42-pwa #reflectionPanel .fill-reflect{margin-top:12px;margin-bottom:12px}
+ body.r42-pwa #reflectionPanel .fill-reflect:last-child{margin-bottom:0}
+}

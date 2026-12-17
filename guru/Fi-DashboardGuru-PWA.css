@@ -2283,9 +2283,16 @@ html body.dashboard-v6{color:var(--v6-ink)!important;background:#e7f2ff!importan
 
 /* BB0108 R4.2: PWA module context. Restore global navigation automatically when closed. */
 @media(max-width:767px){
- body.r42-erph-pwa #mobile-bottom-nav,body.r42-erph-pwa #v4-profile{display:none!important}
- body.r42-erph-pwa #opr-workspace{padding-bottom:0!important;margin-bottom:0!important}
+ body.r42-erph-pwa #v4-profile{display:none!important}
+ body.r42-erph-pwa #opr-workspace{padding-bottom:var(--r43-bottom-height,calc(76px + env(safe-area-inset-bottom)))!important;margin-bottom:0!important}
  body.r42-erph-pwa #r42-erph-refresh:not([hidden]){display:grid!important;place-items:center;flex:0 0 auto;width:40px;height:40px;padding:0;border-radius:50%}
  body.r42-erph-pwa #v4-header-title{font-size:16px!important}
 }
 #r42-erph-refresh[hidden]{display:none!important}
+
+/* R4.3 — retain portal nav; reserve its actual height above iframe. */
+@media(max-width:767px){
+ body:has(#opr-workspace.is-open[data-workspace-mode="erph"]) #v4-profile{display:none!important}
+ body:has(#opr-workspace.is-open[data-workspace-mode="erph"]) #r42-erph-refresh:not([hidden]){display:grid!important;place-items:center}
+ body:has(#opr-workspace.is-open[data-workspace-mode="erph"]) #opr-workspace{padding-bottom:var(--r43-bottom-height,calc(76px + env(safe-area-inset-bottom)))!important}
+}

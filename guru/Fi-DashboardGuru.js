@@ -19,7 +19,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.3'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0108-R4.1'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
@@ -380,6 +380,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('fi-keberadaan-retry').hidden=!isError;
   }
   function openCurrentMobileModule(){
+    if(r42ErphActive()){if(!fiP03BPending)try{oprActiveFrame_()?.contentWindow?.FiERPHWorkspace?.summary?.();}catch(_){}return;}
     if(!$('opr-workspace').hidden){openOprWorkspace(oprWorkspaceMode);return;}
     if(!$('keberadaan-workspace').hidden)openKeberadaanWorkspace();
     else openKehadiranWorkspace();
@@ -795,12 +796,12 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
     fiJejakCloseQuick();closeJejakWorkspace(true);closeErphWorkspace(true);closeKehadiranWorkspace(true);closeKeberadaanWorkspace(true);closeReliefWorkspace(true);closeTugasanWorkspace(true);closeFiJadualWorkspace(true);closePengurusanMuridWorkspace(true);closeMobileMenu();
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
-    pane.setAttribute('aria-label','Ruang kerja '+oprWorkspaceTitle());frame.title=oprWorkspaceTitle();$('opr-workspace-frame').style.display=mode==='erph'?'none':'block';$('opr-erph-keepalive-frame').style.display='none';$('opr-erph-resume-status').hidden=true;if(mode==='erph')void fiP03BOpen_(frame);else frame.src=MODULES[mode].url;fiV6Header();
+    pane.dataset.workspaceMode=mode;r43ShellSync();pane.setAttribute('aria-label','Ruang kerja '+oprWorkspaceTitle());frame.title=oprWorkspaceTitle();$('opr-workspace-frame').style.display=mode==='erph'?'none':'block';$('opr-erph-keepalive-frame').style.display='none';$('opr-erph-resume-status').hidden=true;if(mode==='erph')void fiP03BOpen_(frame);else frame.src=MODULES[mode].url;fiV6Header();
   }
   function closeOprWorkspace(keepHash,forceDiscard=false){
     const pane=$('opr-workspace'),frame=oprActiveFrame_();if(!pane||pane.hidden)return;
     const parked=!forceDiscard&&oprWorkspaceMode==='erph'&&!fiP03BPending&&fiP03BPark_(frame);
-    if(oprWorkspaceMode==='erph')r42ErphDisarm();oprWorkspaceEpoch++;pane.hidden=true;pane.classList.remove('is-open');$('opr-erph-resume-status').hidden=true;
+    if(oprWorkspaceMode==='erph')r42ErphDisarm();oprWorkspaceEpoch++;pane.hidden=true;pane.classList.remove('is-open');delete pane.dataset.workspaceMode;r43ShellSync();$('opr-erph-resume-status').hidden=true;
     if(!parked){if(oprWorkspaceMode==='erph')fiP03BDrop_();frame?.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:false},location.origin);if(frame)frame.src='about:blank';}
     if(frame)frame.style.display='none';$('page-scroll').classList.remove('hidden');fiV6Header();
   }
@@ -972,12 +973,10 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   let fiV6ScheduleOpen=false,fiV6AttendanceDetail=false,fiV6SelectedClassName='',fiV8AttendanceSection='rekod';
   function fiV6Mobile(){return window.matchMedia('(max-width:767px)').matches;}
   function fiV6Header(){
+    r43ShellSync();
     fiJejakRefreshNav();
     const jejak=!$('jejak-workspace').hidden,opr=!$('opr-workspace').hidden;fiJejakHeaderMode();oprDesktopHeading(opr);
     document.body.classList.toggle('fi-v6-on-opr',opr);
-    const r42=opr&&oprWorkspaceMode==='erph'&&fiV6Mobile();
-    document.body.classList.toggle('r42-erph-pwa',r42);
-    if($('r42-erph-refresh'))$('r42-erph-refresh').hidden=!r42;
     const attendance=!$('kehadiran-workspace').hidden;
     const keberadaan=!$('keberadaan-workspace').hidden;
     const relief=!$('relief-workspace').hidden;
@@ -1020,6 +1019,23 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('page-scroll').scrollTo({top:0,behavior:'instant'});
   }
   function fiV6CloseSchedule(){fiV6ScheduleOpen=false;$('fi-v6-schedule-screen').hidden=true;fiV6Header();}
+  function r43ShellSync(){
+    const pane=$('opr-workspace'),active=!!pane&&!pane.hidden&&oprWorkspaceMode==='erph'&&fiV6Mobile();
+    document.body.classList.toggle('r42-erph-pwa',active);
+    const refresh=$('r42-erph-refresh');if(refresh)refresh.hidden=!active;
+    const title=$('v4-header-title');if(active&&title&&title.textContent!=='Smart e-RPH')title.textContent='Smart e-RPH';
+    if(active){const bar=$('mobile-bottom-nav'),h=bar?.getBoundingClientRect?.().height;
+      if(h>0)pane.style.setProperty('--r43-bottom-height',h+'px');
+    }else pane?.style.removeProperty('--r43-bottom-height');
+  }
+  let r43ExitPending=false,r43ExitReplay=false;
+  async function r43AllowExit(){
+    if(!r42ErphActive())return true;
+    if(fiP03BPending||r43ExitPending)return false;
+    const frame=oprActiveFrame_(),gen=oprWorkspaceEpoch;let ok=false;
+    try{r43ExitPending=true;const w=frame?.contentWindow?.FiERPHWorkspace;ok=w?.canLeave?await w.canLeave():false;}catch(_){}finally{r43ExitPending=false;}
+    return ok===true&&gen===oprWorkspaceEpoch&&frame===oprActiveFrame_()&&r42ErphActive();
+  }
   function r42ErphActive(){return fiV6Mobile()&&oprWorkspaceMode==='erph'&&!$('opr-workspace')?.hidden&&fiOprCanOpen();}
   function r42ErphBack(){if(!r42ErphActive())return false;if(fiP03BPending)return true;try{return oprActiveFrame_()?.contentWindow?.FiERPHWorkspace?.back?.()===true;}catch(e){return true;}}
   function r42ErphArm(){if(!r42ErphActive()||history.state?.r42Erph===true)return;try{history.pushState({...history.state,r42Erph:true},'',location.href);}catch(e){}}
@@ -1408,9 +1424,19 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       }
     });
     $('v4-back').addEventListener('click',fiV6Back);
+    document.addEventListener('click',e=>{
+      if(r43ExitReplay||!r42ErphActive())return;
+      const target=e.target.closest?.('[data-page],[data-module]');if(!target)return;
+      // Current module is handled by its own button; sidebar destinations use the exact existing handler.
+      if(target.dataset.module==='erph')return;
+      e.preventDefault();e.stopImmediatePropagation();
+      void r43AllowExit().then(ok=>{if(!ok)return;r43ExitReplay=true;try{target.click();}finally{r43ExitReplay=false;}});
+    },true);
+    if(typeof ResizeObserver==='function'){const nav=$('mobile-bottom-nav');if(nav)new ResizeObserver(r43ShellSync).observe(nav);}
+    window.addEventListener('resize',r43ShellSync);
     $('fi-bottom-jejak').addEventListener('click',fiJejakOpenQuick);
     $('jejak-workspace-frame').addEventListener('load',fiJejakSendAccess);
-    for(const id of ['opr-workspace-frame','opr-erph-keepalive-frame'])$(id).addEventListener('load',e=>{if(e.target===oprActiveFrame_()){oprSendAccess();if(r42ErphActive()&&e.target.getAttribute('src')===MODULES.erph.url)r42ErphArm();}});
+    for(const id of ['opr-workspace-frame','opr-erph-keepalive-frame'])$(id).addEventListener('load',e=>{if(e.target===oprActiveFrame_()){oprSendAccess();r43ShellSync();if(r42ErphActive()&&e.target.getAttribute('src')===MODULES.erph.url)r42ErphArm();}});
     $('r42-erph-refresh')?.addEventListener('click',()=>{if(!r42ErphActive()||fiP03BPending)return;try{oprActiveFrame_()?.contentWindow?.FiERPHWorkspace?.refresh?.();}catch(e){showInfo('Muat semula modul selepas sambungan dipulihkan.');}});
     $('fi-jejak-header-toggle').addEventListener('click',()=>{if(!fiJejakCanOpen()||!fiJejakAdminAllowed||$('jejak-workspace').hidden||fiJejakFrameTimer)return;$('jejak-workspace-frame').contentWindow?.postMessage({type:'SEMAKMUR_JEJAK_UI_MODE',mode:fiJejakMode==='live'?'dummy':'live'},location.origin);});
     $('fi-jejak-frame-retry').addEventListener('click',()=>fiJejakStartFrame(true));
@@ -2656,7 +2682,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   function isHome(){return ['opr-workspace','jejak-workspace','tugasan-workspace','fi-jadual-workspace','pengurusan-murid-workspace','erph-workspace'].every(id=>!$(id)||$(id).hidden)&&!document.body.classList.contains('fi-v6-on-schedule') && !document.body.classList.contains('fi-v6-on-attendance') && !document.body.classList.contains('fi-v6-on-relief') && !document.body.classList.contains('fi-v6-on-keberadaan');}
   function syncStatic(){
-    const title=$('v4-header-title');if(title&&isHome()&&title.textContent!=='SeMAKMUR I-System')title.textContent='SeMAKMUR I-System';
+    const title=$('v4-header-title'),pane=$('opr-workspace');
+    const erph=!!pane&&!pane.hidden&&pane.dataset.workspaceMode==='erph';
+    if(title&&erph&&title.textContent!=='Smart e-RPH')title.textContent='Smart e-RPH';
+    else if(title&&!erph&&isHome()&&title.textContent!=='SeMAKMUR I-System')title.textContent='SeMAKMUR I-System';
     const date=$('fi-v6-date-short'),v=dayLabel();if(date&&date.textContent!==v)date.textContent=v;
     const relief=$('fi-v6-relief-value');
     if(relief&&relief.textContent.trim()==='Tiada relief ditugaskan kepada saya.')relief.textContent='Anda tidak mempunyai relief hari ini.';
