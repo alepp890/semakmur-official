@@ -36,7 +36,7 @@ async function api(operation,p={}){
   if(key&&er110ReadInflight.has(key)){const r=await er110ReadInflight.get(key);if(gen!==epoch||!valid())throw Error('Konteks sesi berubah.');ok=true;return copyForm(r);}
   const task=parent.FiDashboard.oprRequest({operation,year,...p,test},uid,window);if(key)er110ReadInflight.set(key,task);
   try{const r=await task;if(gen!==epoch||!valid())throw Error('Konteks sesi berubah.');ok=true;return r;}finally{if(key&&er110ReadInflight.get(key)===task)er110ReadInflight.delete(key);}
- }finally{console.info('[ERPH-FE-BB0091]',JSON.stringify({operation,ok,ms:Date.now()-started}));}
+ }finally{console.info('[ERPH-FE-BB0091]',JSON.stringify({operation,...(operation==='erphWeek'?{kind:p.kb107PolicyOnly?'WEEK_POLICY':'WEEK_FULL'}:{}),ok,ms:Date.now()-started}));}
 }
 
 function reset(){er110StopPolicyWatch();er110ReadInflight.clear();er110ClearPolicy();er109Notes.clear();er109Pending.clear();er109BankState=null;er109BankTab='academic';er109PiState=null;er109PiRosterData=null;read90Reset();clearForms();clockAnchor=null;epoch++;runSerial++;busy=false;processClose();unlockControls();attendanceView=null;attendancePick={date:'',classId:''};pick={day:'',key:''};cache.clear();inflight.clear();cacheVersion++;clearPdf();reliefCache.clear();scopeData='';summaryDay='';dirDay='';reviewDay='';reviewFilter='';data=null;lesson=null;bankRows=[];config=null;tab='summary';syncSummaryToolbar();$('view').innerHTML='';}
@@ -242,7 +242,7 @@ async function loadWeek(force=false){
  if(!force&&hit){adoptWeek(hit.value,sc,false);if(Date.now()-hit.at>180000)fetchWeek(sc,w,key).catch(()=>{});return;}
  const r=await fetchWeek(sc,w,key,force);if(r&&weekKey()===key)adoptWeek(r,sc,true);
 }
-function changeWeek(w){if(lesson&&!fillMayLeave()){$('week').value=week;return;}clearForms();week=w;lesson=null;pick={day:'',key:''};dirDay='';reviewDay='';summaryDay='';attendanceView=null;attendancePick={date:'',classId:''};if(tab==='relief'){render();return;}const hit=cache.get(weekKey());if(hit){adoptWeek(hit.value,readScope(),false,false);summaryDay=summaryDefault();render();if(Date.now()-hit.at>180000)fetchWeek(readScope(),week,weekKey()).catch(()=>{});}else{data=null;scopeData='';syncSummaryToolbar();$('view').innerHTML='<div class="panel muted">Memuatkan minggu dipilih…</div>';run(async()=>{await loadWeek();summaryDay=summaryDefault();render();});}}
+function changeWeek(w){if(lesson&&!fillMayLeave()){$('week').value=week;return;}clearForms();week=w;lesson=null;pick={day:'',key:''};dirDay='';reviewDay='';summaryDay='';attendanceView=null;attendancePick={date:'',classId:''};if(tab==='relief'){render();return;}const hit=cache.get(weekKey());if(hit){console.info('[ERPH-PERF-R4.1]',JSON.stringify({op:'WEEK_CACHE',week:w,ageMs:Date.now()-hit.at}));adoptWeek(hit.value,readScope(),false,false);summaryDay=summaryDefault();render();if(Date.now()-hit.at>180000)fetchWeek(readScope(),week,weekKey()).catch(()=>{});}else{data=null;scopeData='';syncSummaryToolbar();$('view').innerHTML='<div class="panel muted">Memuatkan minggu dipilih…</div>';run(async()=>{await loadWeek();summaryDay=summaryDefault();render();});}}
 function switchTab(next){if(lesson&&!fillMayLeave())return;tab=next;lesson=null;if(next==='fill')pick.key='';if(['bank','settings','relief'].includes(tab)){render();return;}const hit=cache.get(weekKey());if(hit){adoptWeek(hit.value,readScope(),false,false);render();if(Date.now()-hit.at>180000)fetchWeek(readScope(),week,weekKey()).catch(()=>{});}else if(scopeData===readScope()&&data){render();}else if(['summary','fill','directory','review','attendance','relief'].includes(tab)){data=null;scopeData='';syncSummaryToolbar();$('view').innerHTML='<div class="panel muted">Memuatkan paparan…</div>';run(()=>loadWeek());}else render();
  if(tab==='attendance'&&attendancePick.classId&&!attendanceView&&!busy)run(attendanceLoad);
 }
@@ -975,7 +975,7 @@ function er109ApplyPra(i){return er110PraApply(i);}
 function renderSettings(){if(boot?.context?.admin&&!test)renderAcademicSettings();else $('view').innerHTML='';if(!test)$('view').insertAdjacentHTML('beforeend','<div class="panel"><h2>Co-teaching PI · Pembahagian murid</h2>'+button('Lihat agihan aktif','r4PiView')+(er110PiManagerUI()?button('Tetapan kumpulan PI','piSettings','primary'):'')+'</div>');}
 function er109PiDialog(){
  const d=er109PiState;if(!d)return;
- dialog('<h2>Co-teaching PI</h2><p>Agihan kumpulan disimpan dalam draf jadual operasi dan diaktifkan pada Ahad.</p><label class="field">Kelas<select id="piCfgClass">'+d.classes.map(x=>opt(x.id,x.name,er109PiRosterData?.classId||'')).join('')+'</select></label>'+button('Muat roster PI','piRoster')+'<div id="piCfgBody"></div><div id="piCfgVersions">'+d.versions.map(v=>'<p>'+esc(v.effective+' · v'+v.revision)+'</p>').join('')+'</div><label class="field">Tarikh kuat kuasa<input type="date" id="piCfgEffective"></label>'+button('Aktifkan keseluruhan draf operasi','piActivate'));
+ dialog('<h2>Co-teaching PI</h2><p>Agihan kumpulan disimpan dalam draf jadual operasi dan diaktifkan pada Ahad.</p><label class="field">Kelas<select id="piCfgClass">'+d.classes.map(x=>opt(x.id,x.name,er109PiRosterData?.classId||'')).join('')+'</select></label>'+button('Muat roster PI','piRoster')+'<div id="piCfgBody"></div><div id="piCfgVersions">'+d.versions.map(v=>'<p>'+esc(v.effective+' · v'+v.revision)+'</p>').join('')+'</div><label class="field">Tarikh kuat kuasa<input type="date" id="piCfgEffective"></label>'+button('Aktifkan agihan PI','piActivate'));
 }
 async function er109PiLoad(){er109PiState=await api('erphConfig',{piOps:'GET'});er109PiRosterData=null;er109PiDialog();}
 async function er109PiRoster(){
@@ -992,8 +992,8 @@ async function er109PiSave(){
  const v=await api('erphConfigSave',{piOps:'SAVE',expectedRevision:d.revision,piPlan:plan.pi});er109PiState={...d,...v};er109PiRosterData=null;er109PiDialog();status('Agihan PI disimpan ke draf.','info');
 }
 async function er109PiActivate(){
- const effective=$('piCfgEffective').value;if(!effective||!confirm('Aktifkan SEMUA jadual khas, guru ganti dan kumpulan PI dalam draf operasi?'))return;
- const v=await api('erphConfigSave',{piOps:'ACTIVATE',expectedRevision:er109PiState.revision,effective});er109PiState={...er109PiState,...v};er109PiDialog();status('Versi operasi diaktifkan.','info');
+ const effective=$('piCfgEffective').value;if(!effective||!confirm('Aktifkan agihan PI sahaja?'))return;
+ const v=await api('erphConfigSave',{piOps:'ACTIVATE',expectedRevision:er109PiState.revision,effective});er109PiState={...er109PiState,...v};er109PiDialog();status('Agihan PI diaktifkan.','info');
 }
 
 // BB0108 R4 — merged local bank list after confirmed CAS response; no extra forced API.
@@ -1160,6 +1160,6 @@ function renderPolicyOnly(){if(tab==='summary'||tab==='fill'&&!lesson)render();e
 if(typeof setInterval==='function')setInterval(er110PolicyFlush,2000);
 
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){er110StopPolicyWatch();return;}
- if(valid()&&!test){er110StartPolicyWatch();er110PolicyDirty=true;er110PolicyFlush();}
+ if(document.hidden)return;
+ if(valid()&&!test){er110StartPolicyWatch();const state=data&&er107Policies.get(data);if(state&&!state.pending&&!er110PolicyFresh(state))er110PolicyDirty=true;er110PolicyFlush();}
 });

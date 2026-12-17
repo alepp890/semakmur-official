@@ -35,7 +35,7 @@ let user=null,auth=null,db=null,roles=[],stop=null,rows=[],report=null,staff=[],
 let fiStudioMarkAuthReady;
 let r5Epoch=0,r5Watch=0,r5Uid,r5ScheduleReady=false;
 function r5Log(op,source,start){console.info('[RELIEF-PERF-R5]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
-function r5Clear(){++r5Epoch;++r5Watch;if(stop)stop();stop=null;user=null;roles=[];staff=[];report=null;rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;fiStudioRosterPromise=null;staffLoading=false;}
+function r5Clear(){r110Allowed=false;r110State=null;r110Draft=[];r110Leaves=[];++r5Epoch;++r5Watch;if(stop)stop();stop=null;user=null;roles=[];staff=[];report=null;rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;fiStudioRosterPromise=null;staffLoading=false;}
 function r5ResponseSource(source,target){try{let w=source;for(let i=0;w&&i<6;i++){if(w===target)return true;const p=w.parent;if(p===w)break;w=p;}}catch(_){}return false;}
 
 let fiStudioRosterPromise=null;
@@ -187,7 +187,7 @@ async function api(action,rest={}){
    if(e.data.nonce!==nonce||done||!r5ResponseSource(e.source,iframe.contentWindow))return;
    done=true;finish();if(epoch!==r5Epoch||uid!==user?.uid||uid!==auth?.currentUser?.uid)return reject(Error('Sesi berubah.'));r5Log(action,e.data.ok?'API_CONFIRMED':'API_HOLD',started);e.data.ok?resolve(e.data):reject(Error(e.data.error||'Permintaan gagal'));
   }
-  const timer=setTimeout(()=>{if(!done){done=true;finish();reject(Error('Tiada respons backend untuk '+action+'. Permintaan mungkin masih diproses; semak Apps Script > Executions, deployment /exec dan Console sebelum mengulang.'))}},90000);
+  const timer=setTimeout(()=>{if(!done){done=true;finish();reject(Error('Tiada respons backend untuk '+action+'. Permintaan mungkin masih diproses; semak Apps Script > Executions, deployment /exec dan Console sebelum mengulang.'))}},action==='fiJW'?360000:90000);
   window.addEventListener('message',received);document.body.append(iframe,form);form.submit();
  });
 }
@@ -301,6 +301,7 @@ async function start(){const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.p
    $('account').textContent=profile.data().profile?.namaSamaran||u.email;
    $('tab-statistik').hidden=!roles.some(r=>['GPK','GB','ADMIN_SISTEM'].includes(r));
    $('tab-makmal').hidden=!roles.includes('ADMIN_SISTEM');
+   const job=profile.data().profile?.jawatan||'';r110Allowed=roles.includes('ADMIN_SISTEM')||roles.includes('GB')&&/^(GB|Guru Besar)$/i.test(job)||roles.includes('GPK')&&/^GPK Pentadbiran$/i.test(job);$('tab-tetap').hidden=!r110Allowed;
    $('relief55-backup-now').hidden=!roles.includes('ADMIN_SISTEM');
    $('relief55-check-ops').hidden=!roles.includes('ADMIN_SISTEM');
    // V5.5.3: Jangan lancar panggilan Apps Script tambahan ketika Makmal membaca data.
@@ -995,3 +996,37 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 ;
 
 window.addEventListener('pagehide',()=>r5Clear());window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+
+// R4.1: Relief operations editor; existing FI-JW manager endpoint, trusted origin + nonce + UID.
+let r110Allowed=false,r110Scope='RELIEF_TETAP',r110State=null,r110Draft=[],r110Leaves=[],r110Busy=false;
+const r110El=k=>$('r110-'+k);
+function r110Status(t){r110El('status').textContent=t;}
+function r110Dirty(){return !!r110State&&JSON.stringify(r110Draft)!==JSON.stringify(r110State.draft.covers);}
+function r110Role(){return r110Allowed&&user?.uid&&auth?.currentUser?.uid===user.uid;}
+async function r110Api(action,data={}){
+ if(!r110Role())throw Error('Akses pengurusan tidak disahkan.');
+ const r=await api('fiJW',{jwAction:action,request:{action,data}});
+ if(r.success!==true)throw Error(r.error||'Permintaan tidak disahkan.');return r;
+}
+async function r110Run(fn){if(r110Busy||!r110Role())return;r110Busy=true;r110Status('Memproses…');try{await fn();}catch(e){r110Status(e.message||'Permintaan belum disahkan. Muat semula sebelum mengulang.');}finally{r110Busy=false;}}
+function r110Render(){
+ const host=r110El('rows');host.replaceChildren();if(!r110State){host.textContent='Muat draf rasmi.';return;}
+ if(!r110Draft.length){host.textContent='Tiada rekod dalam draf subtab ini.';return;}
+ const name=id=>r110State.staff?.find(t=>t.id===id)?.name||id;
+ const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');
+ for(const t of ['Guru asal','Guru ganti','Tempoh','Tanggungjawab','Waktu','Tindakan']){const th=document.createElement('th');th.textContent=t;tr.append(th);}head.append(tr);table.append(head);const body=document.createElement('tbody');
+ r110Draft.forEach((x,i)=>{const tr=document.createElement('tr');for(const t of [name(x.originalId),name(x.teacherId),x.from+' – '+x.to,x.mode==='TEMP'?'Ambil alih jadual':x.mode==='FIXED'?'RPH sendiri':'Catatan relief',(x.slots||[]).length||'Jadual guru asal']){const td=document.createElement('td');td.textContent=t;tr.append(td);}const td=document.createElement('td'),btn=document.createElement('button');btn.type='button';btn.className='btn muted';btn.textContent='Buang';btn.onclick=()=>{if(!r110Busy&&r110Role()&&confirm('Buang daripada draf?')){r110Draft.splice(i,1);r110Render();r110Status('Draf berubah. Simpan versi sebelum aktifkan.');}};td.append(btn);tr.append(td);body.append(tr);});table.append(body);host.append(table);
+}
+function r110Adopt(r,initial=false){r110State={...r110State,...r};r110Draft=JSON.parse(JSON.stringify(r.draft.covers||[]));if(initial){r110El('temp').replaceChildren(new Option('Pilih guru sementara',''),...(r.staff||[]).filter(t=>/guru/i.test(t.category)).map(t=>new Option(t.name,t.id)));}r110Render();r110Status('Draf versi '+r.revision+(r.activeEffective?' · Versi aktif '+r.activeEffective:''));}
+function r110Load(){return r110Run(async()=>{if(r110Dirty()&&!confirm('Buang pindaan draf yang belum disimpan?')){r110Status('Pindaan draf dikekalkan.');return;}r110Adopt(await r110Api('fiJW108Get',{scope:r110Scope}),true);});}
+function r110Tab(scope){if(r110Busy||!r110Role())return;if(r110Dirty()&&!confirm('Buang pindaan draf yang belum disimpan?'))return;r110Scope=scope;r110State=null;r110Draft=[];r110Leaves=[];r110El('leave').replaceChildren(new Option('Muat rekod cuti',''));r110El('original').value='';r110El('from').value='';r110El('to').value='';r110El('title').textContent=scope==='RELIEF_TETAP'?'Relief Tetap':'Guru Sementara';r110El('fixed-fields').hidden=scope!=='RELIEF_TETAP';r110El('temp-fields').hidden=scope!=='GURU_SEMENTARA';r110El('tab-fixed').classList.toggle('muted',scope!=='RELIEF_TETAP');r110El('tab-temp').classList.toggle('muted',scope!=='GURU_SEMENTARA');r110Render();r110Load();}
+function r110Leave(){const l=r110Leaves.find(x=>x.id===r110El('leave').value);if(!l){r110El('original').value='';return;}r110El('original').value=r110State?.staff?.find(t=>t.id===l.staffId)?.name||l.staffId;r110El('from').value=l.from;r110El('to').value=l.to;}
+function r110Input(){const l=r110Leaves.find(x=>x.id===r110El('leave').value),from=r110El('from').value,to=r110El('to').value;if(!r110State||!l||!from||!to||from<l.from||to>l.to||from>to)throw Error('Pilih rekod cuti dan tempoh yang sah.');return {originalId:l.staffId,leaveId:l.id,from,to};}
+document.getElementById('tab-tetap').addEventListener('click',()=>{if(!r110State&&r110Role())r110Tab(r110Scope);});
+r110El('tab-fixed').onclick=()=>r110Tab('RELIEF_TETAP');r110El('tab-temp').onclick=()=>r110Tab('GURU_SEMENTARA');r110El('load').onclick=r110Load;
+r110El('leaves').onclick=()=>r110Run(async()=>{if(!r110State)throw Error('Muat draf rasmi dahulu.');const r=await r110Api('fiJW108Leaves');r110Leaves=r.leaves||[];r110El('leave').replaceChildren(new Option('Pilih rekod cuti',''),...r110Leaves.map(l=>new Option((r110State.staff?.find(t=>t.id===l.staffId)?.name||l.staffId)+' · '+l.from+' – '+l.to,l.id)));r110Status('Rekod cuti aktif dimuatkan.');});
+r110El('leave').onchange=r110Leave;
+r110El('propose').onclick=()=>r110Run(async()=>{if(r110Scope!=='RELIEF_TETAP')return;const p=r110Input(),capMinutes=Number(r110El('cap').value);if(!Number.isInteger(capMinutes)||capMinutes<30||capMinutes>360)throw Error('Had minit mesti 30–360.');const r=await r110Api('fiJW108Propose',{...p,capMinutes,responsibility:r110El('responsibility').value});if(!Array.isArray(r.covers)||r.covers.some(x=>!['FIXED','RECURRING'].includes(x.mode)))throw Error('Cadangan tidak sah.');const map=new Map(r110Draft.map(x=>[x.id,x]));for(const x of r.covers)map.set(x.id,x);r110Draft=[...map.values()];r110Render();r110Status(r.assigned+' slot dicadangkan; '+r.unassigned+' kekal relief harian. Simpan versi selepas semakan.');});
+r110El('add-temp').onclick=()=>r110Run(async()=>{if(r110Scope!=='GURU_SEMENTARA')return;const p=r110Input(),teacherId=r110El('temp').value;if(!teacherId||teacherId===p.originalId)throw Error('Pilih guru sementara yang berbeza.');const x={id:'temp-'+p.leaveId+'-'+teacherId,mode:'TEMP',teacherId,...p};r110Draft=[...r110Draft.filter(y=>y.id!==x.id),x];r110Render();r110Status('Pertukaran ditambah ke draf.');});
+r110El('save').onclick=()=>r110Run(async()=>{if(!r110State)throw Error('Muat draf rasmi dahulu.');r110Adopt(await r110Api('fiJW108Save',{expectedRevision:r110State.revision,scope:r110Scope,rows:r110Draft}));});
+r110El('activate').onclick=()=>r110Run(async()=>{if(!r110State||r110Dirty())throw Error('Simpan versi subtab ini dahulu.');const effective=r110El('effective').value;if(!effective)throw Error('Pilih tarikh kuat kuasa Ahad.');if(!confirm('Aktifkan '+r110El('title').textContent+' sahaja mulai '+effective+'?')){r110Status('Pengaktifan dibatalkan.');return;}r110Adopt(await r110Api('fiJW108Activate',{expectedRevision:r110State.revision,scope:r110Scope,effective}));});
