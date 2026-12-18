@@ -104,3 +104,66 @@
 @media screen and (min-width:768px) and (max-width:1050px){
 .koku-info-grid,.koku-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* BB0111 R5 — Smart e-RPH directory and numbered panels; PWA square nav is independent. */
+@media screen{
+.koku-dir.directory-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:14px;align-items:start}
+.koku-dir .directory-tree,.koku-dir .directory-preview{min-width:0}
+.koku-dir .dir-list{margin-top:12px;max-height:70vh;overflow:auto;padding-right:4px}
+.dir-category{margin:0 0 7px}.dir-unit{margin:4px 0 4px 12px}
+.koku-dir button.dir-folder,.koku-dir button.dir-file{width:100%;min-width:0;display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;background:#fff;color:#071b2b;border:1px solid #d8e2e5;padding:8px 10px;border-radius:8px}
+.koku-dir button.dir-component{background:#f3f6f7;font-weight:800}
+.koku-dir button.dir-file{margin:4px 0;padding:9px 10px}
+.koku-dir button.dir-file>span:first-child,.koku-dir button.dir-file>small{display:block}
+.koku-dir button.dir-file.on{background:#e5f5f1;color:#115e59;border-color:#a7d8ce}
+.dir-preview-toolbar{margin-bottom:12px;gap:8px}.koku-dir .print-paper{box-sizing:border-box;width:100%;max-width:210mm;min-width:0;overflow-wrap:anywhere}
+.koku-component-progress{padding:12px}.koku-component-progress progress{width:100%;height:12px;accent-color:#167d8d;margin-top:8px}
+.koku-metrics-overview>h3,.koku-action-list>h3{margin:0 0 10px}
+.koku-readonly{margin-bottom:12px}.koku-info-field{min-width:0;overflow-wrap:anywhere}
+}
+@media screen and (max-width:767px){
+.pwa-workspace{min-width:0;width:100%;overflow-wrap:anywhere}
+.pwa-workspace .fi-pwa-square-nav{display:flex!important;margin:0 0 14px!important;gap:6px!important;padding:0!important;overflow:visible!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.pwa-workspace .fi-pwa-square-nav>button.fi-pwa-square{border:1px solid #d7e5f7!important;background:#f2f7ff!important;color:#315b86!important;box-shadow:none!important;font-size:13px!important}
+.pwa-workspace .fi-pwa-square-nav>button.fi-pwa-square.on{background:linear-gradient(120deg,#168ec8,#245cb4)!important;color:white!important;border-color:#1e71b3!important;box-shadow:0 3px 9px #225ca025!important}
+.pwa-workspace .koku-mobile-tools{display:flex;justify-content:flex-end;margin-bottom:12px}
+.pwa-workspace .koku-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.pwa-workspace .koku-info-field{background:#f7faff;border:1px solid #dce7f5;border-radius:9px;padding:8px 9px;line-height:1.45}
+.pwa-workspace .koku-info-field small{display:block;margin-bottom:3px;color:#607e9a}
+.pwa-workspace .koku-panel-head{border-bottom:1px solid #dce7f5;margin-bottom:12px;padding-bottom:9px}
+.pwa-workspace .koku-panel-head h3{font-size:14px;font-weight:800}
+.pwa-workspace .koku-form-heading{margin:0 0 11px}
+.pwa-workspace .koku-personal-pick{margin-bottom:13px}
+.pwa-workspace .koku-report-field{border-bottom:1px solid #dce7f5;margin-bottom:12px;padding-bottom:12px}
+.pwa-workspace .koku-report-field:last-child{border:0;margin-bottom:0;padding-bottom:0}
+.pwa-workspace .koku-report-field .section{margin:6px 0}
+.pwa-workspace .koku-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.pwa-workspace button.koku-metric{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:white!important;color:#183e73!important;min-width:0;min-height:72px;text-align:left;padding:12px;border:1px solid #dce7f5!important;border-radius:13px}
+.pwa-workspace button.koku-metric b{font-size:21px;line-height:1.2}
+.pwa-workspace .koku-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.pwa-workspace .koku-filters label{min-width:0;overflow-wrap:anywhere}
+.pwa-workspace .koku-filters select{display:block;width:100%;margin-top:4px}
+.pwa-workspace .koku-action-list .koku-category{border:0;margin-top:10px;overflow:visible}
+.pwa-workspace .koku-action-list .category-heading{border:0;background:transparent;padding:6px 0}
+.pwa-workspace .koku-dir.directory-layout{display:block}
+.pwa-workspace .koku-dir:not(.dir-mobile-preview) .directory-preview{display:none}
+.pwa-workspace .koku-dir.dir-mobile-preview .directory-tree{display:none}
+.pwa-workspace .koku-dir .dir-list{max-height:none}
+.pwa-workspace .koku-dir button.dir-folder,.pwa-workspace .koku-dir button.dir-file{background:white!important;color:#315b86!important;border:1px solid #dce7f5!important}
+.pwa-workspace .koku-dir button.dir-component{background:#eaf3ff!important}
+.pwa-workspace .koku-dir .print-paper{padding:10px}
+.pwa-workspace .koku-dir .print-head{grid-template-columns:42px minmax(0,1fr) auto}
+.pwa-workspace .koku-dir .print-info{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pwa-workspace .koku-dir .print-paper .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{
+.koku-dir.directory-layout{display:block!important}
+.koku-dir .directory-tree{display:none!important}
+.koku-dir .directory-preview{display:block!important;width:100%!important}
+.koku-dir .print-paper{width:100%;max-width:none}
+}
+@media screen and (max-width:767px){
+.pwa-workspace .koku-dir button.dir-file.on{background:#e7f1fd!important;color:#194d88!important;border-color:#73a8e1!important}
+.pwa-workspace .numbered{grid-template-columns:20px minmax(0,1fr) auto;gap:6px}
+.pwa-workspace .numbered textarea{min-width:0}
+}
