@@ -66,3 +66,41 @@
 @media print{.annual-paper .print-head{grid-template-columns:16mm 1fr}.annual-section{break-inside:avoid}.annual-section h3{break-after:avoid}.annual-body ol{margin:3px 0 7px;padding-left:20px}.annual-paper{font-size:10pt}.preview-active #koku::before{content:'DATA CONTOH — PRATONTON';display:block;color:#854b0b;text-align:center;font-weight:bold;margin-bottom:5mm}}
 
 @media screen{.home-refresh{justify-content:flex-end;margin-top:12px}}
+
+/* BB0111 R4 — component sections; desktop form uses Smart e-RPH panel tokens. */
+@media screen {
+.koku-category{margin-top:18px;border:1px solid #d8e2e5;border-radius:10px;overflow:hidden;min-width:0}
+.koku-category .category-heading{margin:0;padding:10px 12px;background:#f3f6f7;color:#071b2b;font-size:13px;font-weight:750;border-bottom:1px solid #d8e2e5}
+.koku-category .tablewrap{border:0;border-radius:0;margin:0}
+}
+@media screen and (min-width:768px){
+.desk-workspace{font:500 13px/1.6 "Plus Jakarta Sans",Arial,sans-serif;--line:#d8e2e5;--bg:#f3f6f7}
+.desk-workspace .koku-form-heading{margin-bottom:14px}
+.desk-workspace .koku-desktop-form h2{font-size:17px;font-weight:800}
+.desk-workspace .koku-panel{padding:16px;border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #071b2b08}
+.koku-panel-head{padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:13px}
+.desk-workspace .koku-panel-head h3{font-size:14px;font-weight:800}
+.koku-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.koku-info-field{border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:0;background:#f8fafb;overflow-wrap:anywhere}
+.koku-info-field small{display:block;color:#536771;font-weight:600;margin-bottom:3px}
+.koku-info-field b{font-size:13px;font-weight:700}
+.desk-workspace .koku-panel .stats{margin:0 0 12px}
+.koku-inline-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.desk-workspace .koku-inline-actions button,.desk-workspace .footer-actions button{width:auto;flex:0 0 auto;min-height:38px}
+.desk-workspace .footer-actions{justify-content:flex-end;position:static;background:transparent;padding:0 0 12px;flex-wrap:wrap}
+.desk-workspace .footer-actions button[data-act="back"]{margin-right:auto}
+.koku-report-field{padding:13px 0;border-bottom:1px solid var(--line)}
+.koku-report-field:last-child{border-bottom:0;padding-bottom:0}
+.desk-workspace .koku-report-field h3,.desk-workspace .field label{font-size:13px;font-weight:700;color:#071b2b}
+.koku-report-field .section{margin:8px 0}
+.desk-workspace .numbered{grid-template-columns:25px minmax(0,1fr) auto;gap:8px}
+.desk-workspace textarea{font:500 13px/1.65 "Plus Jakarta Sans",Arial,sans-serif;min-height:78px;padding:9px 12px;border-radius:8px}
+.koku-photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.koku-photo-grid .photo{padding:10px;overflow-wrap:anywhere}
+.koku-photo-grid .photo>small{display:block; margin-bottom:7px;font-weight:700}
+.koku-photo-grid .photo label{margin-top:8px}
+.koku-photo-grid .photo input[type=file]{min-width:0;width:100%;font-size:12px;padding:5px}
+}
+@media screen and (min-width:768px) and (max-width:1050px){
+.koku-info-grid,.koku-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
