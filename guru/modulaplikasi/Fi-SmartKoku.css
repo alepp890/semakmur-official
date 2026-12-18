@@ -4,3 +4,42 @@
 @media print{:root,body{background:white!important;color:#182e46!important;margin:0!important;padding:0!important}#koku>.shell{padding:0;max-width:none}.no-print,dialog{display:none!important}.print-paper{width:100%;max-width:none;border:none;padding:0;margin:0;font-size:10pt;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-head{grid-template-columns:16mm 1fr 30mm}.print-head img{max-width:15mm;max-height:17mm}.print-head h1{font-size:15pt}.print-info{font-size:9.5pt}.print-section h3{font-size:10pt}.print-section{break-inside:auto}.print-section li{break-inside:avoid}.print-photos figure{break-inside:avoid}.print-photos img,.print-placeholder{height:26mm}.print-footer img{max-height:10mm}.print-approval{font-size:9pt}}
 
 @media print{.print-long>.two{display:block}.print-long .print-section{break-inside:auto}.print-long .print-section h3{break-after:avoid}.print-long .print-photos{display:block;columns:2}.print-long .print-photos figure{margin-bottom:6px}}
+
+/* BB0111 R2: Desktop workspace aligned with Smart e-RPH. Print and ordinary PWA cards retain their original rules. */
+@media screen {
+.desk-workspace{--ink:#071b2b;--muted:#526576;--line:#e2e8f0;--bg:#f3f5f7;--accent:#167d8d;--soft:#e5f5f1;--navy:#071b2b;max-width:none;padding:20px 24px;color:var(--ink);font-size:13px;line-height:1.6}
+.desk-workspace .koku-top{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap}
+.desk-workspace .main-tabs{border:0;padding:0;margin:0;gap:4px;flex:1;min-width:0;flex-wrap:wrap}
+.desk-workspace .main-tabs button{border:0;background:transparent;color:#536476;font-size:13px;font-weight:700;padding:10px 13px;min-height:40px;white-space:nowrap}
+.desk-workspace .main-tabs button.on{background:#e5f5f1;color:#115e59;box-shadow:inset 0 -2px #0f766e;border-radius:9px}
+.desk-workspace button{min-height:38px;padding:8px 13px;border-radius:8px;font-weight:700}
+.desk-workspace input,.desk-workspace select{min-height:38px;padding:7px 10px;font-size:13px;border-radius:8px}
+.desk-workspace .koku-top-actions select{width:auto}.desk-workspace .card{border-color:#e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px}
+.desk-workspace h3{font-size:15px;font-weight:750}.desk-workspace small{font-size:12px}
+.desk-workspace .koku-filters{display:flex;align-items:end;gap:12px;margin:0 0 16px}
+.desk-workspace .koku-filters label{margin:0;width:auto;min-width:160px;flex:0 1 240px}
+.desk-workspace .koku-filters select{display:block;margin-top:5px;width:100%}
+.desk-workspace .card>.koku-filters{margin-top:12px}
+.desk-workspace .koku-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.desk-workspace button.koku-metric{background:white;color:var(--ink);border:1px solid var(--line);text-align:left;min-height:84px;padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px}
+.desk-workspace .koku-metric:hover{border-color:#167d8d;background:#f8fdfc}
+.desk-workspace .koku-metric b{font-size:22px;color:#115e59;line-height:1.25}
+.desk-workspace .koku-coords{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0}
+.desk-workspace .koku-coords>div{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.desk-workspace .koku-coords>div>small{display:block;font-weight:650;margin-bottom:4px}
+.desk-workspace .koku-segment{gap:5px}.desk-workspace .koku-segment .on{background:#e5f5f1;color:#115e59;border-color:#a7d8ce}
+.desk-workspace .tablewrap{margin-top:12px;border:1px solid var(--line);border-radius:8px}
+.desk-workspace table{font-size:13px;line-height:1.6}.desk-workspace th{background:#f8fafc;color:#526576;font-weight:700}
+.desk-workspace th,.desk-workspace td{padding:11px 12px;vertical-align:middle}
+.desk-workspace tr:last-child td{border-bottom:0}.desk-workspace tbody tr:hover{background:#f8fafc}
+.desk-workspace .koku-meeting-table table{min-width:700px}.desk-workspace .badge{display:inline-block;padding:3px 8px;font-size:12px;line-height:1.45}
+.desk-workspace .koku-detail-back{margin:0 0 12px}.desk-workspace .empty{padding:24px 12px}
+}
+@media screen and (max-width:767px){
+.desk-workspace{padding:13px}.desk-workspace .koku-top{display:block;gap:8px;padding-bottom:12px;margin-bottom:14px}
+.desk-workspace .main-tabs{flex-wrap:wrap;gap:4px}.desk-workspace .main-tabs button{font-size:12px;padding:8px 5px;flex:1 1 25%;white-space:normal}
+.desk-workspace .koku-top-actions{justify-content:flex-end;margin-top:10px}.desk-workspace .koku-filters{gap:8px}
+.desk-workspace .koku-filters label{flex:1 1 125px;min-width:0}.desk-workspace .card{padding:12px}
+.desk-workspace .koku-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.desk-workspace .koku-metric b{font-size:19px}
+}
