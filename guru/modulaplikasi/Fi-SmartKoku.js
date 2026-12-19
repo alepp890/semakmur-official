@@ -100,11 +100,13 @@ function home(){const own=ownUnits().slice().sort((a,b)=>C.indexOf(a.component)-
 const desktop=()=>window.matchMedia?.('(min-width:768px)')?.matches===true;
 const oversight=()=>!!(boot?.actor.monitor||boot?.actor.components?.length);
 const mainUI=()=>desktop()||oversight();
-const ownUnits=()=>boot.units.filter(u=>u.adviser&&!boot.actor.gpk&&!boot.actor.gb);
+const ownUnit=u=>!!(u?.adviser||u?.ownPlanned)&&!boot.actor.gpk&&!boot.actor.gb;
+const ownUnits=()=>boot.units.filter(ownUnit);
+const plannedNotice=u=>u?.ownPlanned&&!u.adviser?empty("Pelantikan sesi ini belum berkuat kuasa: "+u.ownEffective+". Kehadiran dan laporan dikunci sehingga tarikh kuat kuasa dan perjumpaan bermula."):"";
 const managementUnits=()=>boot.actor.monitor?boot.units:boot.units.filter(u=>u.review&&boot.actor.components.includes(u.component));
 const personalMode=()=>canFill()&&ownUnits().length>0;
 const activeUnits=()=>deskTab==='Tindakan & Makluman'?managementUnits():personalMode()?ownUnits():managementUnits();
-const canFill=()=>!boot.actor.gpk&&!boot.actor.gb&&(!boot.actor.monitor||ownUnits().length>0);
+const canFill=()=>!boot.actor.gpk&&!boot.actor.gb&&ownUnits().length>0;
 const mainTabs=()=>['Ringkasan',...(canFill()?['Isi Laporan']:[]),'Direktori',...(oversight()?['Tindakan & Makluman']:[]),...(desktop()&&boot.actor.manage?['Tetapan']:[])];
 const started=['NO_ATTENDANCE','NO_REPORT','DRAFT','RETURNED','REVIEW','APPROVAL','APPROVED'];
 const pending=['NO_ATTENDANCE','NO_REPORT','DRAFT','RETURNED','REVIEW','APPROVAL'];
@@ -133,7 +135,7 @@ function categoryGroups(items,key,body){
  return C.map(c=>{const list=items.filter(x=>key(x)===c);return list.length?'<section class="koku-category" data-component="'+c+'"><h4 class="category-heading">'+esc(L[c])+'</h4>'+body(list)+'</section>':'';}).join('');
 }
 function groupedMeetings(rows){return categoryGroups(rows,x=>x.u.component,list=>meetingTable(list,true));}
-function meetingTable(rows,grouped=false){if(!rows.length)return empty('Tiada rekod untuk paparan ini.');return table(['Unit','Perjumpaan / Tarikh','Aktiviti','Kehadiran','Status','Tindakan'],rows.slice().sort((a,b)=>(b.m.snapshot.event?.date||'').localeCompare(a.m.snapshot.event?.date||'')||b.m.n-a.m.n||a.u.name.localeCompare(b.u.name)).map(({u,m})=>'<tr><td><b>'+esc(u.name)+'</b>'+(grouped?'':'<br><small>'+esc(L[u.component])+'</small>')+'</td><td><b>Perjumpaan '+i2(m.n)+'</b>'+ (current(m)?' <span class="badge">Semasa</span>':'')+'<br><small>'+dateOnly(m.snapshot.event)+'</small></td><td>'+esc(m.snapshot.plan||'—')+'</td><td>'+ (m.attendance&&m.stats?esc(m.stats.hadir+'/'+m.stats.total+' ('+m.stats.percent+'%)'):'—')+'</td><td>'+badge(m.status)+'</td><td>'+action('meeting',m.status==='APPROVED'?'Lihat laporan':m.status==='REVIEW'&&u.review?'Semak':m.status==='APPROVAL'&&boot.actor.gpk?'Sahkan':'Buka','secondary','data-unit="'+esc(u.id)+'" data-value="'+m.n+'"')+'</td></tr>'),'koku-meeting-table');}
+function meetingTable(rows,grouped=false){if(!rows.length)return empty('Tiada rekod untuk paparan ini.');return table(['Unit','Perjumpaan / Tarikh','Aktiviti','Kehadiran','Status','Tindakan'],rows.slice().sort((a,b)=>(b.m.snapshot.event?.date||'').localeCompare(a.m.snapshot.event?.date||'')||b.m.n-a.m.n||a.u.name.localeCompare(b.u.name)).map(({u,m})=>'<tr><td><b>'+esc(u.name)+'</b>'+(grouped?'':'<br><small>'+esc(L[u.component])+'</small>')+'</td><td><b>Perjumpaan '+i2(m.n)+'</b>'+ (current(m)?' <span class="badge">Semasa</span>':'')+'<br><small>'+dateOnly(m.snapshot.event)+'</small></td><td>'+esc(m.snapshot.plan||'—')+'</td><td>'+ (m.attendance&&m.stats?esc(m.stats.hadir+'/'+m.stats.total+' ('+m.stats.percent+'%)'):'—')+'</td><td>'+badge(m.status)+'</td><td>'+action('meeting',m.status==='APPROVED'?'Lihat laporan':m.status==='REVIEW'&&u.review?'Semak':m.status==='APPROVAL'&&boot.actor.gpk?'Sahkan':'Buka','secondary','data-unit="'+esc(u.id)+'" data-value="'+m.n+'"'+(u.ownPlanned&&!u.adviser&&deskTab!=='Tindakan & Makluman'?' disabled':''))+'</td></tr>'),'koku-meeting-table');}
 function ownPicker(){
  const own=ownUnits();if(!own.length)return null;
  if(!own.some(u=>u.id===deskFillUnit))deskFillUnit=own[0].id;
@@ -143,7 +145,7 @@ function unitOptions(units,selected){return C.map(c=>{const list=units.filter(u=
 function ownPickerHtml(u){return '<div class="koku-personal-pick no-print"><label for="personalUnit">Unit saya</label><select id="personalUnit">'+unitOptions(ownUnits(),u.id)+'</select></div>';}
 function fillPicker(units,selected,selectId='deskFillUnit',meetingId='deskFillMeeting'){
  const u=units.find(x=>x.id===selected);
- return '<section class="card"><h3>Pilih perjumpaan</h3><div class="koku-filters row">'+(selectId==='deskFillUnit'?'<label>Unit<select id="'+selectId+'">'+opt('','Pilih unit',selected)+unitOptions(units,selected)+'</select></label>':'')+'<label>Perjumpaan<select id="'+meetingId+'" '+(!u?'disabled':'')+'>'+opt('','Pilih perjumpaan','')+(u?.meetings||[]).filter(m=>m.status!=='UNMAPPED').map(m=>opt(m.n,'Perjumpaan '+i2(m.n)+' · '+S[m.status],'')).join('')+'</select></label></div></section>';
+ return '<section class="card"><h3>Pilih perjumpaan</h3><div class="koku-filters row">'+(selectId==='deskFillUnit'?'<label>Unit<select id="'+selectId+'">'+opt('','Pilih unit',selected)+unitOptions(units,selected)+'</select></label>':'')+'<label>Perjumpaan<select id="'+meetingId+'" '+(!u||u.ownPlanned&&!u.adviser?'disabled':'')+'>'+opt('','Pilih perjumpaan','')+(u?.meetings||[]).filter(m=>m.status!=='UNMAPPED').map(m=>opt(m.n,'Perjumpaan '+i2(m.n)+' · '+S[m.status],'')).join('')+'</select></label></div>'+plannedNotice(u)+'</section>';
 }
 function componentMetrics(units){
  return C.map(c=>{const list=units.filter(u=>u.component===c),rows=list.flatMap(u=>u.meetings.map(m=>({u,m}))).filter(x=>started.includes(x.m.status)),n=rows.length,done=rows.filter(x=>x.m.status==='APPROVED').length;
@@ -194,7 +196,7 @@ function restrictDetail(){if(detail&&(boot.actor.gpk||boot.actor.gb))detail.canE
 function meetingCard(m,u=unit,own=false,management=false){
  const e=m.snapshot.event,personal=(own||page==='unit'&&u.id===unit?.id)&&!management&&u.adviser&&!boot.actor.gpk&&!boot.actor.gb;
  const attrs='data-unit="'+esc(u.id)+'" data-value="'+m.n+'"',editable=['NO_ATTENDANCE','NO_REPORT','DRAFT','RETURNED'].includes(m.status),canAttend=editable||m.attendance;
- let buttons=personal?(m.status==='APPROVED'?action('meetingReport','Lihat laporan','secondary',attrs):'<div class="two">'+action('meetingAtt',m.attendance?'Kehadiran':'Isi kehadiran','secondary',attrs+(!canAttend?' disabled':''))+action('meetingReport','Laporan','',attrs+(!m.attendance?' disabled':''))+'</div>'):action('meeting',m.status==='REVIEW'&&u.review?'Semak':m.status==='APPROVAL'&&boot.actor.gpk?'Sahkan':m.status==='APPROVED'?'Lihat laporan':'Buka','secondary',attrs);
+ let buttons=u.ownPlanned&&!u.adviser&&!management?plannedNotice(u):personal?(m.status==='APPROVED'?action('meetingReport','Lihat laporan','secondary',attrs):'<div class="two">'+action('meetingAtt',m.attendance?'Kehadiran':'Isi kehadiran','secondary',attrs+(!canAttend?' disabled':''))+action('meetingReport','Laporan','',attrs+(!m.attendance?' disabled':''))+'</div>'):action('meeting',m.status==='REVIEW'&&u.review?'Semak':m.status==='APPROVAL'&&boot.actor.gpk?'Sahkan':m.status==='APPROVED'?'Lihat laporan':'Buka','secondary',attrs);
  const active=current(m);
  return '<div class="card meeting meeting-v3'+(active?' meeting-current':'')+'"><div class="row between"><h3>Perjumpaan '+i2(m.n)+(active?' · Semasa':'')+'</h3>'+badge(m.status)+'</div>'+(management?'<b class="koku-unit-label">'+esc(u.name)+'</b>':'')+'<div><p>'+dateOnly(e)+'</p>'+(planText(m.snapshot)?'<p class="muted">'+esc(planText(m.snapshot))+'</p>':'')+'</div><div class="row between meeting-att"><small>Kehadiran</small><b>'+(m.stats?esc(m.stats.hadir+'/'+m.stats.total+' ('+m.stats.percent+'%)'):'Belum diisi')+'</b></div>'+buttons+'</div>';
 }
@@ -311,7 +313,7 @@ async function loadBoot(){
  if(!mainTabs().includes(deskTab)){deskTab='Ringkasan';page='home';config=roster=detail=unit=recordEdit=att=null;dirty=false;}
  if(deskFillUnit&&!ownUnits().some(u=>u.id===deskFillUnit))deskFillUnit='';
  if(unit&&!getUnit(unit.id)){unit=detail=recordEdit=att=null;page='home';tab=deskTab='Ringkasan';dirty=false;}
- else if(unit){unit=getUnit(unit.id);if(!mainUI()&&!unit.adviser){unit=detail=recordEdit=att=null;page='home';tab=deskTab='Ringkasan';dirty=false;}}
+ else if(unit){unit=getUnit(unit.id);if(!mainUI()&&!ownUnit(unit)){unit=detail=recordEdit=att=null;page='home';tab=deskTab='Ringkasan';dirty=false;}}
  if(dirData&&!directoryMatch(dirData.id,dirData.n,dirData.d.revision))clearDirectory();
  render();
 }
@@ -329,7 +331,7 @@ function syncUnit(u){const i=boot.units.findIndex(x=>x.id===u.id);if(i>=0)boot.u
 async function openUnit(id,force=false){
  if(!ownUnits().some(u=>u.id===id))throw Error('Unit penasihat tidak tersedia.');
  if(page==='home'||page==='component'||page==='monitor'){originPage=page;originTab=tab;}
- const fresh=(!force&&getUnit(id))||await api('kokuUnit',{unit:id});if(!fresh.adviser)throw Error('Pelantikan unit tidak lagi aktif.');
+ const fresh=(!force&&getUnit(id))||await api('kokuUnit',{unit:id});if(!ownUnit(fresh))throw Error('Pelantikan unit tidak tersedia dalam sesi ini.');
  unit=syncUnit(fresh);page='unit';tab='Ringkasan';detail=recordEdit=att=null;detailHasImages=false;clearDirectory();render();
 }
 function syncMeeting(u,d){
@@ -338,6 +340,7 @@ function syncMeeting(u,d){
 }
 async function openMeeting(id,n,images=false){
  const selected=getUnit(id);if(!selected)throw Error('Unit tidak tersedia dalam skop.');
+ if(selected.ownPlanned&&!selected.adviser&&deskTab!=='Tindakan & Makluman')throw Error('Pelantikan belum berkuat kuasa: '+selected.ownEffective);
  const fresh=await api('kokuDetail',{unit:id,n,images});
  if(['home','component','monitor'].includes(page)){originPage=page;originTab=tab;}
  unit=selected;detail=fresh;reviewReason='';detailHasImages=images;recordEdit=att=null;restrictDetail();
