@@ -1,0 +1,29 @@
+/* BB0114 PFM. Tokens exist only on opted-in module desktop screens (not print/PWA/dashboard). */
+@media screen {
+ html[data-fi-pfm-active][data-fi-pfm-module]{
+  --pfm-font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pfm-slate:#334155;--pfm-navy:#315a85;--pfm-sage:#38665a;--pfm-graphite:#18181b;
+  --pfm-bg:#f8f9fa;--pfm-surface:#fff;--pfm-subtle:#f1f5f9;--pfm-hover:#edf2f7;
+  --pfm-text:#18181b;--pfm-muted:#526175;--pfm-line:#d8e0e8;--pfm-line-strong:#aebccc;
+  --pfm-heading:#18181b;--pfm-primary:#315a85;--pfm-primary-hover:#24486f;--pfm-on-primary:#fff;
+  --pfm-active:#38665a;--pfm-active-bg:#edf3ef;--pfm-save:#38665a;--pfm-on-save:#fff;
+  --pfm-table-head:#334155;--pfm-on-table-head:#fff;--pfm-stripe:#f8fafc;
+  --pfm-success:#166534;--pfm-success-bg:#f0fdf4;--pfm-warning:#854d0e;--pfm-warning-bg:#fefce8;
+  --pfm-danger:#b91c1c;--pfm-danger-bg:#fef2f2;--pfm-info:#315a85;--pfm-info-bg:#eff6ff;
+  --pfm-draft:#526175;--pfm-draft-bg:#f1f5f9;--pfm-focus:#315a85;
+  --pfm-radius:6px;--pfm-control:34px;--pfm-body-size:13px;--pfm-shadow:0 8px 28px #18181b26;
+  color-scheme:light;
+ }
+ html[data-fi-pfm-active][data-fi-pfm-module][data-fi-pfm-theme="dark"]{
+  --pfm-bg:#18181b;--pfm-surface:#20242a;--pfm-subtle:#292e36;--pfm-hover:#303944;
+  --pfm-text:#e9edf2;--pfm-heading:#f4f6f8;--pfm-muted:#b2bdca;
+  --pfm-line:#414b58;--pfm-line-strong:#677687;
+  --pfm-primary:#315a85;--pfm-primary-hover:#3e6c9b;--pfm-on-primary:#fff;
+  --pfm-active:#a2d4be;--pfm-active-bg:#263f37;--pfm-save:#38665a;--pfm-on-save:#fff;
+  --pfm-table-head:#334155;--pfm-on-table-head:#f8fafc;--pfm-stripe:#252a31;
+  --pfm-success:#98e4b0;--pfm-success-bg:#20372a;--pfm-warning:#fde68a;--pfm-warning-bg:#40391f;
+  --pfm-danger:#fca5a5;--pfm-danger-bg:#412a2c;--pfm-info:#a9d1fa;--pfm-info-bg:#24374d;
+  --pfm-draft:#cbd5e1;--pfm-draft-bg:#303743;--pfm-focus:#a2d4be;
+  --pfm-shadow:0 12px 32px #0007;color-scheme:dark;
+ }
+}
