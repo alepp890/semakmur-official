@@ -98,3 +98,16 @@ html[data-fi-pfm-active][data-fi-pfm-module="relief"] body #fi-v53-studio .fi-v5
 html[data-fi-pfm-active][data-fi-pfm-module="hem"] body #hem-dialog button[value="ok"]{background:var(--pfm-save)!important;color:#fff!important;border-color:var(--pfm-save)!important}
 }
 .pfm-hem-mark[aria-hidden="true"]{display:none}
+
+/* BB0114 R2 — compact but separated HEM controls (screen only). */
+@media screen{
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] :is(.hem-tools,.hem-bar,.hem-card>.hem-row){gap:var(--pfm-gap-control)!important;flex-wrap:wrap}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] .hem-card>.hem-heading{margin-bottom:var(--pfm-gap-heading)!important;gap:var(--pfm-gap-control)!important;flex-wrap:wrap}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] :is(.hem-heading>.hem-row,.hem-actions){gap:var(--pfm-gap-action)!important}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] .hem-row>label.hem-row{gap:6px!important}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] :is(#dir-rows,#lane-panels){margin-top:var(--pfm-gap-control)}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] #lane-panels+.hem-bar{margin-top:var(--pfm-gap-control)}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] .hem-card{margin-bottom:var(--pfm-gap-section)}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] .hem-scroll td:last-child>button{margin-block:4px}
+ html[data-fi-pfm-active][data-fi-pfm-module="hem"] .hem-scroll td:last-child>button+button{margin-inline-start:var(--pfm-gap-action)}
+}

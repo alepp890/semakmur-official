@@ -47,7 +47,7 @@
 
 
 <!-- Tema SeMAKMUR Clean Teal V3 — Desktop sahaja; semua fungsi Fi kekal. -->
-<link href="Fi-DashboardGuru-Desktop.css?v=6.7.0" rel="stylesheet">
+<link href="Fi-DashboardGuru-Desktop.css?v=6.7.0-bb0114-r2" rel="stylesheet">
 <!-- OfficeFlow-inspired management desktop only. PWA CSS tidak disentuh. -->
 
 
@@ -130,14 +130,13 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 @media(max-width:767px){body.fi-v6-on-opr #opr-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}body.fi-v6-on-opr #opr-workspace .fi-keberadaan-frame-wrap{min-height:0;flex:1}}
 </style>
 <link rel="stylesheet" href="Fi-DesignSystem.css?v=2.0">
-<link rel="stylesheet" href="Fi-DesignStudioV2.css?v=2.0">
+<link rel="stylesheet" href="Fi-DesignStudioV2.css?v=BB0114-R2">
 <script defer src="Fi-DesignSystem.js?v=1.1"></script>
-<script defer src="Fi-VisualStudio.js?v=2.0"></script>
-<script defer src="Fi-StudioPalettes.js?v=2.0"></script>
+<script defer src="Fi-VisualStudio.js?v=BB0114-R2"></script>
 <script defer src="Fi-StudioIcons.js?v=2.0"></script>
-<script defer src="Fi-DesignStudioV2.js?v=2.0"></script>
-<link rel="stylesheet" href="Fi-PWALayoutCore.css?v=BB0114">
-<script defer src="Fi-DisplayPreferences.js?v=BB0114"></script>
+<script defer src="Fi-DesignStudioV2.js?v=BB0114-R2"></script>
+<link rel="stylesheet" href="Fi-PWALayoutCore.css?v=BB0114-R2">
+<script defer src="Fi-DisplayPreferences.js?v=BB0114-R2"></script>
 </head>
 <body class="h-full overflow-hidden antialiased flex dashboard-v3 dashboard-v4 dashboard-v5 dashboard-v6 dashboard-v7">
 <div id="fi-design-boot" role="status"><div class="fi-load-art" aria-hidden="true"><span style="--n:0"></span><span style="--n:1"></span><span style="--n:2"></span><span style="--n:3"></span><span style="--n:4"></span><span style="--n:5"></span><span style="--n:6"></span><span style="--n:7"></span><span style="--n:8"></span></div><strong>SeMAKMUR</strong><span>Menyediakan paparan...</span></div>
@@ -164,6 +163,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <button class="nav-link" data-page="hem"><svg aria-hidden="true" class="nav-svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>Hal Ehwal Murid</span></button>
 <button class="nav-link" data-page="kokurikulum"><svg aria-hidden="true" class="nav-svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><path d="M8 21h8M12 17v4M7 3h10v7a5 5 0 0 1-10 0V3Z"></path><path d="M7 5H4v3a4 4 0 0 0 4 4M17 5h3v3a4 4 0 0 1-4 4"></path></svg><span>Kokurikulum</span></button>
 <button class="nav-link" data-page="lain_lain"><svg aria-hidden="true" class="nav-svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24"><rect height="7" rx="1" width="7" x="3" y="3"></rect><rect height="7" rx="1" width="7" x="14" y="3"></rect><rect height="7" rx="1" width="7" x="3" y="14"></rect><rect height="7" rx="1" width="7" x="14" y="14"></rect></svg><span>Lain-lain</span></button>
+<button class="nav-link fi-display-nav" id="fi-display-desktop" data-fi-display-open type="button" aria-label="Keutamaan Paparan" title="Keutamaan Paparan" aria-haspopup="dialog"><svg aria-hidden="true" class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h4m4 0h8M4 12h10m4 0h2M4 17h2m4 0h10"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Keutamaan Paparan</span></button>
 </nav>
 </div>
 <div class="border-t border-white/15 p-4 flex items-center justify-between gap-3"><span class="text-[11px] text-sky-100">SK Segambut Makmur</span><button class="text-white font-bold text-[13px] hover:underline" onclick="handleLogout()">Log Keluar</button></div>
@@ -194,6 +194,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <strong id="v4-header-title">SeMAKMUR I-System</strong>
 <button type="button" id="fi-jejak-header-toggle" class="fi-jejak-header-toggle" role="switch" aria-checked="false" aria-label="Hidupkan Mod Ujian Pentadbir" hidden><span aria-hidden="true"></span></button>
 <div class="v4-head-actions">
+<button id="fi-display-mobile" data-fi-display-open type="button" title="Keutamaan Paparan" aria-label="Keutamaan Paparan" aria-haspopup="dialog"><svg aria-hidden="true" class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h4m4 0h8M4 12h10m4 0h2M4 17h2m4 0h10"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 <button aria-label="Notifikasi" id="v4-bell" type="button"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button>
 <button id="r42-erph-refresh" aria-label="Muat semula e-RPH" title="Muat semula" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg></button><button aria-label="Profil guru" id="v4-profile" type="button"><span id="v4-initial">G</span></button>
 </div>
@@ -430,7 +431,6 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <div aria-labelledby="profile-title" aria-modal="true" class="fixed inset-0 z-[65] bg-[#081d36aa] p-3 md:p-6 items-center justify-center hidden" id="profile-modal" role="dialog">
 <div class="profile-dialog w-full max-w-lg card-coligo shadow-2xl p-5 md:p-6"><div class="flex justify-between items-center gap-3"><div><div class="section-eyebrow">AKAUN SAYA</div><h2 class="text-xl font-extrabold text-slate-800" id="profile-title">Edit Profil</h2></div><button aria-label="Tutup" class="w-9 h-9 rounded-lg text-slate-600 hover:bg-slate-100" onclick="closeProfile()"><i class="fa-solid fa-xmark text-lg"></i></button></div>
 <p class="text-[13px] text-slate-500 mt-2 leading-relaxed">Maklumat peribadi di sini boleh dikemas kini sendiri. Jawatan rasmi dan pelantikan tugas diurus melalui pentadbiran sekolah.</p>
-<button id="fi-display-open" type="button"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Keutamaan Paparan</button>
 <form class="mt-5 space-y-4" id="profile-form"><div><label class="field-label" for="profile-fullname">Nama Penuh</label><input aria-readonly="true" class="field-input bg-slate-50" id="profile-fullname" readonly=""/></div>
 <div><label class="field-label" for="profile-nickname">Nama Samaran</label><input class="field-input" id="profile-nickname" maxlength="48" placeholder="Contohnya: Cikgu Aina" required=""/></div>
 <div><label class="field-label" for="profile-phone">Nombor Telefon</label><input class="field-input" id="profile-phone" maxlength="22" placeholder="Nombor untuk dihubungi" type="tel"/></div>
@@ -442,12 +442,21 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 </div>
 </div>
 <dialog id="fi-display-dialog" aria-labelledby="fi-display-title">
-<h2 id="fi-display-title">Keutamaan Paparan</h2>
-<p>Pilihan peranti ini. Dashboard desktop dan Manual Pengurusan kekal.</p>
-<label for="fi-display-theme">Tema modul desktop</label>
-<select id="fi-display-theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">Ikut tetapan peranti</option></select>
-<label for="fi-display-layout">Susun atur PWA</label>
-<select id="fi-display-layout"><option value="visual">Visual — paparan asal</option><option value="classic">Classic — kad putih dua lajur, ikon berwarna</option><option value="standard">Standard — grid ikon minimalis</option><option value="compact">Compact — senarai</option></select>
+<div class="fi-display-titlebar"><h2 id="fi-display-title">Keutamaan Paparan</h2><button type="button" id="fi-display-x" aria-label="Tutup tetapan">×</button></div>
+<p>Pilihan disimpan pada peranti ini. Paparan luar desktop dan Manual Pengurusan kekal.</p>
+<fieldset id="fi-display-theme"><legend>Tema modul desktop</legend>
+<div class="fi-display-choices fi-display-theme-choices">
+<label><input type="radio" name="fi-theme" value="light"><span><strong>Light</strong><small>Cerah</small></span></label>
+<label><input type="radio" name="fi-theme" value="dark"><span><strong>Dark</strong><small>Gelap</small></span></label>
+<label><input type="radio" name="fi-theme" value="system"><span><strong>Sistem</strong><small>Ikut peranti</small></span></label>
+</div></fieldset>
+<fieldset id="fi-display-layout"><legend>Susun atur PWA</legend>
+<div class="fi-display-choices fi-display-layout-choices">
+<label><input type="radio" name="fi-layout" value="visual"><span class="fi-display-preview visual" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span><strong>Visual</strong><small>Paparan asal</small></span></label>
+<label><input type="radio" name="fi-layout" value="classic"><span class="fi-display-preview classic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><strong>Classic</strong><small>Kad berwarna</small></span></label>
+<label><input type="radio" name="fi-layout" value="standard"><span class="fi-display-preview standard" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span><strong>Standard</strong><small>Grid minimalis</small></span></label>
+<label><input type="radio" name="fi-layout" value="compact"><span class="fi-display-preview compact" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Compact</strong><small>Senarai ringkas</small></span></label>
+</div></fieldset>
 <p id="fi-display-status" role="status" aria-live="polite"></p>
 <div class="fi-display-actions"><button type="button" id="fi-display-reset">Reset lalai</button><button type="button" id="fi-display-close">Selesai</button></div>
 </dialog>
@@ -477,7 +486,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title" data-state="ready"><div class="jq-head"><div><span class="jq-kicker">Smart e-Jejak · Rasmi</span><h2 id="jq-title">Imbas QR PdPc</h2></div><button id="jq-close" type="button" aria-label="Tutup kamera">×</button></div><div class="jq-state" role="status" aria-live="polite"><span id="jq-symbol" class="jq-symbol" aria-hidden="true">⌖</span><div><strong id="jq-outcome">Imbas kad lokasi</strong><p id="jq-status">Membuka kamera…</p></div></div><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden></div><div class="jq-actions"><button id="jq-done" type="button">Tutup</button><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
 <script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=bb0083"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083-bb0108-r4.3.1-bb0111-r5-bb0112-koku-r51-bb0113-r3-bb0114"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083-bb0108-r4.3.1-bb0111-r5-bb0112-koku-r51-bb0113-r3-bb0114-r2"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->

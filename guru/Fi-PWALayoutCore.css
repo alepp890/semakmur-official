@@ -62,18 +62,54 @@
  html[data-fi-pwa-layout] body.dashboard-v6 :is(#fi-v6-app-grid .fi-v6-app-button,#fi-v15-category-grid .shortcut-card):disabled{opacity:.5!important;cursor:not-allowed!important}
  @media(max-width:350px){html[data-fi-pwa-layout="standard"] body.dashboard-v6 :is(#fi-v6-app-grid,#fi-v15-category-grid){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 }
-/* New preferences UI only; does not restyle the profile or dashboard. */
-#fi-display-open{font:650 13px/1.4 "Plus Jakarta Sans",system-ui,sans-serif;width:100%;margin-top:12px;padding:9px 12px;border:1px solid #d8e0e8;border-radius:6px;background:#fff;color:#334155;cursor:pointer;text-align:left}
-#fi-display-open:hover{background:#f1f5f9}
+/* BB0114 R2 — personal display launchers and native radio-choice dialog. */
+#fi-display-mobile{display:none}
+@media screen and (max-width:767px){
+ #fi-display-desktop{display:none!important}
+ body.dashboard-v6 #v4-mobile-head #fi-display-mobile{display:grid!important;place-items:center;flex:0 0 34px;width:34px;height:34px;padding:0;line-height:1}
+ body.dashboard-v6 #v4-mobile-head #fi-display-mobile svg{width:20px;height:20px}
+ @media(max-width:360px){body.dashboard-v6 #v4-mobile-head .v4-head-actions{gap:5px}}
+}
 #fi-display-dialog:not([open]){display:none!important}
-#fi-display-dialog{position:fixed;inset:0;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 32px);margin:auto;padding:20px;background:#fff;border:1px solid #d8e0e8;border-radius:10px;color:#18181b;font:500 13px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow:auto;box-shadow:0 12px 36px #18181b26;z-index:2147483000}
+#fi-display-dialog{box-sizing:border-box;position:fixed;inset:0;width:min(490px,calc(100% - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:20px;background:#fff;border:1px solid #d8e0e8;border-radius:10px;color:#18181b;font:500 13px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow:auto;box-shadow:0 12px 36px #18181b26;z-index:2147483000;color-scheme:light}
+#fi-display-dialog *{box-sizing:border-box}
 #fi-display-dialog::backdrop{background:#18181b66}
-#fi-display-dialog h2{font-size:18px;font-weight:750;margin:0 0 5px;color:#18181b}
-#fi-display-dialog p{margin:0 0 14px;color:#526175}
-#fi-display-dialog label{display:block;font-weight:650;margin:12px 0 5px;color:#334155}
-#fi-display-dialog select{width:100%;background:#fff;color:#18181b;border:1px solid #b8c4d2;border-radius:6px;padding:9px;min-height:40px;font:inherit}
-#fi-display-dialog #fi-display-status{min-height:20px;margin:10px 0 0;color:#38665a}
-#fi-display-dialog .fi-display-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+#fi-display-dialog .fi-display-titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px}
+#fi-display-dialog h2{font-size:18px;font-weight:750;margin:0;color:#18181b}
+#fi-display-dialog p{margin:0 0 16px;color:#526175}
+#fi-display-dialog fieldset{min-width:0;border:0;padding:0;margin:0 0 18px}
+#fi-display-dialog legend{font-size:13px;color:#334155;font-weight:750;margin:0 0 8px;padding:0}
+#fi-display-dialog .fi-display-choices{display:grid;gap:8px}
+#fi-display-dialog .fi-display-theme-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+#fi-display-dialog .fi-display-layout-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#fi-display-dialog label{display:flex;align-items:center;gap:7px;position:relative;min-width:0;min-height:55px;border:1px solid #d8e0e8;border-radius:6px;padding:9px;background:#fff;cursor:pointer;color:#334155}
+#fi-display-dialog label:has(input:checked){border-color:#38665a;background:#edf3ef;box-shadow:inset 0 0 0 1px #38665a}
+#fi-display-dialog label:has(input:focus-visible){outline:2px solid #315a85;outline-offset:2px}
+#fi-display-dialog label input{width:15px;height:15px;flex:0 0 15px;margin:0;accent-color:#38665a;appearance:auto}
+#fi-display-dialog label strong,#fi-display-dialog label small{display:block;line-height:1.3;overflow-wrap:anywhere}
+#fi-display-dialog label strong{font-size:13px;font-weight:750;color:#334155}
+#fi-display-dialog label small{font-size:11px;color:#526175;margin-top:3px}
+#fi-display-dialog .fi-display-layout-choices label{flex-wrap:wrap;padding:10px}
+#fi-display-dialog .fi-display-preview{order:-1;flex:0 0 100%;height:46px;display:grid;gap:3px;background:#f8fafc;padding:5px;border:1px solid #d8e0e8;border-radius:4px}
+#fi-display-dialog .fi-display-preview i{display:block;border-radius:3px;background:#9eb6c6}
+#fi-display-dialog .fi-display-preview.visual,#fi-display-dialog .fi-display-preview.standard{grid-template-columns:repeat(3,minmax(0,1fr))}
+#fi-display-dialog .fi-display-preview.visual i:nth-child(3n+1){background:#315a85}
+#fi-display-dialog .fi-display-preview.visual i:nth-child(3n+2){background:#70a990}
+#fi-display-dialog .fi-display-preview.visual i:nth-child(3n){background:#d4a273}
+#fi-display-dialog .fi-display-preview.classic{grid-template-columns:repeat(2,minmax(0,1fr))}
+#fi-display-dialog .fi-display-preview.classic i{background:#fff;border:1px solid #d8e0e8;border-left:5px solid #70a990}
+#fi-display-dialog .fi-display-preview.classic i:nth-child(2n){border-left-color:#7c98ba}
+#fi-display-dialog .fi-display-preview.standard i{width:55%;justify-self:center;background:#cbd5e1}
+#fi-display-dialog .fi-display-preview.compact{grid-template-columns:1fr}
+#fi-display-dialog .fi-display-preview.compact i{height:7px;background:linear-gradient(90deg,#7893a7 8%,#e2e8f0 8%)}
+#fi-display-dialog #fi-display-status{min-height:20px;margin:0;color:#38665a}
+#fi-display-dialog .fi-display-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 #fi-display-dialog button{padding:8px 12px;min-height:38px;font:650 13px/1.4 "Plus Jakarta Sans",system-ui,sans-serif;border:1px solid #d8e0e8;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
 #fi-display-dialog #fi-display-close{background:#315a85;color:#fff;border-color:#315a85}
-#fi-display-dialog :is(select,button):focus-visible,#fi-display-open:focus-visible{outline:2px solid #315a85;outline-offset:2px}
+#fi-display-dialog #fi-display-x{border:0;font-size:23px;padding:0 10px;line-height:1;flex:none}
+#fi-display-dialog button:focus-visible,[data-fi-display-open]:focus-visible{outline:2px solid #315a85;outline-offset:2px}
+@media(max-width:360px){#fi-display-dialog{padding:14px}#fi-display-dialog .fi-display-theme-choices{grid-template-columns:1fr}#fi-display-dialog .fi-display-theme-choices label{min-height:42px}}
+
+@media screen and (max-width:767px){
+ html[data-fi-pwa-layout][data-fi-studio][data-fi-studio] body.dashboard-v7.dashboard-v7 :is(#fi-v6-app-grid,#fi-v15-category-grid) [data-fi-v2-icon]>svg.fi-v2-custom-icon{color:currentColor!important;stroke:currentColor!important}
+}

@@ -11,6 +11,7 @@
   --pfm-success:#166534;--pfm-success-bg:#f0fdf4;--pfm-warning:#854d0e;--pfm-warning-bg:#fefce8;
   --pfm-danger:#b91c1c;--pfm-danger-bg:#fef2f2;--pfm-info:#315a85;--pfm-info-bg:#eff6ff;
   --pfm-draft:#526175;--pfm-draft-bg:#f1f5f9;--pfm-focus:#315a85;
+  --pfm-gap-control:12px;--pfm-gap-action:8px;--pfm-gap-heading:16px;--pfm-gap-section:20px;
   --pfm-radius:6px;--pfm-control:34px;--pfm-body-size:13px;--pfm-shadow:0 8px 28px #18181b26;
   color-scheme:light;
  }

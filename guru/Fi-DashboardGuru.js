@@ -19,10 +19,10 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0111-R5.1&pfm=BB0114'},
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.3&pfm=BB0114'},
+    koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0111-R5.1&pfm=BB0114-R2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.3&pfm=BB0114-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html'},
-    jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0112&pfm=BB0114'},
+    jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0112&pfm=BB0114-R2'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
     ssdm:{title:'SSDM Disiplin',icon:'fa-shield-halved',tone:'orange',url:'https://ssdm.moe.gov.my'},
     splkpm:{title:'SPLKPM Latihan',icon:'fa-graduation-cap',tone:'purple',url:'https://splkpm.moe.gov.my'},
@@ -30,16 +30,16 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     hrmis:{title:'HRMIS / CRK',icon:'fa-id-card',tone:'rose',url:'https://hrmis2.ecomponent.my'},
     eminit:{title:'e-Minit & Tindakan',icon:'fa-envelope-open-text',tone:'blue',url:null},
     eprogram:{title:'e-Program',icon:'fa-calendar-check',tone:'green',url:null},
-    profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064&pfm=BB0114'},
-    efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063&pfm=BB0114'},
-    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2&pfm=BB0114'},
-    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?pfm=BB0114'},
-    relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0108-R4.1&pfm=BB0114'},
+    profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064&pfm=BB0114-R2'},
+    efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063&pfm=BB0114-R2'},
+    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2&pfm=BB0114-R2'},
+    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?pfm=BB0114-R2'},
+    relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0108-R4.1&pfm=BB0114-R2'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
-    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=bb0106-r7&pfm=BB0114'},
-    pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0113-R3&pfm=BB0114'},
-    keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0114'},
+    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=bb0106-r7&pfm=BB0114-R2'},
+    pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0113-R3&pfm=BB0114-R2'},
+    keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0114-R2'},
     apdm:{title:'APDM',icon:'fa-users',tone:'blue',url:'https://apdm.moe.gov.my'},
     spbt:{title:'SPBT',icon:'fa-book',tone:'orange',url:null},
     rmt:{title:'RMT & Kesihatan',icon:'fa-heart-pulse',tone:'rose',url:null},
@@ -321,7 +321,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     }
     fiKehadiranStatus('Memaparkan Smart Kehadiran…','Senarai kelas akan tersedia sebaik halaman dimulakan.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=bb0106-r7&pfm=BB0114');
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=bb0106-r7&pfm=BB0114-R2');
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
@@ -403,14 +403,14 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       $('fi-keberadaan-loading').hidden=true;
     }else{
       kbWorkspaceStatus('Membuka e-Keberadaan…','Menyediakan borang dan status akaun MOE.');
-      if(!frame.getAttribute('src'))frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0114');
+      if(!frame.getAttribute('src'))frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0114-R2');
     }
     fiV6Header();
   }
   function retryKeberadaanWorkspace(){
     const frame=$('keberadaan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';kbWorkspaceStatus('Memuat semula e-Keberadaan…','Menjalankan semula semakan Firebase.');
-    frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0114&retry='+Date.now());
+    frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0114-R2&retry='+Date.now());
   }
   function closeKeberadaanWorkspace(keepHash){
     const pane=$('keberadaan-workspace');if(!pane||pane.hidden)return;
@@ -431,7 +431,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('relief-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';
     reliefWorkspaceStatus('Memuat semula e-Relief…','Menyemak semula sesi dan jadual.');
-    frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&pfm=BB0114&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&pfm=BB0114-R2&retry='+Date.now();
   }
   window.retryReliefWorkspace=retryReliefWorkspace;
   function openReliefWorkspace(){
@@ -445,7 +445,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#relief');
     if(frame.dataset.fiReady==='1')$('fi-relief-loading').hidden=true;
     else reliefWorkspaceStatus('Membuka Smart e-Relief…','Menyemak akaun dan memuatkan jadual relief.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&v=BB0108-R4.1&pfm=BB0114';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&v=BB0108-R4.1&pfm=BB0114-R2';
     fiV6Header();
   }
   function closeReliefWorkspace(keepHash){
@@ -475,7 +475,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#bertugas');
     if(frame.dataset.fiReady==='1')$('fi-tugasan-loading').hidden=true;
     else tugasanWorkspaceStatus('Membuka e-Tugasan Mingguan…','Mengesahkan akaun MOE dan memuatkan minggu bertugas.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0114';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0114-R2';
     fiV6Header();
   }
   function closeTugasanWorkspace(keepHash){
@@ -488,7 +488,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function retryTugasanWorkspace(){
     const frame=$('tugasan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';tugasanWorkspaceStatus('Memuat semula e-Tugasan Mingguan…','Mengesahkan sesi semula.');
-    frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0114&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0114-R2&retry='+Date.now();
   }
   window.closeTugasanWorkspace=closeTugasanWorkspace;
   window.retryTugasanWorkspace=retryTugasanWorkspace;
@@ -524,7 +524,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#fi-jadual');
     if(frame.dataset.fiReady==='1')$('fi-jadual-loading').hidden=true;
     else fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…','Mengesahkan peranan dan membaca data CORE/LIVE.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0114';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0114-R2';
     if(frame.dataset.fiReady!=='1')fiJadualStartWatchdog();
     fiV6Header();
   }
@@ -540,7 +540,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('fi-jadual-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';fiJadualWorkspaceStatus('Muat semula Fi-JadualWaktu…','Menyemak sesi pentadbir Fi.');
     fiJadualStartWatchdog();
-    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0114&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0114-R2&retry='+Date.now();
   }
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
@@ -554,7 +554,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('pengurusan_murid');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#pengurusan-murid');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0113-R3&pfm=BB0114';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0113-R3&pfm=BB0114-R2';
     fiV6Header();
   }
   function closePengurusanMuridWorkspace(keepHash){
@@ -662,7 +662,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
     fiJejakMonitorStop();fiJejakStopFrameTimer();fiJejakMode='live';fiJejakFrameStatus('Memuatkan Smart e-Jejak');
     fiJejakFrameTimer=setTimeout(()=>{fiJejakFrameTimer=null;if(!pane.hidden)fiJejakFrameStatus('Modul belum memberi respons. Cuba buka semula.',true);fiJejakHeaderMode();},25000);
-    frame.src=MODULES.jejak.url+'?embed=1&v=bb0083&pfm=BB0114'+(retry?'&retry='+Date.now():'');
+    frame.src=MODULES.jejak.url+'?embed=1&v=bb0083&pfm=BB0114-R2'+(retry?'&retry='+Date.now():'');
     fiJejakHeaderMode();
   }
   window.retryJejakWorkspace=()=>fiJejakStartFrame(true);
@@ -2085,13 +2085,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* ===== MERGED: Fi-DashboardGuru-OfficeDesktop.js ===== */
 /* SeMAKMUR Fi Office Desktop V6.2.0
  * Desktop >=1024px sahaja. Widget asal dipindahkan, bukan diklon.
- * Tema + susunan disimpan dalam Firestore selepas pengesahan ADMIN_SISTEM.
+ * BB0114 R2: baca sahaja tema + susunan dashboard yang telah diterbitkan.
  * Tidak mengubah login, PWA, data modul, atau backend Apps Script.
  */
 (()=>{
  'use strict';
  const mq=window.matchMedia('(min-width: 1024px)');
- const DS=window.FiDesignSystem,VS=window.FiVisualStudio,V2=window.FiStudioV2; // shared design system + visual studio
+ const DS=window.FiDesignSystem,VS=window.FiVisualStudio,V2=window.FiStudioV2; // published-theme renderers only
  if(!DS||!VS){document.documentElement.removeAttribute('data-fi-design-pending');return;}
  const WIDGETS=[
   {id:'hero',title:'Banner Selamat Datang',width:12},
@@ -2141,13 +2141,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   effects:Object.fromEntries(EFFECT_ITEMS.map(v=>[v[0],'gradient'])),
   fontSizes:{body:13,heading:16,metric:26,button:12}};
  const $=id=>document.getElementById(id);
- let published=null,draft=null,editing=false,admin=false;
- let mounted=false,auth=null,db=null,user=null,firestore=null;
- let unsubAuth=null,unsubConfig=null,unsubRole=null,initAttempt=0;
+ let published=null;
+ let mounted=false,auth=null,db=null,firestore=null;
+ let unsubConfig=null,initAttempt=0;
  const holders=new Map(),tiles=new Map(),sectionActionRefs=[];
- let grid=null,drawer=null,pendingSave=false,dragging=null,categoryObserver=null;
+ let grid=null,categoryObserver=null;
  const clone=x=>JSON.parse(JSON.stringify(x));
- let startupState=null,bootTimer=null,visualController=null,v2Controller=null,publishStamp=null,editStamp=null;
+ let startupState=null,bootTimer=null;
  function cacheRead(){try{return DS.readCache(window.localStorage);}catch(e){return null;}}
  function cacheWrite(c){try{DS.saveCache(window.localStorage,c);}catch(e){}}
  function releaseThemeGate(){clearTimeout(bootTimer);document.documentElement.removeAttribute('data-fi-design-pending');}
@@ -2156,8 +2156,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(!result.apply)return;
   published=clone(result.config);
   if(result.confirmed)cacheWrite(published);
-  // An incoming publication must not replace an administrator's unsaved preview.
-  if(!editing)applyPublished();else broadcastDesign();
+  applyPublished();
   releaseThemeGate();
  }
  const HEX=/^#[0-9a-fA-F]{6}$/;
@@ -2253,8 +2252,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(source){const sync=()=>{let name=(source.textContent||'Guru SeMAKMUR').trim();$('fi-office-user-name').textContent=name;$('fi-office-user-initial').textContent=name[0]?.toUpperCase()||'G';syncHeroName();};new MutationObserver(sync).observe(source,{childList:true,subtree:true,characterData:true});sync();}
   const nav=$('desktop-nav');
   nav?.querySelectorAll('.nav-link').forEach(btn=>{const title=btn.querySelector('span')?.textContent||'';btn.title=title;btn.setAttribute('aria-label',title);});
-  if(nav){const settings=el('button','nav-link fi-office-settings-link');settings.type='button';settings.id='fi-office-settings-link';settings.title='Reka Bentuk Desktop (Admin)';settings.setAttribute('aria-label','Reka Bentuk Desktop (Admin)');settings.hidden=true;settings.innerHTML='<svg aria-hidden="true" class="nav-svg" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg><span>Reka Bentuk</span>';
-   settings.addEventListener('click',openEditor);nav.appendChild(settings);}
+
  }
  function hero(){
   const h=el('section','fi-office-hero');h.id='fi-office-hero';h.setAttribute('aria-label','Selamat Datang ke Dashboard Guru');
@@ -2264,9 +2262,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function syncHeroName(){if($('fi-office-hero-name'))$('fi-office-hero-name').textContent=$('user-display-name')?.textContent?.trim()||'Guru SeMAKMUR';}
  function createTile(w){
   const box=el('div','fi-office-tile');box.dataset.widget=w.id;box.dataset.span=w.width;box.draggable=false;
-  const bar=el('div','fi-office-tile-controls');bar.innerHTML='<span class="fi-office-move-handle" title="Seret untuk menyusun"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i> <span class="fi-office-tile-title"></span></span><span class="fi-office-tile-actions"><button data-move="up" title="Naik satu kedudukan" type="button" aria-label="Alih ke atas"><i class="fa-solid fa-arrow-up"></i></button><button data-move="down" title="Turun satu kedudukan" type="button" aria-label="Alih ke bawah"><i class="fa-solid fa-arrow-down"></i></button></span>';
-  bar.querySelector('.fi-office-tile-title').textContent=w.title;
-  box.appendChild(bar);
   const content=el('div','fi-office-tile-content');box.appendChild(content);
   if(w.id==='hero')content.appendChild(hero());
   else {
@@ -2275,7 +2270,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    node.parentNode.insertBefore(placeholder,node);
    holders.set(w.id,{node,placeholder});content.appendChild(node);
   }
-  box.addEventListener('click',e=>{if(!editing)return;const b=e.target.closest('button[data-move]');if(!b)return;e.preventDefault();e.stopPropagation();moveTile(w.id,b.dataset.move);});
   return box;
  }
  function mount(){
@@ -2284,13 +2278,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const home=$('page-laman_utama');grid=el('div','fi-office-grid');grid.id='fi-office-grid';
   home.insertBefore(grid,home.firstChild);
   for(const w of WIDGETS){const t=createTile(w);if(t){tiles.set(w.id,t);grid.appendChild(t);}}
-  installSectionActions();createEditor();bindGrid();applyLayout(published);observeCategory();updateHeroDay();
+  installSectionActions();applyLayout(published);observeCategory();updateHeroDay();
   window.FiOfficeDesk={isDesktop:true,getCurrent:()=>clone(published)};
-  const settings=$('fi-office-settings-link');if(settings)settings.hidden=!admin;
  }
  function unmount(){
   if(!mounted)return;
-  closeEditor(true);
   // Restore original action buttons before their desktop-only wrappers are removed.
   for(const item of sectionActionRefs){
    if(item.original && item.marker?.parentNode){
@@ -2302,16 +2294,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   sectionActionRefs.length=0;
   for(const [,h] of holders){if(h.placeholder?.parentNode)h.placeholder.parentNode.replaceChild(h.node,h.placeholder);}
   holders.clear();tiles.clear();grid?.remove();grid=null;mounted=false;
-  drawer?.remove();drawer=null;visualController=null;v2Controller=null;$('fi-vs-full-back')?.remove();
-  document.body.classList.remove('fi-office-desktop','fi-office-editing');
+  document.body.classList.remove('fi-office-desktop');
   document.body.removeAttribute('data-fi-office-theme');
-  $('fi-office-settings-link')?.setAttribute('hidden','');
   if(categoryObserver){categoryObserver.disconnect();categoryObserver=null;}
   // Keep ONE listener on desktop + PWA, even when the viewport changes.
   DS.applyFamily(document,published);VS.apply(document,published.visual);V2?.apply(document,published);
   window.FiOfficeDesk={isDesktop:false};
  }
- function getActive(){return editing&&draft?draft:published;}
  function moveQuicklinks(homeVisible){
   const h=holders.get('quicklinks');if(!h)return;
   const target=tiles.get('quicklinks')?.querySelector('.fi-office-tile-content');
@@ -2321,23 +2310,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function observeCategory(){
   const home=$('page-laman_utama');if(!home)return;
   if(categoryObserver)categoryObserver.disconnect();
-  categoryObserver=new MutationObserver(()=>{if(!mounted)return;const onHome=!home.classList.contains('hidden');moveQuicklinks(onHome);if(!onHome&&editing)closeEditor(true);});
+  categoryObserver=new MutationObserver(()=>{if(!mounted)return;const onHome=!home.classList.contains('hidden');moveQuicklinks(onHome);});
   categoryObserver.observe(home,{attributes:true,attributeFilter:['class']});
  }
  function applyLayout(config){
   if(!mounted||!grid)return;
   const c=normalize(config);applyTheme(c);
-  for(const key of c.order){const tile=tiles.get(key);if(!tile)continue;grid.appendChild(tile);tile.dataset.span=c.widths[key];tile.dataset.disabled=String(c.hidden.includes(key));tile.draggable=editing&&admin;}
-  document.body.classList.toggle('fi-office-editing',editing&&admin);
+  for(const key of c.order){const tile=tiles.get(key);if(!tile)continue;grid.appendChild(tile);tile.dataset.span=c.widths[key];tile.dataset.disabled=String(c.hidden.includes(key));tile.draggable=false;}
   moveQuicklinks(!$('page-laman_utama')?.classList.contains('hidden'));
-  if(editing)renderEditorOptions();
- }
- function moveTile(id,direction){
-  if(!editing||!draft)return;
-  const idx=draft.order.indexOf(id),next=direction==='up'?idx-1:idx+1;
-  if(next<0||next>=draft.order.length)return;
-  [draft.order[idx],draft.order[next]]=[draft.order[next],draft.order[idx]];
-  applyLayout(draft);
  }
  function installSectionActions(){
   // Only working actions: original Keberadaan button, Firestore-backed modules,
@@ -2376,176 +2356,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    sectionActionRefs.push({button,slot:target,marker,original:!!marker});
   }
  }
- function bindGrid(){
-  grid.addEventListener('click',e=>{
-    if(editing && e.target.closest('.fi-office-tile-content')){e.preventDefault();e.stopPropagation();}
-  },true);
-  grid.addEventListener('dragstart',e=>{
-   if(!editing||!admin)return e.preventDefault();
-   const tile=e.target.closest('.fi-office-tile');if(!tile)return e.preventDefault();
-   dragging=tile;tile.classList.add('fi-office-dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',tile.dataset.widget);
-  });
-  grid.addEventListener('dragover',e=>{
-   if(!dragging||!editing)return;
-   const target=e.target.closest('.fi-office-tile');if(!target||target===dragging)return;
-   e.preventDefault();e.dataTransfer.dropEffect='move';
-   const r=target.getBoundingClientRect(),before=(e.clientY<r.top+r.height/2);
-   grid.insertBefore(dragging,before?target:target.nextSibling);
-  });
-  grid.addEventListener('drop',e=>{if(!dragging)return;e.preventDefault();commitDrag();});
-  grid.addEventListener('dragend',commitDrag);
- }
- function commitDrag(){
-  if(!dragging)return;dragging.classList.remove('fi-office-dragging');dragging=null;
-  if(editing&&draft){draft.order=[...grid.querySelectorAll(':scope > .fi-office-tile')].map(x=>x.dataset.widget);applyLayout(draft);}
- }
- function createEditor(){
-  if(drawer)return;
-  drawer=el('div','fi-office-editor-mask');drawer.id='fi-office-editor-mask';drawer.hidden=true;
-  drawer.innerHTML=`<div class="fi-office-editor" id="fi-office-editor" role="region" aria-labelledby="fi-office-editor-title">
-   <div class="fi-office-editor-top"><span class="fi-office-editor-eyebrow">ADMIN SISTEM · MOD UJIAN REKA BENTUK</span>
-    <div class="fi-vs-title-row"><h2 id="fi-office-editor-title">Visual Studio V2.0 · BB-0033</h2><button id="fi-vs-full" type="button">Pratonton penuh ↗</button></div>
-    <p>Klik pensel pada dashboard sebenar, atau pilih elemen. Perubahan hanya dipratonton sehingga diterbitkan.</p>
-    <div class="fi-vs-tabs" role="tablist" aria-label="Tetapan visual">
-      <button type="button" data-vs-tab="templates" role="tab" aria-selected="true" class="active">Template</button><button type="button" data-vs-tab="family" role="tab" aria-selected="false">Family warna</button><button type="button" data-vs-tab="elements" role="tab" aria-selected="false">Elemen</button><button type="button" data-vs-tab="layout" role="tab" aria-selected="false">Susun atur</button><button type="button" data-vs-tab="icons" role="tab" aria-selected="false">Icon Studio</button><button type="button" data-vs-tab="loading" role="tab" aria-selected="false">Loading</button><button type="button" data-vs-tab="history" role="tab" aria-selected="false">Sejarah</button>
-    </div></div>
-   <div class="fi-office-editor-scroll" id="fi-office-editor-scroll">
-     <section data-vs-pane="templates"><h3>20 template reka bentuk</h3><p class="fi-vs-hint">Pilih template dan lihat dashboard sebenar berubah. Tiada tindakan rasmi sehingga diaktifkan.</p><div id="fi-v2-templates" class="fi-v2-template-grid"></div></section>
-     <section data-vs-pane="elements" hidden><label class="fi-vs-field">Cari elemen<input type="search" id="fi-vs-role-search" placeholder="Butang, header, sidebar..."></label><label class="fi-vs-field">Pilih elemen<select id="fi-vs-role"></select></label><div id="fi-vs-element-fields"></div></section>
-     <section data-vs-pane="family" hidden><div id="fi-v2-family"></div><div id="fi-vs-family" hidden></div></section>
-     <section data-vs-pane="layout" hidden><h3>Navigasi dan grid</h3><div id="fi-v2-layout"></div><details class="fi-v2-legacy-settings"><summary>Gaya asas legasi (jika perlu)</summary><div id="fi-office-style-settings"></div></details>
-       <h3>Keterbacaan asas</h3><p id="fi-office-contrast-notice" class="fi-office-contrast-notice" role="status"></p>
-       <h3>Saiz tulisan keseluruhan (px)</h3><div id="fi-office-fonts"></div>
-       <div class="fi-office-editor-row"><h3>Susunan & lebar panel</h3><small>Seret panel atau tetapkan di bawah.</small></div><div id="fi-office-widgets-config"></div></section>
-     <section data-vs-pane="loading" hidden><h3>10 gaya loading</h3><p class="fi-vs-hint">Pilih animasi dan lihat pratonton. Loading sebenar tamat apabila data sedia, bukan mengikut tempoh pratonton.</p><div id="fi-vs-loaders"></div><button id="fi-vs-preview-load" type="button" class="fi-office-btn-secondary">Lihat pratonton penuh</button></section>
-     <section data-vs-pane="icons" hidden><h3>Icon Studio</h3><label class="fi-vs-field">Pilih elemen ikon<select id="fi-v2-icon-target"></select></label><div id="fi-v2-icon-preview"></div><label class="fi-vs-field">Cari ikon (BM / EN)<input type="search" id="fi-v2-icon-search" placeholder="Guru, sekolah, calendar..."></label><div class="fi-v2-layout-grid"><label>Kategori<select id="fi-v2-icon-category"></select></label><label>Koleksi<select id="fi-v2-icon-mode"><option value="all">Semua</option><option value="fav">Kegemaran</option><option value="recent">Terakhir digunakan</option></select></label></div><div id="fi-v2-icon-results"></div></section>
-     <section data-vs-pane="history" hidden><h3>Sejarah &amp; template sendiri</h3><div id="fi-v2-history"></div></section>
-   </div>
-   <div id="fi-v2-confirm" hidden class="fi-v2-confirm"><strong>Aktifkan reka bentuk kepada semua guru?</strong><p>Hanya konfigurasi reka bentuk akan disimpan. Rekod operasi tidak disentuh.</p><button id="fi-v2-confirm-yes" type="button">Sahkan penerbitan</button><button id="fi-v2-confirm-no" type="button">Kembali ke draf</button></div>
-   <div class="fi-office-editor-note" id="fi-office-editor-status" role="status">Pratonton belum diterbitkan.</div>
-   <div id="fi-v2-diagnostic" hidden class="fi-office-editor-note"><strong>Diagnosis akses (tiada nama, UID, e-mel atau token)</strong><textarea id="fi-v2-diagnostic-text" aria-label="Laporan diagnosis" readonly rows="4" style="width:100%;max-height:110px;resize:vertical;font:12px monospace;"></textarea><button id="fi-v2-diagnostic-copy" type="button" class="fi-office-btn-secondary">Salin diagnosis</button></div>
-   <div class="fi-office-editor-footer"><button id="fi-office-reset" type="button" class="fi-office-btn-secondary">Pulih rasmi</button>
-   <button id="fi-office-cancel" type="button" class="fi-office-btn-secondary">Batal</button>
-   <button id="fi-v2-save-draft" type="button" class="fi-office-btn-secondary">Simpan Draf</button><button id="fi-office-save" type="button" class="fi-office-btn-primary">Aktifkan &amp; Terbitkan</button></div></div>`;
-  document.body.appendChild(drawer);
-  const back=el('button','fi-vs-full-back','← Studio reka bentuk');back.id='fi-vs-full-back';back.type='button';document.body.appendChild(back);
-  $('fi-office-cancel').addEventListener('click',()=>{if(!pendingSave)closeEditor(true);});
-  $('fi-office-reset').addEventListener('click',()=>{if(!editing||pendingSave)return;draft=clone(published);draft.visual=VS.normalize(draft.visual,DS.familyValues(draft.colors));editStamp=publishStamp;applyLayout(draft);editorStatus('Tetapan rasmi dipulihkan dalam pratonton.');});
-  $('fi-office-save').addEventListener('click',()=>{if(editing&&!pendingSave)$('fi-v2-confirm').hidden=false;});
-  $('fi-v2-confirm-no').addEventListener('click',()=>{$('fi-v2-confirm').hidden=true;});
-  $('fi-v2-confirm-yes').addEventListener('click',saveLayout);
-  $('fi-v2-diagnostic-copy').addEventListener('click',async()=>{
-   const field=$('fi-v2-diagnostic-text');if(!field?.value)return;
-   try{await navigator.clipboard.writeText(field.value);$('fi-v2-diagnostic-copy').textContent='Disalin';}
-   catch(e){field.focus();field.select();$('fi-v2-diagnostic-copy').textContent='Tekan Ctrl+C untuk salin';}
-  });
-  visualController=VS.createController(document,{getDraft:()=>pendingSave?null:draft,changed:()=>{if(editing&&draft&&!pendingSave)applyTheme(draft);},status:editorStatus});visualController.bind();
-  v2Controller=V2?.bindUI(document,{getDraft:()=>pendingSave?null:draft,getPublished:()=>published,getUid:()=>user?.uid,changed:(relayout=true)=>{if(editing&&draft&&!pendingSave){if(relayout)applyLayout(draft);else applyTheme(draft);}},replace:cfg=>{draft=cfg;applyLayout(draft);},status:editorStatus,normalizeConfig:normalize});
-  if(!V2){drawer.querySelectorAll('[data-vs-tab="templates"],[data-vs-tab="icons"],[data-vs-tab="history"],#fi-v2-save-draft').forEach(n=>n.hidden=true);$('fi-vs-family').hidden=false;$('fi-v2-family').hidden=true;}
-  $('fi-office-style-settings').addEventListener('change',e=>{
-   if(!draft)return;
-   if(e.target.matches('[data-style]'))draft.style=e.target.value;
-   else if(e.target.matches('[data-effect]'))draft.effects[e.target.dataset.effect]=e.target.value;
-   else return;
-   applyLayout(draft);editorStatus('Gaya paparan dipratonton. Klik Terbitkan untuk menyimpan.');
-  });
-  $('fi-office-fonts').addEventListener('input',e=>{
-   const k=e.target?.dataset?.font;if(!draft||!FONT_ITEMS.some(f=>f[0]===k))return;
-   draft.fontSizes[k]=Number(e.target.value);
-   V2?.applyTypography(draft,k,draft.fontSizes[k]);
-   const label=$(`fi-office-font-value-${k}`);if(label)label.textContent=e.target.value+'px';
-   applyTheme(draft);editorStatus('Saiz tulisan dipratonton.');
-  });
-  $('fi-office-widgets-config').addEventListener('change',e=>{
-   if(!draft)return;
-   const id=e.target.closest('[data-widget]')?.dataset.widget;if(!KEYS.includes(id))return;
-   if(e.target.matches('select[data-width]'))draft.widths[id]=Number(e.target.value);
-   if(e.target.matches('input[data-hide]'))draft.hidden=e.target.checked?[...new Set([...draft.hidden,id])]:draft.hidden.filter(x=>x!==id);
-   applyLayout(draft);editorStatus('Susunan dipratonton. Klik Terbitkan untuk menyimpan.');
-  });
- }
- function editorStatus(message,isError=false){const node=$('fi-office-editor-status');if(node){node.textContent=message;node.classList.toggle('is-error',isError);}}
- function renderEditorOptions(){
-  if(!drawer||!draft)return;
-  const scroller=$('fi-office-editor-scroll'),pos=scroller?.scrollTop||0;
-  $('fi-office-style-settings').innerHTML=`<label class="fi-office-editor-field"><span>Gaya keseluruhan</span><select data-style>${[['solid','Solid'],['gradient','Gradient'],['mixed','Campuran (pilih setiap elemen)']].map(v=>`<option value="${v[0]}" ${draft.style===v[0]?'selected':''}>${v[1]}</option>`).join('')}</select></label><div class="fi-office-effect-grid">${EFFECT_ITEMS.map(([k,label])=>`<label><span>${label}</span><select data-effect="${k}" ${draft.style==='mixed'?'':'disabled'}><option value="solid" ${draft.effects[k]==='solid'?'selected':''}>Solid</option><option value="gradient" ${draft.effects[k]==='gradient'?'selected':''}>Gradient</option></select></label>`).join('')}</div>`;
-  const textContrast=contrast(draft.colors.text,draft.colors.surface);
-  const headContrast=contrast(draft.colors.heading,draft.colors.surface);
-  $('fi-office-contrast-notice').textContent=(textContrast<4.5||headContrast<3)?`⚠ Kontras tulisan/kad rendah (${Math.min(textContrast,headContrast).toFixed(1)}:1). Untuk keterbacaan, pilih tulisan yang lebih gelap bagi latar kad cerah.`:'✓ Kontras tulisan pada latar kad memadai.';
-  $('fi-office-contrast-notice').classList.toggle('is-warning',textContrast<4.5||headContrast<3);
-  $('fi-office-fonts').innerHTML=FONT_ITEMS.map(([k,label,min,max])=>`<label class="fi-office-font-row"><span>${label}</span><input type="range" data-font="${k}" min="${draft.studio?Math.max(13,min):min}" max="${max}" step="1" value="${draft.fontSizes[k]}"/><strong id="fi-office-font-value-${k}">${draft.fontSizes[k]}px</strong></label>`).join('');
-  $('fi-office-widgets-config').innerHTML=draft.order.map(k=>{
-   const w=WIDGETS.find(v=>v.id===k),span=draft.widths[k],hide=draft.hidden.includes(k);
-   return `<div class="fi-office-config-row" data-widget="${k}"><strong>${w.title}</strong><label>Lebar <select data-width aria-label="Lebar ${w.title}">${[4,6,8,12].map(n=>`<option value="${n}" ${span===n?'selected':''}>${n===12?'Penuh (12)':n===8?'Besar (8)':n===6?'Separuh (6)':'Kecil (4)'}</option>`).join('')}</select></label><label class="fi-office-checkbox"><input data-hide type="checkbox" ${hide?'checked':''}/> Sorok</label></div>`;
-  }).join('');
-  visualController?.refresh();v2Controller?.refresh();
-  if(scroller)scroller.scrollTop=pos;
- }
- function openEditor(){
-  if(!mounted||!admin||!user)return;
-  if(!$('page-laman_utama')||$('page-laman_utama').classList.contains('hidden')){
-   window.showInfo?.('Buka Laman Utama untuk mengubah susun atur.');return;
-  }
-  clearDesignDiagnostic();draft=clone(published);draft.visual=VS.normalize(draft.visual,DS.familyValues(draft.colors));editStamp=publishStamp;editing=true;drawer.hidden=false;$('fi-v2-confirm').hidden=true;applyLayout(draft);visualController?.open();visualController?.showTab(V2?'templates':'elements');v2Controller?.loadTarget();
-  editorStatus('Pratonton sahaja. Seret kad di dashboard untuk ubah turutan.');
- }
- function closeEditor(discard){
-  if(!editing)return;
-  visualController?.close();if(discard)draft=null;
-  editing=false;dragging=null;editStamp=null;
-  if(drawer)drawer.hidden=true;
-  if(mounted)applyLayout(published);
- }
- // BB-0033: Read-only, redacted diagnostic for permission-denied. No new writes.
- function clearDesignDiagnostic(){
-  const panel=$('fi-v2-diagnostic'),field=$('fi-v2-diagnostic-text'),copy=$('fi-v2-diagnostic-copy');
-  if(panel)panel.hidden=true;if(field)field.value='';if(copy)copy.textContent='Salin diagnosis';
- }
- async function designPermissionDiagnostic(stage,data){
-  const panel=$('fi-v2-diagnostic'),field=$('fi-v2-diagnostic-text');
-  if(!panel||!field)return;
-  panel.hidden=false;field.value='Menyemak akses daripada server…';
-  const u=auth?.currentUser;
-  const cleanCode=err=>typeof err?.code==='string'&&/^[a-z0-9_-]+$/.test(err.code)?err.code:'unavailable';
-  function bounded(p){let timer;return Promise.race([Promise.resolve().then(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('timeout'),{code:'timeout'})),6000);})]).finally(()=>clearTimeout(timer));}
-  async function read(collection,id){try{const snap=await bounded(()=>firestore.getDocFromServer(firestore.doc(db,collection,id)));return {status:snap.exists()?'exists':'absent',data:snap.exists()?snap.data():null};}catch(e){return {status:cleanCode(e),data:null};}}
-  let report={build:'BB-0033',project:db?.app?.options?.projectId||window.SeMAKMURFirebasePilotConfig?.projectId||'unknown',path:'semakmur_fi_dashboard_config/desktop',stage,authPresent:!!u,uiAdmin:admin,officialSnapshotConfirmed:publishStamp!==null,keys:Object.keys(data||{}).sort(),visualSchema:data?.visual?.schema||null,studioSchema:data?.studio?.schema||null,visualRoleCount:Object.keys(data?.visual?.overrides||{}).length,iconTargetCount:Object.keys(data?.studio?.icons||{}).length,dimensionCount:Object.keys(data?.studio?.dims||{}).length};
-  if(u){
-   const [token,staff,role,official]=await Promise.all([bounded(()=>u.getIdTokenResult()).catch(e=>({error:cleanCode(e)})),read('semakmur_dashboard_fi',u.uid),read('semakmur_fi_keberadaan_roles',u.uid),read('semakmur_fi_dashboard_config','desktop')]);
-   const claims=token.claims||{},email=typeof claims.email==='string'?claims.email:null,uiMail=typeof u.email==='string'?u.email:null;
-   report.tokenStatus=token.error||'ok';report.googleProvider=token.signInProvider==='google.com'||claims.firebase?.sign_in_provider==='google.com';report.emailVerified=claims.email_verified===true;report.tokenMatchesUserEmail=!!email&&email===uiMail;
-   report.staffRead=staff.status;report.staffActive=staff.data?.active===true;report.staffEmailExact=!!email&&staff.data?.ownerEmail===email;
-   report.roleRead=role.status;report.roleActive=role.data?.active===true;report.roleHasAdmin=Array.isArray(role.data?.roles)&&role.data.roles.includes('ADMIN_SISTEM');report.roleEmailMatches=!!email&&typeof role.data?.ownerEmail==='string'&&role.data.ownerEmail.toLowerCase()===email.toLowerCase();
-   report.configRead=official.status;report.sessionUnchanged=auth?.currentUser?.uid===u.uid;
-  }
-  // Only the deliberately enumerated booleans, counts, schema and status leave the scope.
-  field.value=JSON.stringify(report,null,2);console.info('SeMAKMUR Visual Studio diagnostic:',report);
- }
- async function saveLayout(){
-  if(!editing||!draft||!admin||!auth?.currentUser||!db||!firestore||pendingSave)return;
-  if(publishStamp===null||editStamp===null){editorStatus('Konfigurasi rasmi belum dapat disahkan. Semak sambungan dan akses Firestore.',true);return;}
-  if(drawer.querySelector('[aria-invalid="true"]')){editorStatus('Sila lengkapkan kod HEX yang sah sebelum Terbitkan.',true);return;}
-  clearDesignDiagnostic();let publishStage='transaction_start';const data=normalize(draft),prior=clone(published),expected=editStamp;pendingSave=true;$('fi-v2-confirm').hidden=true;
-  const btn=$('fi-office-save');btn.disabled=true;btn.textContent='Menyimpan…';
-  const locked=Array.from(drawer.querySelectorAll('input,select,button')).filter(n=>!n.disabled);locked.forEach(n=>n.disabled=true);
-  try{
-   const uid=auth.currentUser.uid;
-   const ref=firestore.doc(db,'semakmur_fi_dashboard_config','desktop');
-   await firestore.runTransaction(db,async tx=>{
-    publishStage='transaction_read';const snap=await tx.get(ref);publishStage='transaction_version_check';if(snapshotStamp(snap)!==expected){const e=new Error('Reka bentuk rasmi telah berubah. Pulihkan rasmi dan cuba semula.');e.code='design-conflict';throw e;}
-    publishStage='transaction_prepare';tx.set(ref,{...data,updatedAt:firestore.serverTimestamp(),updatedBy:uid});publishStage='transaction_commit';
-   });
-   try{V2?.remember(window.localStorage,uid,prior);}catch(e){console.warn('Sejarah reka bentuk lokal:',e.message);}
-   published=startupState.publish(data);cacheWrite(published);closeEditor(true);releaseThemeGate();broadcastDesign();
-   window.showInfo?.('Tetapan reka bentuk telah diterbitkan kepada semua guru.');
-  }catch(err){
-   const code=err?.code||'error';
-   editorStatus(code==='design-conflict'?'Reka bentuk rasmi telah berubah oleh sesi lain. Simpan draf, pulih rasmi dan semak dahulu.':`Tidak dapat menyimpan (${code}). Semak Firestore Rules V2.0 dan peranan ADMIN_SISTEM. Draf tidak diterbitkan.`,true);
-   console.error('Fi Office Desktop save:',err);
-   if(code==='permission-denied')try{await designPermissionDiagnostic(publishStage,data);}catch(diagErr){console.warn('SeMAKMUR design diagnostic unavailable');}
-  }finally{pendingSave=false;locked.forEach(n=>n.disabled=false);btn.disabled=false;btn.textContent='Aktifkan & Terbitkan';if(editing)renderEditorOptions();}
- }
- function snapshotStamp(snap){if(!snap.exists())return 'absent';const ts=snap.data()?.updatedAt;return ts?String(ts.seconds??ts._seconds??'')+':'+String(ts.nanoseconds??ts._nanoseconds??''):'legacy';}
  const THEME_FRAMES=['erph-workspace-frame','kehadiran-workspace-frame','relief-workspace-frame','tugasan-workspace-frame','jejak-workspace-frame','opr-workspace-frame','opr-erph-keepalive-frame','fi-jadual-workspace-frame','keberadaan-workspace-frame','pengurusan-murid-workspace-frame'];
  function sendDesign(frame){try{if(!frame?.contentWindow)return;const c=published,active=!!(c?.studio&&V2);const z=active?V2.tokens(c.visual.palette,V2.TM[c.studio.template]):null;
   frame.contentWindow.postMessage({type:'SEMAKMUR_DESIGN_THEME_V2',enabled:active,tokens:z?{primary:z.primary,accent:z.accent,button:z.button,onButton:DS.on(z.button),surface:z.surface,page:z.page,ink:z.ink,tint:z.tint,border:z.border}:null,fontSizes:c?.fontSizes||null,loader:c?.visual?.loader||'orbit'},location.origin);
@@ -2568,21 +2378,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const app=getApps().find(a=>a.name==='semakmur-fi-dashboard');
    if(!app)throw new Error('Aplikasi Firebase Fi tidak ditemui');
    auth=getAuth(app);db=firestore.getFirestore(app);
-   unsubAuth=onAuthStateChanged(auth,u=>{
-    if(unsubConfig){unsubConfig();unsubConfig=null;}if(unsubRole){unsubRole();unsubRole=null;}
-    user=u;admin=false;publishStamp=null;const settings=$('fi-office-settings-link');if(settings)settings.hidden=true;
+   onAuthStateChanged(auth,u=>{
+    if(unsubConfig){unsubConfig();unsubConfig=null;}
     if(!u){acceptPublication(startupState.fallback());releaseThemeGate();return;}
     unsubConfig=firestore.onSnapshot(firestore.doc(db,'semakmur_fi_dashboard_config','desktop'),{includeMetadataChanges:true},snap=>{
      if(auth.currentUser?.uid!==u.uid||snap.metadata?.hasPendingWrites)return;
-     if(!snap.metadata?.fromCache)publishStamp=snapshotStamp(snap);
      acceptPublication(startupState.snapshot(snap.exists()?snap.data():null,!!snap.metadata?.fromCache));
     },err=>{console.warn('Fi Design: konfigurasi belum boleh dibaca',err.code||err.message);acceptPublication(startupState.fallback());releaseThemeGate();});
-    unsubRole=firestore.onSnapshot(firestore.doc(db,'semakmur_fi_keberadaan_roles',u.uid),snap=>{
-     const d=snap.exists()?snap.data():null;
-     const ok=d?.active===true && String(d.ownerEmail||'').toLowerCase()===String(u.email||'').toLowerCase() && Array.isArray(d.roles) && d.roles.includes('ADMIN_SISTEM');
-     admin=Boolean(ok);if(settings)settings.hidden=!(admin&&mounted);
-     if(!admin&&editing)closeEditor(true);
-    },err=>{console.warn('Fi Desktop semakan ADMIN_SISTEM:',err.code||err.message);admin=false;if(settings)settings.hidden=true;if(editing)closeEditor(true);});
+
    });
   }catch(err){console.warn('Fi Design: sambungan belum sedia; kekalkan konfigurasi diketahui:',err?.message||err);acceptPublication(startupState.fallback());releaseThemeGate();}
  }
@@ -2596,7 +2399,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   startFirebase();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initDesign,{once:true});else initDesign();
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing&&!pendingSave)closeEditor(true);});
 })();
 
 ;

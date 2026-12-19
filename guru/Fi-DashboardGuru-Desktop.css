@@ -612,7 +612,7 @@
    Dynamic variables set only after confirmed desktop mount by OfficeDesktop.js.
 */
 /* Elemen baharu MESTI tersembunyi pada PWA, walaupun laman diresize. */
-#fi-office-brand,#fi-office-user,#fi-office-settings-link{display:none!important}
+#fi-office-brand,#fi-office-user{display:none!important}
 @media (min-width:1024px) {
  body.dashboard-v7.fi-office-desktop{
    --of-main:#50304D;--of-secondary:#96738F;--of-soft:#D8C6D8;
@@ -672,8 +672,8 @@
   width:22px!important;height:22px!important;flex:none!important;
  }
  body.dashboard-v7.fi-office-desktop #desktop-nav .nav-link span{display:none!important}
- body.dashboard-v7.fi-office-desktop #desktop-nav #fi-office-settings-link:not([hidden]){display:grid!important}
- body.dashboard-v7.fi-office-desktop #desktop-nav #fi-office-settings-link[hidden]{display:none!important}
+ body.dashboard-v7.fi-office-desktop #desktop-nav #fi-display-desktop:not([hidden]){display:grid!important}
+ body.dashboard-v7.fi-office-desktop #desktop-nav #fi-display-desktop[hidden]{display:none!important}
  body.dashboard-v7.fi-office-desktop #sidebar-container>div:last-child{
   display:flex!important;justify-content:center!important;padding:12px 5px!important;
  }
