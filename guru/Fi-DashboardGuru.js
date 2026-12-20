@@ -19,8 +19,8 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0116-R2'},
-    koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0116-R2'},
+    permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0117'},
+    koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0117'},
     koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116-R2'},
     erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.3&pfm=BB0116-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html?v=BB0116'},
@@ -40,7 +40,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
     kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=bb0106-r7&pfm=BB0116-R2'},
-    pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0113-R3&pfm=BB0116-R2'},
+    pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0117&pfm=BB0116-R2'},
     keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0116-R2'},
     apdm:{title:'APDM',icon:'fa-users',tone:'blue',url:'https://apdm.moe.gov.my'},
     spbt:{title:'SPBT',icon:'fa-book',tone:'orange',url:null},
@@ -557,7 +557,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('pengurusan_murid');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#pengurusan-murid');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0113-R3&pfm=BB0116-R2';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0117&pfm=BB0116-R2';
     fiV6Header();
   }
   function closePengurusanMuridWorkspace(keepHash){
@@ -1828,7 +1828,7 @@ async function fiP06JsonRequest_(url,query,uid,source,generation,scope,idToken,s
 }
 async function fiOPRNetworkRequest_(query,uid,source){
  const mode=oprWorkspaceMode,generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode===mode&&oprWorkspaceEpoch===generation&&fiOPRScope_(uid,source);
- const operations=mode==='permission'?['rbBoot','rbGet','rbSave','rbHistory','rbRollback','rbSimulate']:mode==='koku_murid'?['kmBoot','kmRoster','kmHistory','kmImportPreview','kmImport','kmGeneratePreview','kmGenerate','kmSave','kmActivate']:mode==='koku'?['kokuBoot','kokuUnit','kokuDetail','kokuConfig','kokuConfigSave','kokuRoster','kokuRosterSave','kokuAttendance','kokuReport','kokuReview']:mode==='erph'?['erphBoot','erphWeek','erphLesson','erphSave','erphReview','erphBank','erphBankSave','erphConfig','erphConfigSave','erphHistory','erphArchive','erphPdf','erphRelief','erphTestAttendance','erphTestAttendanceSave']:mode==='profil'?['efailProfileGet','efailProfileSave','efailProfileRoster']:mode==='efail'?['efailBootstrap','efailFolders','efailList','efailSearch','efailRead','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
+ const operations=mode==='permission'?['rbBoot','rbGet','rbSave','rbHistory','rbRollback','rbSimulate']:mode==='koku_murid'?['kmBoot','kmRoster','kmHistory','kmImportPreview','kmImport','kmGeneratePreview','kmGenerate','kmSave','kmActivate','p117KoList','p117KoDecision']:mode==='koku'?['kokuBoot','kokuUnit','kokuDetail','kokuConfig','kokuConfigSave','kokuRoster','kokuRosterSave','kokuAttendance','kokuReport','kokuReview']:mode==='erph'?['erphBoot','erphWeek','erphLesson','erphSave','erphReview','erphBank','erphBankSave','erphConfig','erphConfigSave','erphHistory','erphArchive','erphPdf','erphRelief','erphTestAttendance','erphTestAttendanceSave']:mode==='profil'?['efailProfileGet','efailProfileSave','efailProfileRoster']:mode==='efail'?['efailBootstrap','efailFolders','efailList','efailSearch','efailRead','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave']:['bootstrap','list','get','sources','save','transition','download','templateGet','templatePublish','templateRevise','templateDisable','templateEnable','templateDelete'];
  if(!scope()||!query||!operations.includes(query.operation)||['koku_murid','permission'].includes(mode)&&(window.FiAuthenticatedUser?.uid!==uid||auth?.currentUser?.emailVerified!==true)||mode==='permission'&&!fiJejakAdminAllowed)throw Error('Akses modul tidak sah.');
  if(['templatePublish','templateRevise','templateDisable','templateEnable','templateDelete','efailNewFolder','efailUploadBegin','efailUploadParts','efailUploadFinish','efailEdit','efailArchive','efailRouteGet','efailRouteSave'].includes(query.operation)&&!fiJejakAdminAllowed)throw Error(mode==='efail'?'Pengurusan direktori hanya untuk Admin Sistem.':'Pengurusan templat hanya untuk Admin Sistem.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
@@ -1850,7 +1850,7 @@ async function fiOPRNetworkRequest_(query,uid,source){
    if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
    if(!scope()){finish(Error('Sesi berubah.'));return;}
    if(e.data.ok!==true){finish(Error(String(e.data.error||'Akses OPR ditolak.').slice(0,260)));return;}
-   const d=e.data.opr;if(!(mode==='permission'?d?.build==='BB0116-RBAC':mode==='koku_murid'?d?.build==='BB0115-KM':mode==='koku'?d?.build==='BB0111-KOKU':['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build))||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
+   const d=e.data.opr;if(!(mode==='permission'?d?.build==='BB0116-RBAC':mode==='koku_murid'?d?.build===(query.operation.startsWith('p117Ko')?'BB0117-PARENT':'BB0115-KM'):mode==='koku'?d?.build==='BB0111-KOKU':['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build))||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
    fiP06Perf_(mode,query.operation,e.data);
    finish(null,d.result);
   }
@@ -1863,7 +1863,7 @@ async function fiOPRNetworkRequest_(query,uid,source){
 async function fiHem113Request_(query,uid,source){
  const pane=$('pengurusan-murid-workspace'),child=$('pengurusan-murid-workspace-frame');
  const scope=()=>!!(pane&&!pane.hidden&&child?.contentWindow===source&&auth?.currentUser?.uid===uid&&window.FiAuthenticatedUser?.uid===uid&&auth.currentUser.emailVerified===true);
- const ops=['hemBoot','hemRoster','hemHistory','hemInit','hemGenerate','hemMove','hemRegister','hemImport','hemIdentity','hemExit','hemReactivate','hemActivate','hemRebase','hemSync'];
+ const ops=['hemBoot','hemRoster','hemHistory','hemInit','hemGenerate','hemMove','hemRegister','hemImport','hemIdentity','hemExit','hemReactivate','hemActivate','hemRebase','hemSync','p117StaffList','p117StaffDecision','p117StaffConfig'];
  if(!scope()||!query||!ops.includes(query.operation)||Object.keys(query).some(k=>!['operation','year','level','data','revision','requestId'].includes(k)))throw Error('Akses modul HEM tidak sah.');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi API tidak sah.');
  const idToken=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');
@@ -1877,7 +1877,7 @@ async function fiHem113Request_(query,uid,source){
   function finish(error,result){if(done)return;done=true;clearTimeout(timer);clearInterval(scopeTimer);window.removeEventListener('message',receive);field.value='';form.remove();iframe.remove();error?reject(error):resolve(result);}
   function receive(e){if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
    if(!scope())return finish(Error('Sesi berubah.'));if(e.data.ok!==true)return finish(Error(String(e.data.error||'Akses HEM ditolak.').slice(0,260)));
-   const r=e.data.opr;if(r?.build!=='BB0113-HEM'||r.operation!==query.operation)return finish(Error('Backend BB0113 belum aktif.'));
+   const r=e.data.opr;if(r?.build!==(query.operation.startsWith('p117Staff')?'BB0117-PARENT':'BB0113-HEM')||r.operation!==query.operation)return finish(Error('Backend BB0113 belum aktif.'));
    finish(null,r.result);
   }
   timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Muat semula sebelum mengulang tindakan simpan.')),120000);

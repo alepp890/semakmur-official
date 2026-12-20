@@ -51,10 +51,13 @@ async function fiProvisionFirstLogin(u){
 }
 
 let app,auth,db,user=null,verified=false,busy=false;
+const guest=$('parentGuest');if(guest){guest.onclick=()=>location.assign('parent/index.html?guest=1');window.FiParentBridge?.publicMode().then(on=>{guest.hidden=!on}).catch(()=>{guest.hidden=true});}
+
 function status(s,error=false){$('status').textContent=s;$('status').classList.toggle('error',error);}
 function toggle(on){busy=on;$('signin').disabled=on;$('spinner').hidden=!on;}
 async function check(u,auto=false){
- if(!u){verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan Google MOE.');return;}
+ if(u&&u.emailVerified===true&&!norm(u.email).endsWith('@moe-dl.edu.my')){location.replace('parent/index.html');return;}
+ if(!u){verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan akaun Google.');return;}
  toggle(true);status('Menyemak pendaftaran staf SeMAKMUR…');
  try{
    // Every session must use a server-confirmed active staff document.
@@ -75,7 +78,7 @@ async function check(u,auto=false){
    verified=true;user=u;
    $('signin').hidden=true;$('actions').hidden=false;status('Akaun sah: '+u.email);
    if(auto){location.replace('guru/Fi-DashboardGuru.html');}
- }catch(e){verified=false;user=null;$('signin').hidden=false;$('actions').hidden=true;status('Akses Fi belum dibenarkan: '+(e.message||e),true);}
+ }catch(e){if(u?.emailVerified===true&&/Akaun tidak tersenarai sebagai staf AKTIF dalam Master_Staf/i.test(e?.message||'')){location.replace('parent/index.html');return;}verified=false;user=null;$('signin').hidden=false;$('actions').hidden=true;status('Akses Fi belum dibenarkan: '+(e.message||e),true);}
  finally{toggle(false);}
 }
 $('enter').onclick=()=>{if(verified&&user)location.replace('guru/Fi-DashboardGuru.html');};
@@ -99,7 +102,7 @@ function renderGoogleButton(){
 $('signin').onclick=async()=>{
  if(busy)return;toggle(true);status('Membuka pilihan akaun Google…');
  try{
-   const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account',hd:'moe-dl.edu.my'});
+   const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
    const result=await signInWithPopup(auth,provider);
    await check(result.user,true);
  }catch(e){status('Login tidak berjaya: '+(e.code||e.message)+' — Jika menggunakan PWA, cuba Chrome telefon terlebih dahulu.',true);toggle(false);}
@@ -112,6 +115,6 @@ try{
  let first=true;
  onAuthStateChanged(auth,u=>{
    if(first){first=false;check(u,true);return;}
-   if(!u){verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan akaun Google MOE.');}
+   if(!u){verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan akaun Google.');}
  },e=>status('Sesi Firebase gagal: '+e.message,true));
 }catch(e){status('Konfigurasi tidak dapat dimulakan: '+e.message,true);$('signin').disabled=true;}
