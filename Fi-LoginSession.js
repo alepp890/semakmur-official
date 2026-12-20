@@ -50,48 +50,64 @@ async function fiProvisionFirstLogin(u){
   });
 }
 
-// R3: the public mode check, Google button preparation and auth startup
-// run concurrently. No login choice may appear or be usable before mode is known.
+// R4: public onboarding mode only controls the entry UI; it must never block
+// Google Auth. A bounded check may return null (unknown), which offers a normal
+// parent sign-in link, not an authorization to register or access pupil data.
 window.P117_LOGIN_STARTED=true;
-let app,auth,db,user=null,verified=false,busy=true,choicesReady=false,choiceError='',authFailed=false,navigating=false;
+let app,auth,db,user=null,verified=false,busy=true,choicesReady=false,portalMode=null,authFailed=false,navigating=false;
 const guest=$('parentGuest');
-guest.onclick=()=>{if(choicesReady&&!busy&&!guest.hidden)location.assign('parent/index.html?guest=1');};
+guest.onclick=()=>{if(choicesReady&&!busy&&!guest.hidden)location.assign(portalMode===true?'parent/index.html?guest=1':'parent/index.html');};
 function status(s,error=false){$('loginWaitTitle').textContent=s;$('status').textContent=s;$('status').classList.toggle('error',error);}
 function toggle(on){
  busy=on;
- const failed=authFailed||(!busy&&!!choiceError),locked=busy||!choicesReady||failed||navigating;
+ const failed=authFailed,locked=busy||!choicesReady||failed||navigating;
  $('signin').disabled=locked;$('spinner').hidden=!busy;$('loginWait').hidden=!locked;
  document.querySelector('.shell').inert=locked;
  document.body.classList.toggle('login-pending',!choicesReady||authFailed);
  $('loginWheel').hidden=failed;$('loginRetry').hidden=!failed;
- $('loginWaitDetail').textContent=failed?'Semak sambungan internet dan cuba semula.':'Sila tunggu sebentar.';
- if(failed)$('loginWaitTitle').textContent=authFailed?'Log masuk belum dapat dimuatkan':'Tetapan portal belum dapat dimuatkan';
+ $('loginWaitDetail').textContent=failed?'Pengesahan log masuk Google belum dapat dimulakan. Cuba semula.':'Sila tunggu sebentar.';
+ if(failed)$('loginWaitTitle').textContent='Log masuk belum dapat dimuatkan';
  else if(!busy&&!choicesReady)$('loginWaitTitle').textContent='Menyediakan pilihan log masuk…';
 }
-function waitGoogle(timeout=8000){
+function waitGoogle(timeout=3500){
  return new Promise(resolve=>{
    const end=Date.now()+timeout;
    function probe(){if(window.google?.accounts?.id)return resolve(true);if(Date.now()>=end)return resolve(false);setTimeout(probe,100);}
    probe();
  });
 }
-async function prepareChoices(){
- try{
-   const [mode,googleReady]=await Promise.all([
-     Promise.resolve().then(()=>{if(!window.FiParentBridge?.publicMode)throw Error('Bridge tidak tersedia');return window.FiParentBridge.publicMode();}),
-     waitGoogle()
-   ]);
-   if(typeof mode!=='boolean')throw Error('Tetapan tidak sah');
-   if(authFailed)return;
-   const rendered=googleReady&&renderGoogleButton();
-   if(!rendered){
-     $('gis').hidden=true;
-     $('signin').textContent='Log masuk dengan Google';
-     $('signin').classList.add('google-fallback');
+function readPublicMode(timeout=2500){
+ return new Promise(resolve=>{
+   let settled=false,timer;
+   function finish(mode,reason){
+     if(settled)return;settled=true;clearTimeout(timer);
+     if(reason)console.warn('[SeMAKMUR Login] Public mode:',reason,'— normal Google/parent login available.');
+     resolve(mode);
    }
-   guest.hidden=!mode;
-   choicesReady=true;
- }catch(_){choiceError='Tetapan portal belum dapat dimuatkan';guest.hidden=true;}
+   timer=setTimeout(()=>finish(null,'timeout'),timeout);
+   Promise.resolve().then(()=>{
+     if(typeof window.FiParentBridge?.publicMode!=='function'){finish(null,'bridge-unavailable');return;}
+     return window.FiParentBridge.publicMode();
+   }).then(result=>{
+     if(settled)return;
+     if(typeof result==='boolean')finish(result);else finish(null,'invalid-response');
+   },()=>finish(null,'request-failed'));
+ });
+}
+async function prepareChoices(){
+ const [mode,googleReady]=await Promise.all([readPublicMode(),waitGoogle()]);
+ if(authFailed)return;
+ const rendered=googleReady&&renderGoogleButton();
+ if(!rendered){
+   $('gis').hidden=true;
+   $('signin').textContent='Log masuk dengan Google';
+   $('signin').classList.add('google-fallback');
+ }
+ // A late response cannot alter the visible choice. Known OFF hides the shortcut;
+ // unknown mode allows navigation only to the ordinary Google-authenticated portal.
+ portalMode=mode;
+ guest.hidden=mode===false;
+ choicesReady=true;
  toggle(busy);
 }
 async function check(u,auto=false){
