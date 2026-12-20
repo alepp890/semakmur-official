@@ -50,15 +50,16 @@ async function fiProvisionFirstLogin(u){
   });
 }
 
+window.P117_LOGIN_STARTED=true;
 let app,auth,db,user=null,verified=false,busy=false;
 const guest=$('parentGuest');if(guest){guest.onclick=()=>location.assign('parent/index.html?guest=1');window.FiParentBridge?.publicMode().then(on=>{guest.hidden=!on}).catch(()=>{guest.hidden=true});}
 
-function status(s,error=false){$('status').textContent=s;$('status').classList.toggle('error',error);}
-function toggle(on){busy=on;$('signin').disabled=on;$('spinner').hidden=!on;}
+function status(s,error=false){$('loginWaitTitle').textContent=s;$('status').textContent=s;$('status').classList.toggle('error',error);}
+function toggle(on){busy=on;$('signin').disabled=on;$('spinner').hidden=!on;$('loginWait').hidden=!on;document.querySelector('.shell').inert=on;}
 async function check(u,auto=false){
- if(u&&u.emailVerified===true&&!norm(u.email).endsWith('@moe-dl.edu.my')){location.replace('parent/index.html');return;}
- if(!u){verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan akaun Google.');return;}
- toggle(true);status('Menyemak pendaftaran staf SeMAKMUR…');
+ if(u&&u.emailVerified===true&&!norm(u.email).endsWith('@moe-dl.edu.my')){toggle(true);status('Membuka Portal Penjaga…');location.replace('parent/index.html');return;}
+ if(!u){toggle(false);verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan akaun Google.');return;}
+ toggle(true);status('Menyemak akses akaun…');
  try{
    // Every session must use a server-confirmed active staff document.
    let d;
@@ -69,7 +70,7 @@ async function check(u,auto=false){
      d=null;
    }
    if(!d || !d.exists() || d.data().active!==true || norm(d.data().ownerEmail)!==norm(u.email)){
-     status('Mengesahkan staf aktif dan menyediakan profil Fi…');
+     status('Menyediakan dashboard guru…');
      await fiProvisionFirstLogin(u);
      d=await getDocFromServer(doc(db,'semakmur_dashboard_fi',u.uid));
    }
@@ -89,8 +90,8 @@ function renderGoogleButton(){
   google.accounts.id.initialize({
    client_id:'637460698521-djt73cs1emsa5n5m7p2q8s4feohmhnuh.apps.googleusercontent.com',
    callback:async response=>{
-    if(!response?.credential)return;
-    toggle(true);status('Menyambungkan akaun Google ke Firebase…');
+    if(!response?.credential||busy)return;
+    toggle(true);status('Mengesahkan akaun Google…');
     try{const u=await signInWithCredential(auth,GoogleAuthProvider.credential(response.credential));await check(u.user,true);}
     catch(e){status('Pengesahan Google gagal: '+(e.code||e.message),true);toggle(false);}
    },
@@ -108,6 +109,7 @@ $('signin').onclick=async()=>{
  }catch(e){status('Login tidak berjaya: '+(e.code||e.message)+' — Jika menggunakan PWA, cuba Chrome telefon terlebih dahulu.',true);toggle(false);}
 };
 try{
+ toggle(true);status('Menyediakan log masuk…');
  const cfg=window.SeMAKMURFirebasePilotConfig;if(!cfg?.projectId)throw new Error('firebase-pilot-config.js tidak ditemui.');
  app=initializeApp(cfg,'semakmur-fi-dashboard');auth=getAuth(app);db=getFirestore(app);
  await setPersistence(auth,browserLocalPersistence);
@@ -116,5 +118,5 @@ try{
  onAuthStateChanged(auth,u=>{
    if(first){first=false;check(u,true);return;}
    if(!u){verified=false;user=null;$('actions').hidden=true;$('signin').hidden=false;status('Sila log masuk menggunakan akaun Google.');}
- },e=>status('Sesi Firebase gagal: '+e.message,true));
-}catch(e){status('Konfigurasi tidak dapat dimulakan: '+e.message,true);$('signin').disabled=true;}
+ },e=>{toggle(false);status('Sesi Google belum dapat disahkan. Muat semula halaman.',true);});
+}catch(e){toggle(false);status('Log masuk belum dapat dimulakan. Hubungi sekolah jika berterusan.',true);$('signin').disabled=true;}
