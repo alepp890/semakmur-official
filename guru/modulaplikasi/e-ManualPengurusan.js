@@ -56,8 +56,8 @@ async function fiManualEnsureAccess() {
   const profileOk = profile?.active===true && String(profile.ownerEmail||'').trim().toLowerCase()===email &&
     String(profile.profile?.email||'').trim().toLowerCase()===email;
   const roleOk = role?.active===true && String(role.ownerEmail||'').trim().toLowerCase()===email &&
-    Array.isArray(role.roles) && role.roles.some(r=>['GB','GPK','ADMIN_SISTEM'].includes(r));
-  if (!profileOk || !roleOk) throw new Error('Akses e-Manual Pengurusan hanya untuk Admin Sistem, GPK dan Guru Besar yang aktif.');
+    Array.isArray(role.roles) && user.emailVerified===true;
+  if (!profileOk || !roleOk) throw new Error('Akaun aktif tidak dapat disahkan. Akses fungsi ditentukan oleh backend.');
   fiManualAuthContext = { auth, uid:user.uid, email };
   return fiManualAuthContext;
 }
