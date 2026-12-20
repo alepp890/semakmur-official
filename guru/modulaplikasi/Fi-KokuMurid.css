@@ -1,0 +1,19 @@
+/* Reuse HEM layout and PFM desktop tokens; only local additions. */
+#hem .km-filter{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:0 0 12px}
+#hem .km-filter label{display:grid;gap:5px;font-size:12px;font-weight:600}
+#hem .km-filter input{min-width:160px}
+#hem .km-table td:last-child,#hem .km-table th:last-child{text-align:left}
+#hem .km-table select{width:100%;max-width:230px;min-width:120px;font-size:inherit}
+#hem .km-table th:first-child{min-width:190px}
+#hem .km-intake{margin-bottom:12px}
+#hem .km-unitgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#hem .km-unitgrid .hem-card{margin:0}
+#hem .km-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#hem .km-count{margin-left:auto}
+#hem #status{position:fixed!important;inset:auto 16px 16px auto!important;max-width:min(360px,calc(100vw - 32px));z-index:1000;box-shadow:0 4px 24px #0002;animation:kmToastIn .2s ease-out;font-size:13px;pointer-events:none}
+#hem #status[hidden]{display:none!important}
+#hem #status.km-out{animation:kmToastOut .2s ease-in forwards}
+@keyframes kmToastIn{from{opacity:0;transform:translateX(105%)}to{opacity:1;transform:translateX(0)}}
+@keyframes kmToastOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(105%)}}
+@media(max-width:767px){#hem .km-unitgrid{grid-template-columns:1fr}#hem .km-filter label{flex:1;min-width:120px}#hem .km-filter label:has(input){flex:1 1 100%}#hem .km-table select{min-width:130px}#hem #status{bottom:calc(16px + env(safe-area-inset-bottom))!important}}
+@media(prefers-reduced-motion:reduce){#hem #status,#hem #status.km-out{animation:none}}
