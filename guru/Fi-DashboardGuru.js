@@ -19,29 +19,29 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     lain_lain:{title:'Lain-lain',subtitle:'Kemudahan sekolah, dokumen sokongan dan pautan perkhidmatan tambahan.'}
   };
   const MODULES={
-    permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0116'},
-    koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0116'},
-    koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116'},
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.3&pfm=BB0116'},
+    permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0116-R2'},
+    koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0116-R2'},
+    koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116-R2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0108-R4.3&pfm=BB0116-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html?v=BB0116'},
-    jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0112&pfm=BB0116'},
-    jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html'},
+    jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0112&pfm=BB0116-R2'},
+    jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html?pfm=BB0116-R2'},
     ssdm:{title:'SSDM Disiplin',icon:'fa-shield-halved',tone:'orange',url:'https://ssdm.moe.gov.my'},
     splkpm:{title:'SPLKPM Latihan',icon:'fa-graduation-cap',tone:'purple',url:'https://splkpm.moe.gov.my'},
     pajsk:{title:'PAJSK Kokurikulum',icon:'fa-trophy',tone:'green',url:null},
     hrmis:{title:'HRMIS / CRK',icon:'fa-id-card',tone:'rose',url:'https://hrmis2.ecomponent.my'},
     eminit:{title:'e-Minit & Tindakan',icon:'fa-envelope-open-text',tone:'blue',url:null},
     eprogram:{title:'e-Program',icon:'fa-calendar-check',tone:'green',url:null},
-    profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064&pfm=BB0116'},
-    efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063&pfm=BB0116'},
-    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2&pfm=BB0116'},
-    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?pfm=BB0116'},
-    relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0108-R4.1&pfm=BB0116'},
+    profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064&pfm=BB0116-R2'},
+    efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063&pfm=BB0116-R2'},
+    eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2&pfm=BB0116-R2'},
+    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?pfm=BB0116-R2'},
+    relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0108-R4.1&pfm=BB0116-R2'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
-    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=bb0106-r7&pfm=BB0116'},
-    pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0113-R3&pfm=BB0116'},
-    keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0116'},
+    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=bb0106-r7&pfm=BB0116-R2'},
+    pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0113-R3&pfm=BB0116-R2'},
+    keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0116-R2'},
     apdm:{title:'APDM',icon:'fa-users',tone:'blue',url:'https://apdm.moe.gov.my'},
     spbt:{title:'SPBT',icon:'fa-book',tone:'orange',url:null},
     rmt:{title:'RMT & Kesihatan',icon:'fa-heart-pulse',tone:'rose',url:null},
@@ -324,7 +324,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     }
     fiKehadiranStatus('Memaparkan Smart Kehadiran…','Senarai kelas akan tersedia sebaik halaman dimulakan.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=bb0106-r7&pfm=BB0116');
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=bb0106-r7&pfm=BB0116-R2');
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
@@ -406,14 +406,14 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       $('fi-keberadaan-loading').hidden=true;
     }else{
       kbWorkspaceStatus('Membuka e-Keberadaan…','Menyediakan borang dan status akaun MOE.');
-      if(!frame.getAttribute('src'))frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0116');
+      if(!frame.getAttribute('src'))frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0116-R2');
     }
     fiV6Header();
   }
   function retryKeberadaanWorkspace(){
     const frame=$('keberadaan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';kbWorkspaceStatus('Memuat semula e-Keberadaan…','Menjalankan semula semakan Firebase.');
-    frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0116&retry='+Date.now());
+    frame.setAttribute('src','modulaplikasi/Fi-KeberadaanGuru.html?embed=1&v=bb0082&pfm=BB0116-R2&retry='+Date.now());
   }
   function closeKeberadaanWorkspace(keepHash){
     const pane=$('keberadaan-workspace');if(!pane||pane.hidden)return;
@@ -434,7 +434,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('relief-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';
     reliefWorkspaceStatus('Memuat semula e-Relief…','Menyemak semula sesi dan jadual.');
-    frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&pfm=BB0116&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&pfm=BB0116-R2&retry='+Date.now();
   }
   window.retryReliefWorkspace=retryReliefWorkspace;
   function openReliefWorkspace(){
@@ -448,7 +448,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#relief');
     if(frame.dataset.fiReady==='1')$('fi-relief-loading').hidden=true;
     else reliefWorkspaceStatus('Membuka Smart e-Relief…','Menyemak akaun dan memuatkan jadual relief.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&v=BB0108-R4.1&pfm=BB0116';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&v=BB0108-R4.1&pfm=BB0116-R2';
     fiV6Header();
   }
   function closeReliefWorkspace(keepHash){
@@ -478,7 +478,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#bertugas');
     if(frame.dataset.fiReady==='1')$('fi-tugasan-loading').hidden=true;
     else tugasanWorkspaceStatus('Membuka e-Tugasan Mingguan…','Mengesahkan akaun MOE dan memuatkan minggu bertugas.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0116';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0116-R2';
     fiV6Header();
   }
   function closeTugasanWorkspace(keepHash){
@@ -491,7 +491,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function retryTugasanWorkspace(){
     const frame=$('tugasan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';tugasanWorkspaceStatus('Memuat semula e-Tugasan Mingguan…','Mengesahkan sesi semula.');
-    frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0116&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0116-R2&retry='+Date.now();
   }
   window.closeTugasanWorkspace=closeTugasanWorkspace;
   window.retryTugasanWorkspace=retryTugasanWorkspace;
@@ -527,7 +527,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#fi-jadual');
     if(frame.dataset.fiReady==='1')$('fi-jadual-loading').hidden=true;
     else fiJadualWorkspaceStatus('Membuka Fi-JadualWaktu…','Mengesahkan peranan dan membaca data CORE/LIVE.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0116';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0116-R2';
     if(frame.dataset.fiReady!=='1')fiJadualStartWatchdog();
     fiV6Header();
   }
@@ -543,7 +543,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const frame=$('fi-jadual-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';fiJadualWorkspaceStatus('Muat semula Fi-JadualWaktu…','Menyemak sesi pentadbir Fi.');
     fiJadualStartWatchdog();
-    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0116&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-JadualWaktu.html?embed=1&v=BB0112&pfm=BB0116-R2&retry='+Date.now();
   }
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
@@ -557,7 +557,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('pengurusan_murid');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#pengurusan-murid');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0113-R3&pfm=BB0116';
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0113-R3&pfm=BB0116-R2';
     fiV6Header();
   }
   function closePengurusanMuridWorkspace(keepHash){
@@ -665,7 +665,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(fiJejakLivePending){fiJejakLivePending.controller.abort();fiJejakLivePending=null;}
     fiJejakMonitorStop();fiJejakStopFrameTimer();fiJejakMode='live';fiJejakFrameStatus('Memuatkan Smart e-Jejak');
     fiJejakFrameTimer=setTimeout(()=>{fiJejakFrameTimer=null;if(!pane.hidden)fiJejakFrameStatus('Modul belum memberi respons. Cuba buka semula.',true);fiJejakHeaderMode();},25000);
-    frame.src=MODULES.jejak.url+'?embed=1&v=bb0083&pfm=BB0116'+(retry?'&retry='+Date.now():'');
+    frame.src=MODULES.jejak.url+'?embed=1&v=bb0083&pfm=BB0116-R2'+(retry?'&retry='+Date.now():'');
     fiJejakHeaderMode();
   }
   window.retryJejakWorkspace=()=>fiJejakStartFrame(true);

@@ -1521,7 +1521,7 @@ function tmRenderOverview(){
   const summary=[['Minggu Persekolahan',weeks.length],['Kumpulan',a.groups?.length||0],
     ['Minggu Berlangsung',weeks.filter(w=>w.Tempoh_Mula<=today&&today<=w.Tempoh_Tamat).length],
     ['Laporan Dihantar',weeks.filter(w=>['MENUNGGU_GPK','MENUNGGU_GB','DISAHKAN'].includes(meta[w.ID_Minggu]?.reportStatus)).length]];
-  tm$('tm-summary').innerHTML=summary.map(([lab,num])=>`<div class="tm-metric"><strong>${num}</strong><span>${tmEsc(lab)}</span></div>`).join('');
+  tm$('tm-summary').innerHTML=summary.map(([lab,num])=>`<div class="tm-metric" data-fi-stat-item><strong>${num}</strong><span>${tmEsc(lab)}</span></div>`).join('');
   tm$('tm-weeks').innerHTML=weeks.length?weeks.map(w=>{
     const m=meta[w.ID_Minggu]||{},name=w.Nama_Ketua_Cadangan||'Belum ditetapkan';
     const period=today<w.Tempoh_Mula?'Akan datang':today>w.Tempoh_Tamat?'Lepas':'Semasa';
@@ -1666,7 +1666,7 @@ function tmRenderAssignments(){
   valid.forEach(x=>{if(!byDate.has(x.date))byDate.set(x.date,[]);byDate.get(x.date).push(x);});
   const activeDays=[...byDate].filter(([,entries])=>entries.length>0).length;
   const summary=`<div class="tm-duty-meta">${valid.length} penugasan <span>·</span> ${uniqueStaff.size} guru <span>·</span> ${activeDays} hari bertugas</div>`;
-  const tabs=`<div class="tm-duty-filters" role="group" aria-label="Tapis jadual mengikut hari">
+  const tabs=`<div class="tm-duty-filters" role="group" aria-label="Tapis jadual mengikut hari" data-fi-layout-tabs="sub">
     <button type="button" data-duty-filter="ALL">Semua Hari</button>
     ${dates.map(date=>{
       const cal=calendar.get(date),isHoliday=String(cal?.kind||'').toUpperCase()==='CUTI';
@@ -2098,7 +2098,7 @@ function tm47RenderAudit(a){
   const root=tm$('tm47-audit-result'),s=a.summary||{};
   const fields=[['Tugas Aktif',s.active],['Guru',s.teachers],['Rehat T1 / T2',`${s.rest1??0} / ${s.rest2??0}`],
     ['Semakan PdPc',s.checked],['Konflik PdPc',s.pdpcConflicts],['Slot Rehat Kurang Guru',s.restShortages]];
-  const summary=`<div class="tm47-metrics">${fields.map(([k,v])=>`<div><span>${tmEsc(k)}</span><strong>${tmEsc(v??0)}</strong></div>`).join('')}</div>`;
+  const summary=`<div class="tm47-metrics" data-fi-layout-stats="auto">${fields.map(([k,v])=>`<div data-fi-stat-item><span>${tmEsc(k)}</span><strong>${tmEsc(v??0)}</strong></div>`).join('')}</div>`;
   const personRows=(a.people||[]).map(x=>`<tr><td>${tmEsc(x.name)}</td><td>${Number(x.total)||0}</td><td>${Number(x.rest1)||0}</td><td>${Number(x.rest2)||0}</td><td>${Number(x.rest)||0}</td><td>${Number(x.morning)||0}</td><td>${Number(x.heavy)||0}</td><td>${Number(x.light)||0}</td><td>${Number(x.weight)||0}</td><td>${tmEsc(x.repeats||'—')}</td><td>${tmEsc(x.allRepeats===undefined?'Belum disemak':x.allRepeats||'Tiada')}</td><td>${x.maxDaily??'—'}</td></tr>`).join('');
   const table=`<h3 class="tm47-subhead">Keadilan dan Kekerapan Jenis Tugas</h3><div class="tm-table-scroll"><table class="tm47-table"><thead><tr><th>Guru</th><th>Jumlah</th><th>Rehat T1</th><th>Rehat T2</th><th>Rehat</th><th>Pagi</th><th>Berat</th><th>Ringan</th><th>Mata</th><th>Ulangan Pagi</th><th>Ulangan Semua Tugas</th><th>Maksimum Sehari</th></tr></thead><tbody>${personRows}</tbody></table></div>`;
   const rest=(a.restByDay||[]).map(x=>`<tr><td>${tmEsc(x.day)} · ${tmFmt(x.date)}</td><td>${x.t1}/${x.need1}</td><td>${x.t2}/${x.need2}</td><td>${x.ok?'Cukup':'PERLU TINDAKAN'}</td></tr>`).join('');
@@ -3035,7 +3035,7 @@ function tm533BindClear(root){
   function tm525SentTabs(){
     const days=S.days.filter(d=>!d.holiday&&(S.actor?.isLeader||String(d.teacher)===String(reportMe())));
     if(!days.length)return '';
-    return `<div class="tm525-sent-tabs" role="group" aria-label="Pilih hari laporan untuk semakan">${days.map(d=>`<button type="button" data-tm525-sent-day="${esc(d.date)}" class="${S.current?.date===d.date?'active':''}">${esc(d.day)} · ${showDate(d.date)}</button>`).join('')}</div>`;
+    return `<div class="tm525-sent-tabs" role="group" aria-label="Pilih hari laporan untuk semakan" data-fi-layout-tabs="sub">${days.map(d=>`<button type="button" data-tm525-sent-day="${esc(d.date)}" class="${S.current?.date===d.date?'active':''}">${esc(d.day)} · ${showDate(d.date)}</button>`).join('')}</div>`;
   }
   function renderEditor(){if(!tm53Desktop())return renderEditorLegacyMobile();
     const w=S.week;if(!w)return;
@@ -3191,7 +3191,7 @@ function tm533BindClear(root){
     const valid=S.days.filter(d=>!d.holiday&&d.status==='LENGKAP');
     overlay.innerHTML=`<section class="tm524-modal tm533-return-modal tm64-return-dialog" role="dialog" aria-modal="true" aria-labelledby="tm533-return-heading" tabindex="-1">
       <div class="tm64-return-header"><div><div class="tm64-eyebrow">SEMAKAN GPK PENYELIA</div><h3 id="tm533-return-heading">Pulangkan untuk Pembetulan</h3><p>Hanya hari yang dipilih akan dibuka semula.</p></div><button type="button" class="tm64-icon-close" data-tm533-close aria-label="Tutup">×</button></div>
-      <div class="tm64-return-body"><div id="tm64-return-selection"><p class="tm64-return-label">01 · Pilih hari laporan</p><div class="tm533-return-tabs tm64-return-days" role="group" aria-label="Pilih hari pembetulan">
+      <div class="tm64-return-body"><div id="tm64-return-selection"><p class="tm64-return-label">01 · Pilih hari laporan</p><div class="tm533-return-tabs tm64-return-days" role="group" aria-label="Pilih hari pembetulan" data-fi-layout-tabs="sub">
         ${valid.map(d=>`<button type="button" class="tm533-return-day tm64-return-day" aria-pressed="false" data-tm533-return-date="${esc(d.date)}"><strong>${esc(d.day)}</strong><small>${showDate(d.date)}</small></button>`).join('')}
       </div><p id="tm64-return-count" class="tm64-return-help" aria-live="polite">Belum memilih hari.</p>
       <label class="tm64-return-label" for="tm533-return-note">02 · Arahan pembetulan GPK</label>
@@ -4474,7 +4474,7 @@ function tm5313RevealInvalid(control){
    const overlay=document.createElement('div');overlay.className='tm524-modal-overlay tm533-return-overlay';
    overlay.innerHTML=`<section class="tm524-modal tm533-return-modal" role="dialog" aria-modal="true" aria-labelledby="tm533-demo-return-heading" tabindex="-1">
      <div class="tm524-modal-top"><div><strong id="tm533-demo-return-heading">Pulangkan untuk Pembetulan</strong><span>Pilih hari yang memerlukan tindakan guru</span></div><button class="tm524-close" type="button" data-tm533-demo-close>✕</button></div>
-     <div class="tm533-return-content"><p class="tm533-return-label">01 · Pilih satu atau beberapa hari</p><div class="tm533-return-tabs" role="group" aria-label="Pilih hari pembetulan">
+     <div class="tm533-return-content"><p class="tm533-return-label">01 · Pilih satu atau beberapa hari</p><div class="tm533-return-tabs" role="group" aria-label="Pilih hari pembetulan" data-fi-layout-tabs="sub">
        ${D.days.filter(d=>!d.holiday).map(d=>`<button type="button" class="tm533-return-day" aria-pressed="false" data-tm533-demo-return-date="${E(d.date)}">${E(d.day)}<small>${show(d.date)}</small></button>`).join('')}</div>
        <p class="tm533-return-help">Pilih semua hari yang perlu dibuka semula untuk pembetulan.</p>
        <label class="tm533-return-label" for="tm533-demo-return-note">02 · Catatan pembetulan</label>

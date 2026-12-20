@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-fi-pfm-module="opr" lang="ms">
+<html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="opr" lang="ms">
 <head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
 
@@ -9,15 +9,16 @@
 <link rel="stylesheet" href="Fi-SmartEOPR-PWA.css?v=2.2-rasmi">
 <script defer src="templates/catalog.js?v=2"></script>
 <script defer src="templates/editor.js?v=2.2.1"></script>
-<script defer src="Fi-SmartEOPR.js?v=2.2.1-rasmi"></script>
+<script defer src="Fi-SmartEOPR.js?v=BB0116-R2"></script>
 <link rel="stylesheet" media="(min-width:768px)" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
 
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
 </head>
 <body>
 <div id="gate" class="gate"><div class="spinner"></div><p>Menyediakan ruang kerja...</p></div>
-<main id="app" hidden></main>
+<main id="app" data-fi-layout-root="workspace" hidden></main>
 <dialog id="modal"><form id="modal-form" method="dialog"><h2 id="modal-title"></h2><div id="modal-body"></div><div class="actions"><button type="button" id="modal-cancel" class="secondary">Batal</button><button id="modal-ok" type="submit">Teruskan</button></div></form></dialog>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 </body></html>

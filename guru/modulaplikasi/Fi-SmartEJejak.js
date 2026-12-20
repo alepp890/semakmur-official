@@ -256,7 +256,7 @@ function teacherPreview(){
  else $('teacher-current').textContent='Tiada tugasan PdPc yang sah pada masa ini.';
 }
 function metrics(report){const a=report.stats,items=[['total','Kelas dipantau',a.total],['good','Hadir lengkap',a.good],['partial','Hadir separa',a.partial],['danger','Tiada imbasan',a.danger],['idle','Tiada kelas',a.idle]];
- $('metrics').innerHTML=items.map(([k,name,num])=>'<div class="metric '+k+'"><strong>'+num+'</strong><span>'+esc(name)+'</span></div>').join('');
+ $('metrics').innerHTML=items.map(([k,name,num])=>'<div class="metric '+k+'" data-fi-stat-item><strong>'+num+'</strong><span>'+esc(name)+'</span></div>').join('');
 }
 function drawMonitor(rows){
  const recess=C.schoolDay(s.date)==='Sekolah'&&s.clock>=C.minute('09:40')&&s.clock<C.minute('10:10');

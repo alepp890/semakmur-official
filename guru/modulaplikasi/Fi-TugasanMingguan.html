@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-fi-pfm-module="tugasan" lang="ms">
+<html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="tugasan" lang="ms">
 <!-- Mod iframe dikesan sebelum CSS dipaparkan; reka bentuk PWA asal kekal. -->
 <head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
@@ -17,7 +17,7 @@
   <script src="../../firebase-pilot-config.js"></script>
   <script src="../../Fi-APIConfig.js"></script>
   
-  <script src="Fi-TugasanMingguan.js?v=BB0116" defer></script>
+  <script src="Fi-TugasanMingguan.js?v=BB0116-R2" defer></script>
   <style>
   #tm-sim-area{display:none!important}
   #tm-panel-report-studio>.tm49-top,#tm-panel-report-studio>.tm49-layout{display:none!important}
@@ -138,7 +138,8 @@
 </style>
 
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
 </head>
 <body>
 <!-- Muat seperti modul e-Kehadiran: indikator proses dan mesej pengesahan. -->
@@ -149,7 +150,7 @@
     <span id="tm-process-message">Menyediakan modul Smart Tugasan Mingguan…</span>
   </div>
 </div>
-<div class="tm-shell" id="tm-app">
+<div class="tm-shell" data-fi-layout-root="workspace" id="tm-app">
   <header class="tm-hero">
     <div class="tm-brand"><span class="tm-mark">S</span><div><small>SeMAKMUR I-System · Pentadbiran</small><h1>Smart Tugasan Mingguan</h1><p>Giliran kumpulan, laporan harian dan semakan Guru Besar</p></div></div>
     <div class="tm-identity"><span id="tm-user">Mengesahkan akaun…</span><span class="tm-chip" id="tm-mode">OPERASI RASMI</span></div>
@@ -159,7 +160,7 @@
   <div id="tm5311-pwa-local-toggle" class="tm5311-pwa-local-toggle" hidden>
     <button type="button" id="tm5311-local-demo-switch" class="tm5311-switch" role="switch" aria-checked="false" aria-label="Hidupkan Mod Ujian Pentadbir" title="Mod Ujian Pentadbir"><span class="tm5311-switch-track"><span class="tm5311-switch-knob"></span></span></button>
   </div>
-  <div id="tm5311-demo-rolebar" class="tm5311-demo-rolebar" hidden>
+  <div id="tm5311-demo-rolebar" class="tm5311-demo-rolebar" hidden data-fi-layout-filter>
     <label for="tm5311-demo-role"><span>Mod Ujian</span>
       <select id="tm5311-demo-role" aria-label="Pilih peranan untuk Mod Ujian Pentadbir">
         <option value="GURU">Guru Isnin</option>
@@ -173,7 +174,7 @@
   </div>
   <div id="tm61-rolebar" class="tm-card" hidden><strong id="tm61-clock-label"></strong><label>Uji sebagai <select id="tm61-role"></select></label></div>
   <!-- V5.3.7 PWA: penapis atas hanya untuk Jadual Tugasan dan Senarai Ahli. -->
-  <div id="tm536-top-filter" class="tm536-top-filter" hidden>
+  <div id="tm536-top-filter" class="tm536-top-filter" hidden data-fi-layout-filter>
     <label id="tm536-week-wrap" class="tm536-filter-label" for="tm536-week-select" hidden>
       <span>Pilih Minggu</span>
       <select id="tm536-week-select" aria-label="Pilih minggu jadual tugasan"><option value="">Memuatkan minggu…</option></select>
@@ -183,8 +184,8 @@
       <select id="tm536-group-select" aria-label="Pilih kumpulan bertugas"><option value="">Memuatkan kumpulan…</option></select>
     </label>
   </div>
-  <nav class="tm-tabs" aria-label="Bahagian Tugasan Mingguan">
-    <div class="tm-tab-links">
+  <nav data-fi-layout-stack class="tm-tabs" aria-label="Bahagian Tugasan Mingguan">
+    <div class="tm-tab-links" data-fi-layout-tabs>
     <button type="button" class="active" data-tm-tab="overview">Minggu &amp; Kumpulan</button>
     <button type="button" data-tm-tab="tasks">Jadual Tugasan</button>
     <button type="button" data-tm-tab="report-studio">Laporan &amp; Cetakan</button>
@@ -192,7 +193,7 @@
     <button type="button" data-tm-tab="smart" id="tm4-tab" hidden>Smart Auto Agihan</button>
     <button type="button" data-tm-tab="settings" id="tm-tab-settings" hidden>Tetapan Admin</button>
     </div>
-    <div class="tm-toolbar" aria-label="Pilihan tahun dan muat semula"><div class="fi116-title fi116-tm-title"><span class="fi116-mark" aria-hidden="true">▦</span><div><h1>Smart Tugasan Mingguan</h1><p>Pengurusan tugasan sekolah</p></div></div>
+    <div class="tm-toolbar" data-fi-layout-head="toolbar" aria-label="Pilihan tahun dan muat semula"><div class="fi-ml-title fi-ml-desktop-only" ><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 13l3 3 5-6"/></svg></span><div class="fi-ml-copy"><h1>Smart Tugasan Mingguan</h1><p>Pengurusan tugasan sekolah</p></div></div>
       <label id="tm-year-label">Tahun <select id="tm-year" aria-label="Tahun takwim"><option value="2026" selected>2026</option><option value="2027">2027</option></select></label>
       <button type="button" class="tm-btn tm-ghost" id="tm61-global-toggle" hidden aria-pressed="false">Mod Ujian Pentadbir: OFF</button><button class="tm-btn tm-ghost" id="tm-refresh" type="button">Muat semula</button>
       <span id="tm-loading" class="tm-loading" hidden>Memuatkan…</span>
@@ -211,7 +212,7 @@
         </div>
         <div id="tm-pwa-week-cards" class="tm-pwa-week-cards" aria-live="polite"><p class="tm-empty">Memuatkan maklumat minggu…</p></div>
       </div>
-      <div class="tm-summary" id="tm-summary"></div>
+      <div class="tm-summary" data-fi-layout-stats="auto" id="tm-summary"></div>
       <section class="tm-card"><div class="tm-section-title"><div><h2>Jadual Kumpulan dan Ketua</h2></div></div>
         <div id="tm-weeks" class="tm-weekgrid"><p class="tm-empty">Belum dimuatkan.</p></div>
       </section>
@@ -228,7 +229,7 @@
     <section id="tm-panel-report-studio" data-tm-panel="report-studio" hidden>
       <section class="tm-card tm49-top"><div class="tm-section-title"><div><h2>Studio Laporan Guru Bertugas</h2>
         <p>Catatan harian oleh ahli · ulasan ketua · semakan GB · cetakan A4</p></div><span id="tm49-banner" class="tm-tag tm49-demo">UJIAN</span></div>
-        <div class="tm-fields"><label>Mod Laporan<select id="tm49-mode"><option value="RASMI">Rasmi</option></select></label>
+        <div class="tm-fields" data-fi-layout-filter><label>Mod Laporan<select id="tm49-mode"><option value="RASMI">Rasmi</option></select></label>
           <label>Minggu &amp; Kumpulan<select id="tm49-week"><option value="">Pilih minggu…</option></select></label></div>
         <div class="tm49-headerline"><div><strong id="tm49-title">Pilih minggu laporan</strong><small id="tm49-leader"></small></div>
           <button type="button" id="tm49-refresh" class="tm-btn tm-ghost">Muat Semula Laporan</button></div>
@@ -238,7 +239,7 @@
       <div class="tm49-layout">
         <section class="tm-card tm49-daily-panel"><div class="tm-section-title"><div><h2>Borang Laporan Harian</h2>
           <p>Pilih hari, isi terus catatan di bawah dan klik Simpan Semua Catatan Saya. Borang asas tersedia automatik; tiada tetapan manual di Sheets diperlukan. Catatan setiap guru disimpan berasingan.</p></div></div>
-          <div class="tm-fields tm49-daybar"><label>Hari / Tarikh<select id="tm49-date"></select></label>
+          <div class="tm-fields tm49-daybar" data-fi-layout-filter><label>Hari / Tarikh<select id="tm49-date"></select></label>
             <div class="tm49-day-actions"><button type="button" class="tm-btn tm-outline" id="tm49-print-day">Cetak Hari Ini</button></div></div>
           <div id="tm49-day-summary" class="tm-muted"></div><div id="tm49-sections" class="tm49-sections"></div>
           <p class="tm-muted" id="tm49-blocked"></p>
@@ -268,7 +269,7 @@
       <section class="tm-card"><div class="tm-section-title"><div><h2>Laporan Harian</h2><p>Setiap ahli kumpulan boleh mengisi catatan sendiri. Catatan disusun mengikut tarikh.</p></div></div>
         <div id="tm-selection-daily" class="tm-selection"></div>
         <form id="tm-daily-form" class="tm-form" hidden>
-          <div class="tm-fields"><label>Tarikh laporan<input id="tm-day-date" type="date" required></label><label>Bahagian laporan<select id="tm-day-section" required></select></label></div>
+          <div class="tm-fields" data-fi-layout-filter><label>Tarikh laporan<input id="tm-day-date" type="date" required></label><label>Bahagian laporan<select id="tm-day-section" required></select></label></div>
           <label>Catatan / pemerhatian<textarea id="tm-day-text" rows="5" minlength="2" maxlength="3000" required placeholder="Tulis laporan sebenar pada hari tersebut…"></textarea></label>
           <div class="tm-buttons"><button class="tm-btn tm-primary" type="submit">Simpan catatan saya</button><span class="tm-muted">Disimpan mengikut guru dan bahagian; tidak menimpa catatan ahli lain.</span></div>
         </form>
@@ -292,10 +293,10 @@
       </section>
     </section>
     <section id="tm-panel-tasks" data-tm-panel="tasks" hidden>
-      <div class="tm51-subtabs" role="group" aria-label="Paparan tugasan mingguan">
+      <div class="tm51-subtabs" role="group" aria-label="Paparan tugasan mingguan" data-fi-layout-tabs="sub">
         <button type="button" class="tm51-subtab is-current" data-tm51-subtab="schedule" aria-pressed="true">Jadual Tugasan Harian</button>
         <button type="button" class="tm51-subtab" data-tm51-subtab="audit" aria-pressed="false">Audit Agihan</button>
-        <label class="tm51-week-filter">Minggu <select id="tm51-week-select" aria-label="Pilih minggu untuk jadual dan audit"><option value="">Pilih minggu</option></select></label>
+        <label class="tm51-week-filter" data-fi-layout-filter>Minggu <select id="tm51-week-select" aria-label="Pilih minggu untuk jadual dan audit"><option value="">Pilih minggu</option></select></label>
         <span class="tm51-sync-badge" id="tm51-sync-status" aria-live="polite">Data rasmi</span>
       </div>
       <div id="tm51-schedule-view">
@@ -333,8 +334,8 @@
       <div class="tm-two-cols">
         <section class="tm-card"><div class="tm-section-title"><h2>Jenis Tugasan</h2></div>
           <form id="tm-task-form" class="tm-form"><input id="tm-task-id" type="hidden"><label>Nama tugasan<input id="tm-task-name" maxlength="120" required placeholder="Contoh: Pagar Utama (Pagi)"></label>
-            <div class="tm-fields"><label>Kategori<select id="tm-task-category"><option value="BERAT">Berat</option><option value="RINGAN">Ringan</option></select></label><label>Mata beban<input id="tm-task-weight" type="number" min="1" max="20" value="3" required></label></div>
-            <div class="tm-fields"><label>Bilangan guru diperlukan<input id="tm-task-min" type="number" min="1" max="15" value="1" required></label>
+            <div class="tm-fields" data-fi-layout-filter><label>Kategori<select id="tm-task-category"><option value="BERAT">Berat</option><option value="RINGAN">Ringan</option></select></label><label>Mata beban<input id="tm-task-weight" type="number" min="1" max="20" value="3" required></label></div>
+            <div class="tm-fields" data-fi-layout-filter><label>Bilangan guru diperlukan<input id="tm-task-min" type="number" min="1" max="15" value="1" required></label>
             <label>Tetapan masa<select id="tm-task-time-required"><option value="YA">Tetapkan Masa</option><option value="TIDAK">Tiada Tetapan Masa</option></select></label></div>
             <p class="tm-muted">Rehat: Masa mula + tamat · Waktu balik: masa mula sahaja · Tugasan tanpa masa: tiada semakan PdPc berdasarkan jam. Tetapan ini digunakan pada semua minggu sehingga diubah.</p>
             <div class="tm-buttons"><button class="tm-btn tm-primary" type="submit">Simpan jenis tugasan</button><button type="button" id="tm-task-cancel" class="tm-btn tm-ghost">Kosongkan</button></div>
@@ -342,13 +343,13 @@
         </section>
         <section class="tm-card"><div class="tm-section-title"><h2>Waktu Tugasan</h2></div>
           <form id="tm-time-form" class="tm-form"><input type="hidden" id="tm-time-id"><label>Jenis tugasan<select id="tm-time-task" required></select></label>
-            <div class="tm-fields"><label>Hari<select id="tm-time-day">
+            <div class="tm-fields" data-fi-layout-filter><label>Hari<select id="tm-time-day">
               <option value="Semua Hari">Semua Hari (Isnin–Jumaat)</option>
               <option value="Selasa–Khamis">Selasa–Khamis</option>
               <option value="Isnin">Isnin</option><option value="Selasa">Selasa</option><option value="Rabu">Rabu</option>
               <option value="Khamis">Khamis</option><option value="Jumaat">Jumaat</option>
             </select></label><label>Tahap<select id="tm-time-level"><option value="Semua">Semua</option><option value="Tahap 1">Tahap 1</option><option value="Tahap 2">Tahap 2</option></select></label></div>
-            <div class="tm-fields" id="tm-time-inputs"><label id="tm-time-start-wrap">Masa mula<input id="tm-time-from" type="time"></label><label id="tm-time-end-wrap">Masa tamat (rehat sahaja)<input id="tm-time-to" type="time"></label></div>
+            <div class="tm-fields" id="tm-time-inputs" data-fi-layout-filter><label id="tm-time-start-wrap">Masa mula<input id="tm-time-from" type="time"></label><label id="tm-time-end-wrap">Masa tamat (rehat sahaja)<input id="tm-time-to" type="time"></label></div>
             <p class="tm-muted" id="tm-time-mode-note">Pilih jenis tugasan untuk melihat keperluan masa.</p>
             <p class="tm-muted" style="margin:0">Pilih <strong>Semua Hari</strong> untuk masa tugasan yang sama setiap Isnin–Jumaat.
               Bagi tugas waktu pulang, pilih Isnin, Selasa–Khamis dan Jumaat secara berasingan. Satu rekod mewakili semua hari yang dipilih.</p>
@@ -359,7 +360,7 @@
                   <tr><td>Jumaat</td><td>12.00 tengah hari (12:00)</td><td>12.00 tengah hari (12:00)</td></tr></tbody></table>
               <p class="tm-muted">Untuk Waktu Pulang, isi masa mula sahaja. Semakan konflik PdPc akan menggunakan tempoh teknikal 15 minit selepas masa mula; tiada masa tamat perlu diisi.</p>
             </details>
-            <div class="tm-fields"><label>Berkuat kuasa<input id="tm-time-effective" type="date" required></label><label>Tamat kuat kuasa (pilihan)<input id="tm-time-expiry" type="date"></label></div>
+            <div class="tm-fields" data-fi-layout-filter><label>Berkuat kuasa<input id="tm-time-effective" type="date" required></label><label>Tamat kuat kuasa (pilihan)<input id="tm-time-expiry" type="date"></label></div>
             <label>Bilangan guru diperlukan (diambil daripada Jenis Tugasan)<input id="tm-time-count" type="number" min="1" max="15" value="1" readonly aria-readonly="true"></label>
             <div class="tm-buttons"><button class="tm-btn tm-primary" type="submit">Simpan tetapan hari</button><button type="button" id="tm-time-cancel" class="tm-btn tm-ghost">Kosongkan</button></div>
           </form><div id="tm-time-list"></div>
@@ -370,11 +371,11 @@
       <section class="tm-card"><div class="tm-section-title"><div><h2>Smart Auto Agihan</h2>
         </div><span class="tm-tag tm-warning" id="tm4-mode-badge">DATA RASMI</span></div>
         
-        <div class="tm-fields">
+        <div class="tm-fields" data-fi-layout-filter>
           <select id="tm4-mode" hidden aria-hidden="true"><option value="RASMI" selected>RASMI</option></select>
           <label>Minggu Bertugas<select id="tm4-week"><option value="">Pilih minggu…</option></select></label>
         </div>
-        <div class="tm-fields">
+        <div class="tm-fields" data-fi-layout-filter>
           <label>Masa Rujukan Ujian<input type="datetime-local" id="tm4-asof" disabled></label><button type="button" id="tm61-clock-go" class="tm-btn tm-primary" hidden>Tetapkan Masa Ujian</button>
           <label>Tahap perlindungan sejarah<input value="Slot sebelum masa rujukan tidak diubah" disabled></label>
         </div>
@@ -401,15 +402,15 @@
         <section class="tm-card" id="tm47-sim-section" hidden><div class="tm-section-title"><div><h2>Keberadaan Guru — Simulasi</h2><p>Masukkan CRK, CTR, urusan rasmi atau ketiadaan yang diketahui <strong>sebelum jana jadual</strong>. Boleh juga uji MC mengejut selepas jadual bermula.</p></div></div>
           <form id="tm4-absence-form" class="tm-form">
             <label>Nama Guru<select id="tm4-teacher" required><option value="">Pilih guru bertugas…</option></select></label>
-            <div class="tm-fields"><label>Dari Tarikh<input id="tm4-absence-from" type="date" required></label><label>Hingga Tarikh<input id="tm4-absence-to" type="date" required></label></div>
-            <div class="tm-fields"><label>Kategori Keberadaan<select id="tm4-absence-reason">
+            <div class="tm-fields" data-fi-layout-filter><label>Dari Tarikh<input id="tm4-absence-from" type="date" required></label><label>Hingga Tarikh<input id="tm4-absence-to" type="date" required></label></div>
+            <div class="tm-fields" data-fi-layout-filter><label>Kategori Keberadaan<select id="tm4-absence-reason">
               <option value="CRK">CRK</option><option value="CTR">CTR</option><option value="URUSAN_RASMI_LUAR">Urusan Rasmi Luar</option>
               <option value="URUSAN_RASMI_DALAM">Urusan Rasmi Dalam Sekolah</option><option value="MC">MC / Demam</option>
               <option value="E_RELIEF">Relief (isi masa mula/tamat)</option><option value="KECEMASAN">Kecemasan</option><option value="LAIN_LAIN">Lain-lain</option></select></label>
               <label>Lokasi / Kelayakan<select id="tm4-absence-location"><option value="LUAR_SEKOLAH">Tiada di sekolah — jangan agih tugas</option><option value="DALAM_SEKOLAH">Masih di sekolah — boleh diagih tugas</option></select></label></div>
-            <div class="tm-fields"><label>Jenis Ujian<select id="tm4-absence-stage"><option value="DIRANCANG">Dirancang lebih awal (sebelum jana)</option><option value="MENDADAK">MC / Kecemasan selepas jana</option></select></label>
+            <div class="tm-fields" data-fi-layout-filter><label>Jenis Ujian<select id="tm4-absence-stage"><option value="DIRANCANG">Dirancang lebih awal (sebelum jana)</option><option value="MENDADAK">MC / Kecemasan selepas jana</option></select></label>
               <label>Catatan (pilihan)<input id="tm4-absence-note" maxlength="160" placeholder="Contoh: surat program diterima lebih awal"></label></div>
-            <div class="tm-fields"><label>Masa mula (pilihan)<input id="tm4-absence-start" type="time"></label><label>Masa tamat (pilihan)<input id="tm4-absence-end" type="time"></label></div>
+            <div class="tm-fields" data-fi-layout-filter><label>Masa mula (pilihan)<input id="tm4-absence-start" type="time"></label><label>Masa tamat (pilihan)<input id="tm4-absence-end" type="time"></label></div>
             <p class="tm-muted">Kosongkan kedua-dua masa untuk satu hari penuh. Keberadaan <b>di dalam sekolah</b> hanya dicatat dan tidak menyekat agihan. Rekod ini tidak dihantar ke Smart Keberadaan rasmi.</p>
             <button class="tm-btn tm-primary" type="submit">Simpan Keberadaan &amp; Imbang Jadual</button>
           </form>

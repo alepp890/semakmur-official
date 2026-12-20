@@ -1,4 +1,4 @@
-<!doctype html><html data-fi-pfm-module="relief" lang="ms"><head>
+<!doctype html><html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="relief" lang="ms"><head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
@@ -8,14 +8,15 @@
 <link rel="stylesheet" href="Fi-eReliefGuru-Desktop.css?v=6.7.0"><link rel="stylesheet" href="Fi-eReliefGuru-PWA.css?v=6.9.0">
 <script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><style>#tab-tetap[hidden],#r110-panel[hidden],#r110-panel [hidden]{display:none!important}#r110-panel .filters{align-items:end;flex-wrap:wrap}#r110-rows{margin-bottom:12px}</style>
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
 </head>
-<body><main class="relief-app" id="app">
-<header class="app-head"><div><small>SeMAKMUR Digital · Kurikulum</small><h1>Smart e-Relief</h1><p>Jadual harian, tugasan sendiri dan analitik sekolah.</p></div><div class="account" id="account">Menyemak akaun MOE…</div></header>
+<body><main class="relief-app" data-fi-layout-root="workspace" id="app">
+<header class="app-head" data-fi-layout-head><div class="fi-ml-title"><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg></span><div><small>SeMAKMUR Digital · Kurikulum</small><h1>Smart e-Relief</h1><p>Jadual harian, tugasan sendiri dan analitik sekolah.</p></div></div><div class="account" data-fi-layout-tools id="account">Menyemak akaun MOE…</div></header>
 <div id="fi-v66-datebar" class="fi-v66-datebar fi-v66-mobile-only">
   <label for="fi-v66-date">Pilih tarikh</label><input type="date" id="fi-v66-date" aria-label="Pilih tarikh relief">
 </div>
-<nav class="tabs" aria-label="Bahagian e-Relief">
+<nav data-fi-layout-tabs class="tabs" aria-label="Bahagian e-Relief">
 <button data-tab="jadual" class="active" type="button">Jadual Relief</button>
 <button data-tab="saya" type="button">Relief Saya</button>
 <button data-tab="statistik" id="tab-statistik" type="button" hidden>Statistik</button>
@@ -25,8 +26,8 @@
 <div id="message" role="status" class="notice" hidden></div>
 <section data-panel="jadual"><div class="card">
 <div class="section-head"><h2 id="fi-v66-day-title">Jadual Relief Hari Ini</h2><span class="sub" id="published">Belum diterbitkan</span></div>
-<div class="filters"><label>Pilih tarikh <input type="date" id="view-date"></label><button class="btn muted" type="button" id="refresh">Muat Semula</button><button class="btn muted" type="button" id="relief55-backup-now" hidden>Kira semula sekarang (Admin)</button><button class="btn muted" type="button" id="relief55-check-ops" hidden>Semak operasi</button></div><p class="muted-note" id="relief55-ops-health"></p><div id="fi55-inapp-alert" role="status" class="fi-v55-inapp-alert" hidden></div>
-<div id="daily-summary" class="metrics"></div><div id="fi-v66-mobile-list" class="fi-v66-mobile-list fi-v66-mobile-only" aria-live="polite"><p class="empty">Memuatkan jadual…</p></div><div id="daily-list" class="table-holder"><p class="empty">Memuatkan jadual…</p></div>
+<div class="filters" data-fi-layout-filter><label>Pilih tarikh <input type="date" id="view-date"></label><button class="btn muted" type="button" id="refresh">Muat Semula</button><button class="btn muted" type="button" id="relief55-backup-now" hidden>Kira semula sekarang (Admin)</button><button class="btn muted" type="button" id="relief55-check-ops" hidden>Semak operasi</button></div><p class="muted-note" id="relief55-ops-health"></p><div id="fi55-inapp-alert" role="status" class="fi-v55-inapp-alert" hidden></div>
+<div id="daily-summary" class="metrics" data-fi-layout-stats="auto"></div><div id="fi-v66-mobile-list" class="fi-v66-mobile-list fi-v66-mobile-only" aria-live="polite"><p class="empty">Memuatkan jadual…</p></div><div id="daily-list" class="table-holder"><p class="empty">Memuatkan jadual…</p></div>
 <p class="muted-note">Nama guru ialah Nama Samaran. Jadual ini tidak memaparkan jenis cuti atau dokumen peribadi.</p></div></section>
 <section data-panel="audit" id="fi-v66-audit-panel" hidden aria-label="Audit agihan relief"><div class="card fi-v66-detail-card">
 <div id="fi-v66-detail" aria-live="polite"></div>
@@ -36,23 +37,23 @@
 <p class="muted-note">Pengesahan pelaksanaan selepas tamat waktu ialah pengakuan guru; ia tidak menggantikan semakan pemantauan sekolah.</p></div></section>
 <section data-panel="statistik" hidden><div class="card">
 <div class="section-head"><h2>Analitik & Statistik Relief</h2><span class="sub">GPK / GB / Admin</span></div>
-<div class="filters"><label>Bulan laporan <input type="month" id="stat-month"></label><button class="btn" type="button" id="load-stats">Jana Statistik</button>
+<div class="filters" data-fi-layout-filter><label>Bulan laporan <input type="month" id="stat-month"></label><button class="btn" type="button" id="load-stats">Jana Statistik</button>
 <button class="btn muted" type="button" id="csv-stats" disabled>Eksport CSV</button><button class="btn muted" type="button" id="print-stats">Cetak / PDF</button></div>
-<div class="metrics" id="stat-metrics"></div><div class="section-head"><h3>Agihan Mengikut Guru</h3><span class="sub">Termasuk guru yang menerima 0 waktu</span></div>
+<div class="metrics" id="stat-metrics" data-fi-layout-stats="auto"></div><div class="section-head"><h3>Agihan Mengikut Guru</h3><span class="sub">Termasuk guru yang menerima 0 waktu</span></div>
 <div id="stat-bars" class="stat-bars"></div><div class="table-holder" id="stat-staff"><p class="empty">Pilih bulan untuk laporan.</p></div>
 <div class="section-head"><h3>Statistik Kelas</h3></div><div class="table-holder" id="stat-classes"></div>
 <div class="section-head"><h3>Statistik Harian</h3></div><div class="table-holder" id="stat-days"></div>
 <p class="muted-note">Diagihkan tidak semestinya disahkan terlaksana. Rekod simulasi tidak termasuk dalam laporan rasmi.</p></div></section>
 <section data-panel="makmal" hidden><div class="card">
 <div class="section-head"><h2>Makmal Simulasi Admin</h2><span class="sub">Data ujian terasing</span></div>
-<div class="fi-v52-mobile-lab"><div class="filters"><label>Tarikh simulasi <input type="date" id="sim-date"></label>
+<div class="fi-v52-mobile-lab"><div class="filters" data-fi-layout-filter><label>Tarikh simulasi <input type="date" id="sim-date"></label>
 <label class="toggle"><input id="sim-two" type="checkbox">Uji 2 hari berturut-turut</label></div>
 <div class="staff-state"><div id="sim-staff-status" role="status" aria-live="polite">Menyemak senarai guru aktif…</div><button class="btn muted" id="reload-sim-staff" type="button">Muat Semula Senarai Guru</button><button class="btn muted" id="test-fi-connection" type="button">Uji Sambungan Backend</button></div>
 <div class="two-cols"><div><label for="absent-staff" class="field-label">Guru tidak hadir (boleh pilih ramai)</label><select id="absent-staff" multiple size="11" aria-label="Guru tidak hadir"></select>
 <p class="muted-note">Gunakan Ctrl/Command untuk memilih beberapa guru.</p></div>
 <div><label for="emergency-staff" class="field-label">Guru kecemasan selepas agihan utama (pilihan)</label><select id="emergency-staff" multiple size="11"></select>
 <label class="field-label" for="emergency-from">Mula tidak boleh mengajar</label><input id="emergency-from" type="time" value="09:00"></div></div>
-<div class="filters"><button id="generate-simulation" class="btn" type="button" disabled>Jana Relief Ujian</button>
+<div class="filters" data-fi-layout-filter><button id="generate-simulation" class="btn" type="button" disabled>Jana Relief Ujian</button>
 <button id="clear-simulation" class="btn muted" type="button">Kosongkan Pilihan</button></div>
 <div id="sim-results"><p class="empty">Pilih guru yang tidak hadir, kemudian jana. Jadual sebenar tidak akan berubah.</p></div>
 </div>
@@ -72,7 +73,7 @@
   <div id="sim53-leave-list" class="fi-v53-leaves">Memuatkan rekod untuk tarikh ini…</div>
   <p id="sim53-staff-status" class="muted-note" role="status">Memuatkan senarai guru daripada Firestore…</p>
   <details class="fi-v53-manual"><summary>Tambah senario cuti ujian (jika belum ada permohonan)</summary>
-   <div class="fi-v53-controls"><label>Guru<select id="sim53-staff"></select></label>
+   <div class="fi-v53-controls" data-fi-layout-filter><label>Guru<select id="sim53-staff"></select></label>
     <label>Kategori<select id="sim53-type"><option>CRK</option><option>CTR</option><option>MC</option><option>RASMI</option><option>KECEMASAN</option></select></label>
     <label>Mula<input id="sim53-leave-from" type="time" value="00:00"></label>
     <label>Tamat<input id="sim53-leave-to" type="time" value="23:59"></label>
@@ -99,7 +100,7 @@
 <div class="fi-v53-panel"><div class="section-head"><h3>3 · Statistik keadilan mingguan</h3><span class="sub" id="sim53-totals"></span><button type="button" id="sim56-export-week" class="btn muted">Eksport CSV Mingguan (W)</button></div>
  <div class="fi-v56-reset-strip"><div><strong>Mula semula ujian Makmal</strong><small>Padam rekod simulasi sahaja. Rekod cuti sebenar dan relief rasmi tidak disentuh.</small></div>
   <div class="fi-v56-reset-buttons"><button type="button" id="sim56-reset-week" class="btn muted">Kosongkan minggu dipilih</button><button type="button" id="sim56-reset-all" class="btn muted fi-v56-danger-btn">Padam semua minggu ujian saya</button></div></div>
- <div id="sim53-days" class="fi-v53-day-tabs"></div><div id="sim53-week-stats" class="fi-v53-table-scroll"></div></div>
+ <div id="sim53-days" class="fi-v53-day-tabs" data-fi-layout-tabs="sub"></div><div id="sim53-week-stats" class="fi-v53-table-scroll"></div></div>
 <div class="fi-v53-panel"><div class="section-head"><h3>4 · Keputusan agihan hari dipilih</h3><span class="sub" id="sim53-day-summary"></span><button id="sim55-export-audit" class="btn muted" type="button">Eksport Audit CSV</button></div>
  <div id="sim53-day-results"></div></div>
 <div id="sim56-manual-dialog" class="fi-v56-dialog" role="dialog" aria-modal="true" aria-labelledby="sim56-manual-title" hidden>
@@ -118,14 +119,14 @@
 </div>
 <p class="muted-note">Makmal menguji dasar V5.7 Smart Reshuffle; agihan rasmi hanya menggunakan dasar baharu selepas pengaktifan; hasilnya disimpan dalam koleksi ujian dengan ID Admin.</p></div></section>
 <section data-panel="tetap" hidden id="r110-panel"><div class="card">
- <div class="filters"><button class="btn muted" id="r110-tab-fixed" type="button">Relief Tetap</button><button class="btn muted" id="r110-tab-temp" type="button">Guru Sementara</button><button class="btn muted" id="r110-load" type="button">Muat Semula</button></div>
+ <div class="filters" data-fi-layout-filter><button class="btn muted" id="r110-tab-fixed" type="button">Relief Tetap</button><button class="btn muted" id="r110-tab-temp" type="button">Guru Sementara</button><button class="btn muted" id="r110-load" type="button">Muat Semula</button></div>
  <p id="r110-status" role="status" class="muted-note">Pilih subtab dan muat draf.</p>
  <div class="section-head"><h3 id="r110-title">Relief Tetap</h3></div>
- <div class="filters"><label>Rekod cuti aktif<select id="r110-leave"><option value="">Muat rekod cuti</option></select></label><button class="btn muted" id="r110-leaves" type="button">Muat Rekod Cuti</button><label>Guru asal<input id="r110-original" readonly></label><label>Tarikh mula<input type="date" id="r110-from"></label><label>Tarikh tamat<input type="date" id="r110-to"></label></div>
- <div class="filters" id="r110-fixed-fields"><label>Tanggungjawab<select id="r110-responsibility"><option value="DAILY_NOTE">Relief berulang · catatan sahaja</option><option value="OWN_RPH">Relief tetap · RPH sendiri</option></select></label><label>Had minit PdPc + relief sehari<input type="number" id="r110-cap" min="30" max="360" value="240"></label><button class="btn" id="r110-propose" type="button">Cadangkan Agihan</button></div>
- <div class="filters" id="r110-temp-fields" hidden><label>Guru sementara<select id="r110-temp"></select></label><button class="btn" id="r110-add-temp" type="button">Tambah Pertukaran</button></div>
+ <div class="filters" data-fi-layout-filter><label>Rekod cuti aktif<select id="r110-leave"><option value="">Muat rekod cuti</option></select></label><button class="btn muted" id="r110-leaves" type="button">Muat Rekod Cuti</button><label>Guru asal<input id="r110-original" readonly></label><label>Tarikh mula<input type="date" id="r110-from"></label><label>Tarikh tamat<input type="date" id="r110-to"></label></div>
+ <div class="filters" id="r110-fixed-fields" data-fi-layout-filter><label>Tanggungjawab<select id="r110-responsibility"><option value="DAILY_NOTE">Relief berulang · catatan sahaja</option><option value="OWN_RPH">Relief tetap · RPH sendiri</option></select></label><label>Had minit PdPc + relief sehari<input type="number" id="r110-cap" min="30" max="360" value="240"></label><button class="btn" id="r110-propose" type="button">Cadangkan Agihan</button></div>
+ <div class="filters" id="r110-temp-fields" hidden data-fi-layout-filter><label>Guru sementara<select id="r110-temp"></select></label><button class="btn" id="r110-add-temp" type="button">Tambah Pertukaran</button></div>
  <div class="section-head"><h3>Senarai Draf</h3></div><div id="r110-rows" class="table-holder"></div>
- <div class="filters"><label>Tarikh kuat kuasa (Ahad)<input type="date" id="r110-effective"></label><button class="btn" id="r110-save" type="button">Simpan Versi</button><button class="btn muted" id="r110-activate" type="button">Aktifkan Set</button></div>
+ <div class="filters" data-fi-layout-filter><label>Tarikh kuat kuasa (Ahad)<input type="date" id="r110-effective"></label><button class="btn" id="r110-save" type="button">Simpan Versi</button><button class="btn muted" id="r110-activate" type="button">Aktifkan Set</button></div>
  <p class="muted-note">Cadangan tidak mengubah jadual semasa sehingga diaktifkan. Jika tiada calon, relief harian kekal berjalan.</p>
  </div></section>
-</main><script defer src="Fi-eReliefGuru.js?v=BB0108-R4.1"></script></body></html>
+</main><script defer src="Fi-eReliefGuru.js?v=BB0116-R2"></script></body></html>

@@ -67,7 +67,7 @@ function fiReliefShellSignal(type,message=''){
  window.parent.postMessage({type:'semakmur-fi-relief-'+type,message},location.origin);
 }
 function warn(text,error=false){const el=$('message');el.hidden=!text;el.textContent=krMessage(text);el.classList.toggle('error',error);}
-function metrics(data){return data.map(x=>`<div class="metric"><strong>${esc(x[0])}</strong><span>${esc(x[1])}</span></div>`).join('');}
+function metrics(data){return data.map(x=>`<div class="metric" data-fi-stat-item><strong>${esc(x[0])}</strong><span>${esc(x[1])}</span></div>`).join('');}
 function badge(status){const s=String(status||''),warning=/TIADA|PERLU/.test(s),critical=/BATAL/.test(s);return `<span class="pill ${critical?'critical':warning?'warn':''}">${esc(krLabel(s))}</span>`;}
 function krEventLabel(x,ev){
  const at=x.eventAt||ev?.at||'';

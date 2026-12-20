@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html data-fi-pfm-module="keberadaan" lang="ms"><head>
+<html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="keberadaan" lang="ms"><head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
 <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("fi-embedded");</script><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/><meta content="#17496a" name="theme-color"/><title>Smart e-Keberadaan V2.0 | SeMAKMUR</title>
 <link href="../../assets/favicon.png" rel="icon"/>
@@ -111,21 +111,22 @@ html body main.wrap #tabs{border:0!important;border-bottom:1px solid #D8E2E5!imp
 
 #kb107-mode{grid-template-columns:repeat(3,minmax(0,1fr))} body #kb107-items .item.policy{grid-template-columns:repeat(2,minmax(0,1fr))} body #kb107-items .item.policy strong{grid-column:1/-1} </style>
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
 </head>
 <body>
 <header class="top"><div class="topinner">
 <div class="topbrand"><strong>e-Keberadaan</strong><small>SeMAKMUR Digital · Pentadbiran</small></div>
 <div class="grow"></div><span aria-live="polite" class="user" id="user-label">Menyemak akaun…</span>
 </div></header>
-<main class="wrap">
-<div class="kb-titlebar"><div><h1>Smart Keberadaan</h1><p>Rekod keberadaan, tindakan pentadbir dan jadual relief.</p></div><div class="headright"><span class="mode-label" id="mode-label">Fi</span><span class="role-label" id="role-label">Guru</span></div></div>
+<main class="wrap" data-fi-layout-root="workspace">
+<div class="kb-titlebar" data-fi-layout-head><div class="fi-ml-title"><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 13l3 3 5-6"/></svg></span><div><h1>Smart Keberadaan</h1><p>Rekod keberadaan, tindakan pentadbir dan jadual relief.</p></div></div><div class="headright" data-fi-layout-tools><span class="mode-label" id="mode-label">Fi</span><span class="role-label" id="role-label">Guru</span></div></div>
 <div class="kb-content-shell">
 
 <div class="kb-main-column">
 
 <div aria-live="polite" class="alert" hidden="" id="alert" role="status"></div>
-<nav aria-label="Bahagian e-Keberadaan" class="tabs" id="tabs"><button class="active" data-tab="borang" type="button">Borang Keberadaan</button><button data-tab="status" type="button">Status Permohonan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="my-count"></b></button><button data-tab="tindakan" hidden="" type="button">Tindakan &amp; Makluman <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="work-count"></b></button><button data-tab="mastercuti" hidden type="button">Master Jenis Cuti</button><button data-tab="makmal" hidden type="button">Makmal Admin</button><div class="kb-filter-top" hidden="" id="kb-filter-top"><label for="list-status-filter">Status</label><select aria-label="Tapis status" disabled="" id="list-status-filter"><option value="SEMUA">Semua status</option><option value="AKTIF">Perlu tindakan</option><option value="SELESAI">Selesai</option></select></div></nav><div id="kb107-band" hidden><span id="kb107-connection" role="status"></span>
+<nav data-fi-layout-tabs aria-label="Bahagian e-Keberadaan" class="tabs" id="tabs"><button class="active" data-tab="borang" type="button">Borang Keberadaan</button><button data-tab="status" type="button">Status Permohonan <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="my-count"></b></button><button data-tab="tindakan" hidden="" type="button">Tindakan &amp; Makluman <b aria-label="Notifikasi baharu" class="kb-unread" hidden="" id="work-count"></b></button><button data-tab="mastercuti" hidden type="button">Master Jenis Cuti</button><button data-tab="makmal" hidden type="button">Makmal Admin</button><div class="kb-filter-top" hidden="" id="kb-filter-top" data-fi-layout-filter><label for="list-status-filter">Status</label><select aria-label="Tapis status" disabled="" id="list-status-filter"><option value="SEMUA">Semua status</option><option value="AKTIF">Perlu tindakan</option><option value="SELESAI">Selesai</option></select></div></nav><div id="kb107-band" hidden><span id="kb107-connection" role="status"></span>
 <button id="kb107-retry" type="button" hidden>Sambung semula</button>
 <button id="kb106-refresh" type="button" class="secondary mini" hidden>Muat semula</button></div>
 <div id="kb107-aux" class="actions"><button data-tab="daftar" hidden type="button">Daftar Guru</button><button data-tab="makmal" hidden type="button">Makmal Admin</button></div><p id="kb107-live" role="status"></p><section aria-label="Borang Keberadaan" class="panel" id="panel-borang"><div class="panelhead"><h2>Borang Keberadaan</h2></div><form id="apply-form">

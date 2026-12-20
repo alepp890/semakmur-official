@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-fi-pfm-module="efail" lang="ms">
+<html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="efail" lang="ms">
 <head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,13 +7,14 @@
 <link rel="stylesheet" href="Fi-SmartEFail.css?v=4.5-r7-bb0103"><script defer src="../../assets/templates/efail-document-v1.js?v=3-r9-biodata"></script><script defer src="Fi-SmartEFail.js?v=4.6-r8-bb0103"></script><link rel="stylesheet" media="(min-width:768px)" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
 
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
 </head>
 <body>
 <div id="gate" role="status" class="gate">Menyemak akses Smart e-Fail…</div>
-<main id="app" hidden>
- <section class="commandbar" aria-label="Arahan direktori">
-  <div class="actions">
+<main id="app" data-fi-layout-root="explorer" hidden>
+ <section class="commandbar" data-fi-layout-head="command" aria-label="Arahan direktori"><div class="fi-ml-title fi-ml-desktop-only" ><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h6l2 2h8v12H4zM4 6V4h6l2 2h7"/></svg></span><div class="fi-ml-copy"><h1>Smart e-Fail</h1><p>Direktori & pratonton fail</p></div></div>
+  <div class="actions" data-fi-layout-tools>
    <button id="tree-toggle" class="small-screen" title="Pokok folder" aria-label="Pokok folder">☰ Folder</button>
    <button id="up" title="Naik ke folder induk" aria-label="Folder induk">↑</button>
    <button id="new-folder" class="primary admin" hidden>＋ Folder</button>
@@ -25,8 +26,8 @@
   </div>
   <input id="file-input" type="file" multiple hidden><input id="folder-input" type="file" webkitdirectory directory multiple hidden>
  </section>
- <div class="contextbar"><nav id="annual-nav" class="annual-nav" aria-label="Tahun pengurusan" hidden></nav>
- <section class="pathbar"><div id="breadcrumbs" aria-label="Lokasi direktori"></div><form id="search-form" role="search"><label class="sr" for="search">Cari fail</label><input id="search" type="search" placeholder="Cari dalam folder…" autocomplete="off"><button id="search-scope" type="button" title="Cari semua direktori">Semua</button><button type="submit" class="search-go" aria-label="Cari">⌕</button></form></section></div>
+ <div class="contextbar" data-fi-layout-context><nav data-fi-layout-tabs id="annual-nav" class="annual-nav" aria-label="Tahun pengurusan" hidden></nav>
+ <section class="pathbar" data-fi-layout-filter><div id="breadcrumbs" aria-label="Lokasi direktori"></div><form id="search-form" role="search"><label class="sr" for="search">Cari fail</label><input id="search" type="search" placeholder="Cari dalam folder…" autocomplete="off"><button id="search-scope" type="button" title="Cari semua direktori">Semua</button><button type="submit" class="search-go" aria-label="Cari">⌕</button></form></section></div>
  <p id="notice" class="notice" role="status" hidden></p>
  <div class="explorer" id="explorer">
   <aside id="tree-pane" class="tree-pane"><div class="pane-header"><span>Direktori</span><button id="collapse-tree" title="Tutup semua cabang">−</button></div><nav id="tree" aria-label="Pokok folder"></nav><div class="tree-foot"><span class="status-dot"></span> Akses guru aktif</div></aside>

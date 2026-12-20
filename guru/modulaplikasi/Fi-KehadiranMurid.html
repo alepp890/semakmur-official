@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html data-fi-pfm-module="kehadiran" lang="ms"><head>
+<html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="kehadiran" lang="ms"><head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
 <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("fi-embedded");</script><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/><meta content="#17496a" name="theme-color"/><title>Fi-Smart Kehadiran Murid | SeMAKMUR Fi V8.1</title>
 <link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
@@ -10,13 +10,14 @@
 
 
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
 </head>
 <body>
 <header class="top"><button aria-label="Kembali ke senarai kelas" class="fi-v6-top-back" hidden="" id="fi-v6-top-back" type="button"><span aria-hidden="true">←</span></button><div><h1 id="fi-v6-attendance-header-title">Kehadiran Kelas</h1><small>SeMAKMUR Digital · Hal Ehwal Murid</small></div><span class="pill" id="account">Mengesahkan sesi</span></header>
-<main class="wrap"><div class="crumb"><a class="back" href="../Fi-DashboardGuru.html" target="_top">← Laman Utama</a> / HEM / Smart Kehadiran</div>
-<div class="date"><label for="date">Pilih tarikh</label><input id="date" type="date"/></div>
-<div aria-label="Bahagian Kehadiran" class="fi-attendance-tabs" hidden="" id="fi-attendance-tabs" role="tablist"><button aria-selected="true" class="active" id="tab-rekod" role="tab" type="button">Isi Kehadiran</button><button aria-selected="false" id="tab-semakan" role="tab" type="button">Semakan Kehadiran</button></div>
+<main class="wrap" data-fi-layout-root="workspace"><div class="crumb"><a class="back" href="../Fi-DashboardGuru.html" target="_top">← Laman Utama</a> / HEM / Smart Kehadiran</div>
+<div class="date" data-fi-layout-head="toolbar"><div class="fi-ml-title fi-ml-desktop-only" ><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 13l3 3 5-6"/></svg></span><div class="fi-ml-copy"><h1>Smart Kehadiran Murid</h1><p>Hal Ehwal Murid · Rekod kehadiran kelas</p></div></div><label for="date">Pilih tarikh</label><input id="date" type="date"/></div>
+<div data-fi-layout-tabs aria-label="Bahagian Kehadiran" class="fi-attendance-tabs" hidden="" id="fi-attendance-tabs" role="tablist"><button aria-selected="true" class="active" id="tab-rekod" role="tab" type="button">Isi Kehadiran</button><button aria-selected="false" id="tab-semakan" role="tab" type="button">Semakan Kehadiran</button></div>
 <div class="notice" id="message" role="status">Menyambung ke Firebase…</div>
 <div class="shell" id="fi-rekod-panel">
 <section class="panel fi-classes-panel"><div class="panel-head"><h2>Rekod Kehadiran Kelas</h2><span class="pill" id="total">—</span></div><input aria-label="Cari kelas" class="search" id="class-search" placeholder="Cari kelas" type="search"/><div class="class-list" id="classes"></div></section>
@@ -34,5 +35,5 @@
 <script src="../../firebase-pilot-config.js"></script>
 <script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script>
 <script src="Fi-OperationalReadCore.js?v=bb0106-r6"></script>
-<script src="Fi-KehadiranMurid.js?v=bb0106-r7" type="module"></script>
+<script src="Fi-KehadiranMurid.js?v=BB0116-R2" type="module"></script>
 </body></html>
