@@ -3699,7 +3699,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 // BB0108 — authoritative operations editor. No direct Firestore writes.
 const JW108={state:null,busy:false};
 let JW110_KIND='TRANSISI';
-function jw110SpecialTab(kind){if(JW108.busy||kind===JW110_KIND)return;if(JW108.state&&JSON.stringify(jw108Plan().special.filter(x=>x.kind===JW110_KIND))!==JSON.stringify(JW108.state.draft.special.filter(x=>x.kind===JW110_KIND))){jw108Msg('Simpan versi subtab ini dahulu sebelum bertukar.');return;}JW110_KIND=kind;jw108El('Status').textContent=JW108.state?'Draf versi '+JW108.state.revision:'Belum dimuatkan';document.getElementById('jw110Trans').classList.toggle('is-active',kind==='TRANSISI');document.getElementById('jw110Cer').classList.toggle('is-active',kind==='KECERIAAN');jw109RenderSpecial();}
+function jw110SpecialTab(kind){if(JW108.busy||kind===JW110_KIND)return;if(JW108.state&&JSON.stringify(jw108Plan().special.filter(x=>x.kind===JW110_KIND))!==JSON.stringify(JW108.state.draft.special.filter(x=>x.kind===JW110_KIND))){jw108Msg('Simpan versi subtab ini dahulu sebelum bertukar.');return;}JW110_KIND=kind;jw108El('Status').textContent=JW108.state?'Draf versi '+JW108.state.revision:'Belum dimuatkan';document.getElementById('jw110Trans').classList.toggle('is-active',kind==='TRANSISI');document.getElementById('jw110Cer').classList.toggle('is-active',kind==='KECERIAAN');document.getElementById('jw110Trans').setAttribute('aria-selected',String(kind==='TRANSISI'));document.getElementById('jw110Cer').setAttribute('aria-selected',String(kind==='KECERIAAN'));jw109RenderSpecial();}
 const jw108El=id=>document.getElementById('jw108'+id);
 function jw108Msg(t){jw108El('Status').textContent=t;const el=document.getElementById('jw109RemStatus');if(el&&!document.getElementById('jw109RemPane')?.hidden)el.textContent=t;}
 function jw108Plan(){const p=JSON.parse(jw108El('Plan').value);if(!p||!Array.isArray(p.special)||!Array.isArray(p.covers)||!Array.isArray(p.pi))throw Error('JSON perlu mempunyai special, covers dan pi.');return p;}
@@ -3753,6 +3753,7 @@ function jw121ShiftPlans_(p,date){
 }
 
 function transisiGridEligible121R2(plan){return plan.kind==='TRANSISI'&&Array.isArray(plan.bank121);}
+function jw121R3Label(activity){const name=String(activity||'Aktiviti').split(' — ')[0].trim();return ({'Fizikal':'Aktiviti Fizikal','Suai Kenal':'Aktiviti Suai Kenal','Pembelajaran':'Aktiviti Pembelajaran'})[name]||name;}
 function jw121R2Grid(plan){
  const wrap=jw109Node('div','space-y-3'), dates=[...new Set(plan.rows.map(r=>r.date))].sort();
  const bounds=[...new Set(['07:40','08:10','08:40','09:10','09:40','09:55','10:30',...plan.rows.flatMap(r=>[r.start,r.end])])].filter(Boolean).sort();
@@ -3769,16 +3770,15 @@ function jw121R2Grid(plan){
    const records=plan.rows.filter(r=>r.date===date);
    for(let k=0;k<bounds.length-1;k++){const start=bounds[k],end=bounds[k+1],cell=row.insertCell();cell.style.whiteSpace='normal';cell.style.minWidth='100px';cell.style.overflowWrap='anywhere';cell.style.verticalAlign='middle';
     const hits=records.filter(r=>r.start<=start&&r.end>=end);
-    if(hits.length){for(const r of hits){const title=(r.activity||'Aktiviti').split(' — ')[0];cell.append(jw109Node('div','font-medium',title),jw109Node('small','',r.activity||''));}cell.style.background='var(--jw-transisi-cell, transparent)';}
+    if(hits.length){const labels=[...new Set(hits.map(r=>jw121R3Label(r.activity)))];for(const title of labels)cell.append(jw109Node('div','font-medium',title));cell.style.background='var(--jw-transisi-cell, transparent)';}
     else if(records.length&&start==='09:40'&&end==='09:55'){cell.append(jw109Node('div','pra11-lock','PEMK'));}
-    else if(records.length&&start==='09:55'&&end==='10:30'){cell.append(jw109Node('div','font-medium','Rehat'),jw109Node('small','',plan.swap121?'Guru kelas':'Jadual sekolah'));}
+    else if(records.length&&start==='09:55'&&end==='10:30'){cell.append(jw109Node('div','font-medium','Rehat'));}
     else if(records.length&&d===0&&start==='07:40'&&end==='08:10'){cell.append(jw109Node('div','font-medium','Perhimpunan'));}
     else cell.textContent='—';
    }
   }
   scroll.append(table);section.append(scroll);wrap.append(section);
  }
- wrap.append(jw109Btn('Muat turun Bank RPH Transisi (JSON)',()=>{try{const plans=jw108Plan().special.filter(q=>q.kind==='TRANSISI'&&Array.isArray(q.bank121));const data={schema:1,status:'DRAF_SEKOLAH',rows:plans.flatMap(q=>q.bank121)};const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=url;a.download='Bank_RPH_Transisi_Draf.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){jw108Msg(e.message);}}));
  return wrap;
 }
 
@@ -3801,7 +3801,7 @@ function jw109RenderSpecial(){
   const card=jw109Node('div','bg-white border rounded-xl p-3 space-y-3'),header=jw109Node('div','flex flex-wrap items-center justify-between');
   header.append(jw109Node('h3','font-bold',plan.kind==='TRANSISI'?(plan.bank121?plan.name:'Transisi · Tahun 1'):'Minggu Keceriaan'),jw109Btn('Buang pelan',()=>{if(confirm('Buang pelan ini dari draf?'))jw109Mutate(p=>p.special.splice(i,1));}));card.append(header);
   const meta=jw109Node('div','grid md:grid-cols-3 gap-2');for(const [k,label,type] of [['name','Nama','text'],['from','Tarikh mula','date'],['to','Tarikh tamat','date']])jw109Field(meta,label,type,plan[k],v=>jw109Mutate(p=>p.special[i][k]=v,false));card.append(meta);
-  if(plan.bank121){const inf=jw109Node('div','border rounded-lg p-3 space-y-2');inf.append(jw109Node('p','text-sm font-medium',plan.swap121?'Fasa Penyesuaian · Jadual sementara '+plan.swap121.moves.length+' perubahan slot · PEMK kekal':'Fasa Kesediaan · Jadual rasmi · Bank RPH Transisi'),jw109Node('p','text-sm','Tarikh dan aktiviti boleh disunting. Jadual rasmi tidak diubah. Aktiviti di luar bank perlu diisi dalam e-RPH.'));card.append(inf);}
+  if(plan.bank121){const inf=jw109Node('div','border rounded-lg p-3 space-y-2');inf.append(jw109Node('p','text-sm font-medium',plan.swap121?'Fasa Penyesuaian · Jadual sementara '+plan.swap121.moves.length+' perubahan slot · PEMK kekal':'Fasa Kesediaan · Jadual rasmi · Bank RPH Transisi'),jw109Node('p','text-sm','Tarikh dan aktiviti boleh disunting. Jadual rasmi tidak diubah. Kandungan RPH diurus melalui e-RPH → Bank RPH → Transisi.'));card.append(inf);}
   if(transisiGridEligible121R2(plan)){card.append(jw121R2Grid(plan));const detail=jw109Node('details','space-y-2');detail.append(jw109Node('summary','text-sm font-medium','Sunting blok (lanjutan)'));card.append(detail);card._jw121Detail=detail;}
   // Legacy expanded transition rows are rendered as one master when all class rows match.
   const trans=plan.kind==='TRANSISI',grouped=new Map();

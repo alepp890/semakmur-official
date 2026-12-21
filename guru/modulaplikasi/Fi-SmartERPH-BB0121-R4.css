@@ -1,0 +1,20 @@
+/* BB0121-R4 | Module-local desktop refinement; shared PFM tokens remain authoritative. */
+@media screen and (min-width:768px){
+ html body #app #globalControls.controls {align-items:center!important;gap:12px!important;flex-wrap:wrap!important}
+ html body #app #globalControls.controls>label {display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;margin:0!important}
+ html body #app #globalControls.controls>label>.er121-control-label {position:static!important;clip:auto!important;clip-path:none!important;width:auto!important;height:auto!important;overflow:visible!important;white-space:nowrap!important;padding:0!important;margin:0!important;font-size:13px;font-weight:650;color:var(--pfm-muted,var(--sub))}
+ html body #app #globalControls.controls :is(select,button) {height:var(--ml-control,38px)!important;min-height:var(--ml-control,38px)!important;box-sizing:border-box!important;margin:0!important;line-height:1.35!important}
+ html body #app #globalControls.controls>button:not([hidden]) {display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:6px 11px!important}
+}
+#app #view>.er121-bank-tabs {display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:12px 0!important;padding:0!important;border:0;border-bottom:1px solid var(--pfm-line,var(--line));background:transparent}
+#app #view>.er121-bank-tabs>button {min-height:36px;margin:0;padding:9px 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;color:var(--pfm-muted,var(--sub));font-weight:650}
+#app #view>.er121-bank-tabs>button.active {background:var(--pfm-active-bg,#e5f3ed);color:var(--pfm-active,#16634f);border-bottom-color:var(--pfm-active,#16634f)}
+#app #view>.er121-bank-tabs>button:focus-visible {outline:2px solid var(--pfm-focus,#426e60);outline-offset:-2px}
+#app #view>.er121-bank-tabs+.panel {margin-top:0!important}
+.er121-bank-tools,.er121-bank-file,.er121-bank-tools>label {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.er121-bank-tools {justify-content:flex-start;margin:12px 0 16px}
+.er121-bank-file {margin-left:auto}
+.er121-bank-file input {max-width:260px}
+.er121-bank-panel td {vertical-align:middle}
+.er121-bank-panel .panel-head {gap:12px}
+@media(max-width:767px){.er121-bank-file{margin-left:0}}

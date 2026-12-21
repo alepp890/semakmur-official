@@ -92,6 +92,14 @@
 #jwAgihanPane_quota .jw-r5-conflict-detail{font-size:11px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
 #jwAgihanPane_quota .jw-r5-conflict-filter{display:flex;align-items:center;gap:7px;font-size:12px;flex-wrap:wrap}
 #jwAgihanPane_quota .jw-r5-conflict-filter input{width:auto;min-width:auto;accent-color:#a32020}
+/* BB0121-R4 UI only */
+#viewOps108 .jw121r3-menubar{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap;gap:8px}
+#viewOps108 .jw121r3-menubar .jw15-tabs,#viewOps108 .jw121r3-menubar .jw15-head{display:flex!important;flex-direction:row!important;align-items:center!important;flex-wrap:wrap;width:auto!important;flex:0 1 auto!important;gap:8px}
+#viewOps108 .jw121r3-menubar .jw15-head{margin-left:auto}
+#viewOps108 .jw121r3-menubar .jw15-tabs>button.is-active{background:var(--pfm-active-bg,#e5f3ed)!important;color:var(--pfm-active,#16634f)!important;border-bottom:2px solid var(--pfm-active,#426e60)!important;border-radius:0!important}
+#viewOps108 .jw121r3-menubar .jw15-tabs>button:not(.is-active){background:transparent!important;border-bottom:2px solid transparent!important}
+#viewOps108 #jw108Status{max-width:320px}
+@media(max-width:760px){#viewOps108 .jw121r3-menubar .jw15-head{margin-left:0}}
 </style>
 <style id="jw-r11-style">
 /* Main navigation: official setup and separate fixed schedule, clear selected state. */
@@ -493,12 +501,12 @@
 </div>
 <!-- BB0101 R11: Jadual Tetap Pra, distinct from Generator Grid PRA. -->
 <section aria-labelledby="jw-tab-ops108" class="hidden jw-pra11 space-y-3" id="viewOps108">
- <div class="jw15-menubar" data-fi-layout-filter><div class="jw15-tabs" data-fi-layout-tabs="sub">
- <button id="jw110Trans" class="jw-agihan-btn jw-agihan-btn-light is-active" type="button" onclick="jw110SpecialTab('TRANSISI')">Transisi</button>
- <button id="jw110Cer" class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw110SpecialTab('KECERIAAN')">Minggu Keceriaan</button>
- </div><div class="jw15-head"><span class="jw15-pill" id="jw108Status" role="status">Belum dimuatkan</span><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw108Load()"><i class="fa-solid fa-rotate"></i> Muat Semula</button></div></div>
+ <div class="jw15-menubar jw121r3-menubar"><div class="jw15-tabs" role="tablist" aria-label="Jadual khas">
+ <button id="jw110Trans" role="tab" aria-selected="true" class="jw-agihan-btn jw-agihan-btn-light is-active" type="button" onclick="jw110SpecialTab('TRANSISI')">Transisi</button>
+ <button id="jw110Cer" role="tab" aria-selected="false" class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw110SpecialTab('KECERIAAN')">Minggu Keceriaan</button>
+ </div><div class="jw15-head"><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="document.getElementById('jw108File').click()">Muat Naik JSON</button><input id="jw108File" hidden type="file" accept=".json,application/json" onchange="jw108Import(this)"><span class="jw15-pill" id="jw108Status" role="status">Belum dimuatkan</span><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw108Load()"><i class="fa-solid fa-rotate"></i> Muat Semula</button></div></div>
  <div class="jw15-toolbar" data-fi-layout-filter><div class="jw15-fields" data-fi-layout-filter><label>Tarikh kuat kuasa (Ahad)<input id="jw108Effective" type="date"></label></div>
- <div class="jw15-actions"><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw109AddSpecial(JW110_KIND)">Tambah Pelan</button><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw108Export()">Simpan Draf (JSON)</button><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="document.getElementById('jw108File').click()">Muat Naik JSON</button><input id="jw108File" hidden type="file" accept=".json,application/json" onchange="jw108Import(this)"><button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jw108Save()">Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jw108Activate()">Aktifkan Set</button></div></div>
+ <div class="jw15-actions"><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw109AddSpecial(JW110_KIND)">Tambah Pelan</button><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw108Export()">Simpan Draf (JSON)</button><button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jw108Save()">Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jw108Activate()">Aktifkan Set</button></div></div>
  <div id="jw109Special"></div><textarea id="jw108Plan" hidden aria-hidden="true"></textarea><div id="jw108Versions" class="jw15-summary"></div>
  </section>
 <section aria-labelledby="jw-tab-pra" class="hidden jw-pra11 space-y-3" id="viewPraCore"><div class="jw15-menubar" data-fi-layout-filter><div class="jw15-tabs" data-fi-layout-tabs="sub"><button id="jw109PraTab" class="jw-agihan-btn jw-agihan-btn-light is-active" type="button" onclick="jw109AdditionalTab('pra')">Prasekolah</button><button id="jw109RemTab" class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw109AdditionalTab('remedial')">Pemulihan</button></div></div><div id="jw109PraPane"><div class="jw15-menubar" data-fi-layout-filter><div class="jw15-tabs" data-fi-layout-tabs="sub"><button aria-selected="true" class="jw-agihan-btn jw-agihan-btn-light is-active" id="jw15PraEditTab" onclick="jw15PraTab('edit')" type="button">Penetapan Jadual</button><button class="jw-agihan-btn jw-agihan-btn-light" id="jw15PraHistoryTab" onclick="jw15PraTab('history')" type="button">Sejarah &amp; Panggil Semula</button></div><div class="jw15-head"><span class="jw15-pill" id="jw15PraActive">Menyemak jadual Pra…</span><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jwPraLoad(true,{},false)" type="button"><i class="fa-solid fa-rotate"></i> Muat Semula</button></div></div>
@@ -543,7 +551,7 @@
 <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
 <script src="../../firebase-pilot-config.js"></script>
 <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-<script defer="" src="Fi-JadualWaktu.js?v=BB0121-R2"></script>
+<script defer="" src="Fi-JadualWaktu.js?v=BB0121-R4"></script>
 <script defer src="Fi-JadualWaktu-Analisis.js?v=BB0112"></script>
 </body>
 </html>
