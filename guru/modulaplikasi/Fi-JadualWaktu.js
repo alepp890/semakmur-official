@@ -3742,15 +3742,35 @@ function jw109GridSummary(host,g,cls,all=false){
   b.append(slot);
  }host.append(b);
 }
+// BB0121: retime both phases and embedded bank together; no timetable mutation.
+function jw121ShiftPlans_(p,date){
+ const plans=p.special.filter(x=>x.kind==='TRANSISI'&&Array.isArray(x.bank121));if(plans.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date)))throw Error('Pilih Isnin pertama Transisi.');
+ const target=new Date(date+'T12:00:00Z');if(target.toISOString().slice(0,10)!==date||target.getUTCDay()!==1)throw Error('Tarikh mula mesti hari Isnin.');
+ const first=plans.map(x=>x.from).sort()[0],delta=(Date.parse(date)-Date.parse(first))/86400000;
+ const move=d=>new Date(Date.parse(d+'T12:00:00Z')+delta*86400000).toISOString().slice(0,10);
+ for(const q of plans){q.from=move(q.from);q.to=move(q.to);for(const a of [...q.rows,...q.bank121])a.date=move(a.date);}
+ return new Date(Date.parse(date+'T12:00:00Z')-86400000).toISOString().slice(0,10);
+}
 function jw109RenderSpecial(){
  const host=jw109E('Special');if(!host||!JW108.state)return;host.replaceChildren();
  let p;try{p=jw108Plan();}catch(e){return;}
- const staff=JW108.state.staff||[],classes=JW108.state.classes||[];if(!p.special.some(x=>x.kind===JW110_KIND)){host.append(jw109Node('p','jw-agihan-muted','Tiada pelan. Pilih Tambah Pelan atau Muat Naik JSON.'));return;}
+ const staff=JW108.state.staff||[],classes=JW108.state.classes||[];
+ if(JW110_KIND==='TRANSISI'&&p.special.filter(q=>q.kind==='TRANSISI'&&q.bank121).length===2){
+  const ctl=jw109Node('div','bg-white border rounded-xl p-3 space-y-2'),top=jw109Node('div','grid md:grid-cols-3 gap-2');
+  const first=p.special.filter(q=>q.kind==='TRANSISI'&&q.bank121).map(q=>q.from).sort()[0];
+  const date=jw109Field(top,'Isnin pertama program','date',first,()=>{});
+  top.append(jw109Btn('Selaraskan empat minggu',()=>{try{const q=jw108Plan(),effective=jw121ShiftPlans_(q,date.value);jw109Put(q);jw108El('Effective').value=effective;jw108Msg('Tarikh draf dan bank diselaraskan. Semak takwim sebelum simpan.');}catch(e){jw108Msg(e.message);}}));
+  const remove=jw109Field(top,'Tarikh cuti (jika ada)','date','',()=>{});
+  top.append(jw109Btn('Buang blok tarikh cuti',()=>{if(!remove.value)return;const day=remove.value;jw109Mutate(q=>{for(const sp of q.special.filter(a=>a.kind==='TRANSISI'&&a.bank121)){sp.rows=sp.rows.filter(a=>a.date!==day);sp.bank121=sp.bank121.filter(a=>a.date!==day);}});jw108Msg('Draf diubah. Pelayan akan menghalang pengaktifan jika tarikh ialah hari sekolah.');}));
+  ctl.append(top);host.append(ctl);
+ }
+ if(!p.special.some(x=>x.kind===JW110_KIND)){host.append(jw109Node('p','jw-agihan-muted','Tiada pelan. Pilih Tambah Pelan atau Muat Naik JSON.'));return;}
  for(const [i,plan] of p.special.entries()){
   if(plan.kind!==JW110_KIND)continue;
   const card=jw109Node('div','bg-white border rounded-xl p-3 space-y-3'),header=jw109Node('div','flex flex-wrap items-center justify-between');
-  header.append(jw109Node('h3','font-bold',plan.kind==='TRANSISI'?'Transisi · Tahun 1':'Minggu Keceriaan'),jw109Btn('Buang pelan',()=>{if(confirm('Buang pelan ini dari draf?'))jw109Mutate(p=>p.special.splice(i,1));}));card.append(header);
+  header.append(jw109Node('h3','font-bold',plan.kind==='TRANSISI'?(plan.bank121?plan.name:'Transisi · Tahun 1'):'Minggu Keceriaan'),jw109Btn('Buang pelan',()=>{if(confirm('Buang pelan ini dari draf?'))jw109Mutate(p=>p.special.splice(i,1));}));card.append(header);
   const meta=jw109Node('div','grid md:grid-cols-3 gap-2');for(const [k,label,type] of [['name','Nama','text'],['from','Tarikh mula','date'],['to','Tarikh tamat','date']])jw109Field(meta,label,type,plan[k],v=>jw109Mutate(p=>p.special[i][k]=v,false));card.append(meta);
+  if(plan.bank121){const inf=jw109Node('div','border rounded-lg p-3 space-y-2');inf.append(jw109Node('p','text-sm font-medium',plan.swap121?'Fasa Penyesuaian · Jadual sementara '+plan.swap121.moves.length+' perubahan slot · PEMK kekal':'Fasa Kesediaan · Jadual rasmi · Bank RPH Transisi'),jw109Node('p','text-sm','Tarikh dan aktiviti boleh disunting. Jadual rasmi tidak diubah. Aktiviti di luar bank perlu diisi dalam e-RPH.'));card.append(inf);}
   // Legacy expanded transition rows are rendered as one master when all class rows match.
   const trans=plan.kind==='TRANSISI',grouped=new Map();
   plan.rows.forEach((r,j)=>{const k=trans?JSON.stringify([r.date,r.start,r.end,r.theme,r.activity,r.mode]):String(j);const hit=grouped.get(k);if(hit)hit.indices.push(j);else grouped.set(k,{r,indices:[j]});});
@@ -3759,7 +3779,7 @@ function jw109RenderSpecial(){
    const block=jw109Node('div','border rounded-lg p-3 space-y-2 bg-slate-50'),grid=jw109Node('div','grid gap-2 md:grid-cols-3');
    block.id='jw110-block-'+i+'-'+indices[0];const update=(k,v,refresh=true)=>jw109Mutate(p=>indices.forEach(j=>p.special[i].rows[j][k]=v),refresh);
    jw109Field(grid,'Tarikh','date',r.date,v=>update('date',v));
-   if(!trans)jw109Field(grid,'Kelas','select',r.classId,v=>update('classId',v),[['','Pilih kelas'],...classes.filter(c=>c.year).map(c=>[c.id,c.name])]);else {const all=r.classId==='ALL_YEAR1'||classes.filter(c=>c.year===1).every(c=>indices.some(j=>plan.rows[j].classId===c.id));grid.append(jw109Node('div','text-sm font-medium',all?'Semua kelas Tahun 1 · Guru subjek semasa':'Jadual lama: kelas terpilih sahaja · tambah blok untuk tukar ke semua kelas'));}
+   if(!trans)jw109Field(grid,'Kelas','select',r.classId,v=>update('classId',v),[['','Pilih kelas'],...classes.filter(c=>c.year).map(c=>[c.id,c.name])]);else {const all=r.classId==='ALL_YEAR1'||classes.filter(c=>c.year===1).every(c=>indices.some(j=>plan.rows[j].classId===c.id));grid.append(jw109Node('div','text-sm font-medium',all?(plan.swap121?'Semua kelas Tahun 1 · Guru jadual sementara':'Semua kelas Tahun 1 · Guru subjek semasa'):'Jadual lama: kelas terpilih sahaja · tambah blok untuk tukar ke semua kelas'));}
    const g=JW109.grids.get(r.date),source=g?.slots.filter(s=>trans?classes.some(c=>c.id===s.classId&&c.year===1):s.classId===r.classId)||[];
    const starts=[...new Set(source.map(s=>s.start))].sort(),ends=[...new Set(source.map(s=>s.end))].sort();
    jw109Field(grid,'Mula (LIVE)','select',r.start,v=>update('start',v),[['','Pilih masa'],...starts.map(t=>[t,t])]);jw109Field(grid,'Tamat (LIVE)','select',r.end,v=>update('end',v),[['','Pilih masa'],...ends.map(t=>[t,t])]);
