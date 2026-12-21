@@ -1,5 +1,5 @@
 'use strict';
-console.info('[ERPH-PERF-P07] BB0121-R4 Bank Transisi / Smart Resume');
+console.info('[ERPH-PERF-P07] BB0121-R5 Bank Transisi / Smart Resume');
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),labels={draft:'Draf',submitted:'Dihantar',complete:'Lengkap',approved:'Disahkan',returned:'Dipulangkan',missing:'Belum hantar',locked:'Belum dibuka',ready:'Boleh diisi',late:'Belum hantar · lewat'},fields={objective:'Objektif pembelajaran',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti PdPc',closure:'Rumusan'};
 let clockAnchor=null;
 // BB-0089: foreground-only forms; do not queue speculative reads.
@@ -1272,10 +1272,10 @@ function r42MaybeEnrich(x){
 let er121BankState=null,er121BankDay='';
 const er121Fields={objective:'Objektif',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti',closure:'Penutup'};
 function er121BankAllowed(){return valid()&&boot?.context?.admin&&!test&&!boot.context.test&&!r42Mobile();}
-function er121BankKey(r){return JSON.stringify([r.date,r.start,r.end]);}
-function er121BankProjection(r){return {date:r.date,start:r.start,end:r.end,theme:r.theme,activity:r.activity,content:Object.fromEntries(Object.keys(er121Fields).map(k=>[k,r.content?.[k]]))};}
+function er121BankKey(r){return JSON.stringify(r.bankScope==='SUBJECT'?[r.date,r.start,r.end,r.theme,r.activity]:[r.date,r.start,r.end]);}
+function er121BankProjection(r){return {date:r.date,start:r.start,end:r.end,theme:r.theme,activity:r.activity,...(r.bankScope==='SUBJECT'?{bankScope:'SUBJECT'}:{}),content:Object.fromEntries(Object.keys(er121Fields).map(k=>[k,r.content?.[k]]))};}
 function er121BankAssertResponse(r){
- if(r?.build!=='BB0121-R4'||!Number.isSafeInteger(r.revision)||!Array.isArray(r.rows))throw Error('Backend Bank Transisi belum dikemas kini.');
+ if(!['BB0121-R4','BB0121-R5'].includes(r?.build)||!Number.isSafeInteger(r.revision)||!Array.isArray(r.rows))throw Error('Backend Bank Transisi belum dikemas kini.');
  return r;
 }
 async function er121BankLoad(){
@@ -1292,7 +1292,7 @@ function render121Bank(){
  if(!d.rows.length){$('view').innerHTML=h+'<div class="empty">Belum ada draf Transisi. Import dan simpan Jadual Khas terlebih dahulu.</div></section>';return;}
  const dates=[...new Set(d.rows.map(r=>r.date))],filled=d.rows.filter(r=>r.content&&!r.conflict).length;
  h+='<div class="er121-bank-tools"><label for="er121BankDay">Tarikh <select id="er121BankDay">'+dates.map(v=>opt(v,dayLabel(v),er121BankDay)).join('')+'</select></label><span class="muted">'+filled+' / '+d.rows.length+' blok berkandungan</span><div class="er121-bank-file"><label class="er121-file-label" for="er121BankFile">Bank JSON</label><input id="er121BankFile" type="file" accept=".json,application/json">'+button('Import bank','transBankImport','primary')+button('Eksport JSON','transBankExport')+'</div></div>';
- h+='<div class="table"><table><thead><tr><th>Masa</th><th>Aktiviti / Tema</th><th>Kandungan</th><th>Tindakan</th></tr></thead><tbody>'+d.rows.map((r,i)=>r.date!==er121BankDay?'':'<tr><td class="nowrap">'+esc(r.start+' – '+r.end)+'</td><td><b>'+esc(r.activity)+'</b><div class="muted">'+esc(r.theme)+'</div><small>'+esc(r.phase)+'</small></td><td>'+ (r.conflict?'<span class="warn">Blok bercanggah</span>':r.content?'Lengkap':'Belum diisi')+'</td><td>'+(r.conflict?'Betulkan Jadual Khas':button(r.content?'Lihat / Edit':'Isi','transBankEdit:'+i))+'</td></tr>').join('')+'</tbody></table></div></section>';
+ h+='<div class="table"><table><thead><tr><th>Masa</th><th>Aktiviti / Tema</th><th>Kandungan</th><th>Tindakan</th></tr></thead><tbody>'+d.rows.map((r,i)=>r.date!==er121BankDay?'':'<tr><td class="nowrap">'+esc(r.start+' – '+r.end)+'</td><td><b>'+esc(r.activity)+'</b><div class="muted">'+esc(r.theme)+'</div><small>'+esc(r.phase)+(r.classIds?.length?' · '+esc(r.classIds.join(', ')):'')+'</small></td><td>'+ (r.conflict?'<span class="warn">Blok bercanggah</span>':r.content?'Lengkap':'Belum diisi')+'</td><td>'+(r.conflict?'Betulkan Jadual Khas':button(r.content?'Lihat / Edit':'Isi','transBankEdit:'+i))+'</td></tr>').join('')+'</tbody></table></div></section>';
  $('view').innerHTML=h;
 }
 function er121BankEditor(i){
@@ -1315,7 +1315,7 @@ async function er121BankCommit(rows){
  renderBank();status('Kandungan draf Transisi disimpan. Versi aktif tidak berubah.','info');
 }
 function er121BankPrepareImport(source,state){
- if(source?.schema!==1||!Array.isArray(source.rows)||!source.rows.length||source.rows.length>220)throw Error('Format Bank RPH Transisi tidak sah.');
+ if(source?.schema!==1||!Array.isArray(source.rows)||!source.rows.length||source.rows.length>400)throw Error('Format Bank RPH Transisi tidak sah.');
  const map=new Map(state.rows.map(r=>[er121BankKey(r),r])),seen=new Set();
  return source.rows.map(r=>{
   if(!r||typeof r!=='object')throw Error('Baris bank tidak sah.');

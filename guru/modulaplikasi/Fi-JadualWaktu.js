@@ -3770,7 +3770,7 @@ function jw121R2Grid(plan){
    const records=plan.rows.filter(r=>r.date===date);
    for(let k=0;k<bounds.length-1;k++){const start=bounds[k],end=bounds[k+1],cell=row.insertCell();cell.style.whiteSpace='normal';cell.style.minWidth='100px';cell.style.overflowWrap='anywhere';cell.style.verticalAlign='middle';
     const hits=records.filter(r=>r.start<=start&&r.end>=end);
-    if(hits.length){const labels=[...new Set(hits.map(r=>jw121R3Label(r.activity)))];for(const title of labels)cell.append(jw109Node('div','font-medium',title));cell.style.background='var(--jw-transisi-cell, transparent)';}
+    if(hits.length){const labels=[...new Set(hits.map(r=>jw121R3Label(r.activity)))];for(const title of labels){const matches=hits.filter(r=>jw121R3Label(r.activity)===title);const label=plan.bankMode121==='SUBJECT'?title+' · '+[...new Set(matches.map(r=>{const name=(JW108.state?.classes||[]).find(c=>c.id===r.classId)?.name||r.classId;return name.replace(/^1 +/,'');}))].join(', '):title;cell.append(jw109Node('div','font-medium',label));}cell.style.background='var(--jw-transisi-cell, transparent)';}
     else if(records.length&&start==='09:40'&&end==='09:55'){cell.append(jw109Node('div','pra11-lock','PEMK'));}
     else if(records.length&&start==='09:55'&&end==='10:30'){cell.append(jw109Node('div','font-medium','Rehat'));}
     else if(records.length&&d===0&&start==='07:40'&&end==='08:10'){cell.append(jw109Node('div','font-medium','Perhimpunan'));}
