@@ -3738,19 +3738,19 @@ function jwR4SetBusy(b){for(const id of ['viewOps108','jw109RemPane']){const el=
 const jw122UI=id=>document.getElementById('jw122'+id);
 function jw122Meta(){return jw122Stage?.history?.find(r=>r.digest===jw122Stage.digest)||null;}
 function jw122Sync(){
- const current=JW108.state?.specialVersions?.[JW110_KIND],today=jw15Today(),m=jw122Meta();
- const label=r=>r? r.name+' · '+r.effective+(r.to&&r.to<today?' · Tamat':r.from&&r.from>today?' · Menunggu program':''):'Tiada';
+ const operations=JW108.state?.specialVersions?.[JW110_KIND],current=JW110_KIND==='TRANSISI'&&JW108.state?.source125?JW108.state.source125:operations,today=jw15Today(),m=jw122Meta();
+ const label=r=>r? r.name+' · '+r.effective+(r.operational===false?' · Menunggu Swap':'')+(r.to&&r.to<today?' · Tamat':r.from&&r.from>today?' · Menunggu program':''):'Tiada';
  const active=current?.current,upcoming=current?.upcoming||[];
- if(jw122UI('Active')){jw122UI('Active').textContent='Aktif: '+label(active);jw122UI('Active').title=jw122UI('Active').textContent;}
+ if(jw122UI('Active')){jw122UI('Active').textContent=(JW110_KIND==='TRANSISI'?'Induk: ':'Aktif: ')+label(active);jw122UI('Active').title=jw122UI('Active').textContent;}
  const box=jw122UI('Summary');if(box){box.replaceChildren();
- for(const [title,val,detail] of [['Aktif semasa',label(active),active?.refs?.BANK_RPH?.name||''],['Akan datang',upcoming.map(label).join(' | ')||'Tiada',upcoming.map(r=>r.refs?.BANK_RPH?.name||'').filter(Boolean).join(' | ')],['Sedang dilihat',jwR4Dirty()?'Draf belum disimpan':m?.name||'Draf tempatan',m?.from?m.from+' – '+m.to:'']]){
+ for(const [title,val,detail] of [[JW110_KIND==='TRANSISI'?'Induk semasa':'Aktif semasa',label(active),active?.refs?.BANK_RPH?.name||''],['Akan datang',upcoming.map(label).join(' | ')||'Tiada',upcoming.map(r=>r.refs?.BANK_RPH?.name||'').filter(Boolean).join(' | ')],...(JW110_KIND==='TRANSISI'?[['Operasi sebenar',label(operations?.current),operations?.upcoming?.length?'Akan datang: '+operations.upcoming.map(label).join(' | '):'Jadual rasmi kekal jika Swap belum disahkan.']]:[]),['Sedang dilihat',jwR4Dirty()?'Draf belum disimpan':m?.name||'Draf tempatan',m?.from?m.from+' – '+m.to:'']]){
   const card=jw109Node('div','jw15-summary-card');card.append(jw109Node('b','',title),jw109Node('div','',val));if(detail)card.append(jw109Node('small','',detail));box.append(card);
  }}
  const hist=jw122UI('History');if(hist){
   hist.replaceChildren();for(const h of jw122Stage?.history||[]){
    const line=jw109Node('div','jw122-history-row'),isActive=Object.values(active?.refs||{}).some(r=>r.digest===h.digest)||h.legacy&&h.effective===active?.effective,scheduled=upcoming.find(v=>Object.values(v.refs||{}).some(r=>r.digest===h.digest)||h.legacy&&h.effective===v.effective);
    line.append(jw109Node('div','jw122-history-name',h.name||h.packageId),jw109Node('span','',h.at? h.at.slice(0,10):'Draf lama'),jw109Node('span','',h.from?h.from+' – '+h.to:'—'),jw109Node('span','',scheduled?'Akan datang · '+scheduled.effective:isActive?'Aktif':'Disimpan'),jw109Btn('Panggil Semula',()=>jw122Recall(h.digest)),jw109Btn('Eksport JSON',()=>jw122Recall(h.digest,true)));
-   if(scheduled&&JW108.state.versions.at(-1)?.effective===scheduled.effective)line.append(jw109Btn('Batal kuat kuasa',()=>jw108Cancel(scheduled.effective)));hist.append(line);
+   if(scheduled&&(scheduled.operational===false||JW108.state.versions.at(-1)?.effective===scheduled.effective))line.append(jw109Btn('Batal kuat kuasa',()=>jw108Cancel(scheduled.effective,scheduled.operational===false)));hist.append(line);
   }
   if(!hist.children.length)hist.append(jw109Node('p','jw-agihan-muted','Tiada versi disimpan.'));
  }
@@ -3829,29 +3829,19 @@ function jw108Save(){return jw108Run(async()=>{
  const r=await jw108Api('fiJW108Save',{scope:JW110_KIND,stage122:{op:'SAVE',name,expectedRevision:jw122Stage.revision,payload,compact:true}});
  jw122SetStage({...r,payload},true);jwR4Success('Versi disimpan: '+name+'. Jadual aktif kekal.');
 },{write:true});}
-function jwR4Matching(rows,stage){return (rows||[]).filter(x=>x.packageId===stage.payload?.packageId&&x.baseId===stage.payload?.baseId&&(!x.scheduleDigest||x.scheduleDigest===stage.digest));}
-async function jwR4SelectParts(summary){
- const lists={TIME_SWAP:jwR4Matching(summary.parts.TIME_SWAP.history,jw122Stage),BANK_RPH:jwR4Matching(summary.parts.BANK_RPH.history,jw122Stage)};
- const missing=[];if(!lists.TIME_SWAP.length)missing.push('Pelan Smart Time Swap: e-Relief → Swap berkelompok');if(!lists.BANK_RPH.length)missing.push('Bank RPH: e-RPH → Bank RPH → Transisi');
- if(missing.length)throw Error('Versi Jadual Transisi telah disimpan. Komponen serasi belum tersedia:\n'+missing.join('\n')+'\nSimpan komponen dengan rujukan jadual yang sama dahulu; tidak perlu mengaktifkan jadual sebelum menyimpan bank.');
- const esc=jwAgihanEscape,prior=JW108.state?.specialVersions?.TRANSISI?.upcoming?.find(x=>x.refs?.JADUAL?.digest===jw122Stage.digest)||JW108.state?.specialVersions?.TRANSISI?.current;
- const field=(key,label)=>{const list=lists[key],previous=prior?.refs?.JADUAL?.digest===jw122Stage.digest?prior.refs[key]?.digest:'';const preferred=list.some(x=>x.digest===previous)?previous:list.length===1?list[0].digest:'';return '<label class="jw-r4-choice">'+esc(label)+'<select id="jw-r4-'+key+'"><option value="">Pilih versi</option>'+list.map(x=>'<option value="'+esc(x.digest)+'"'+(x.digest===preferred?' selected':'')+'>'+esc(x.name||x.packageId)+'</option>').join('')+'</select></label>';};
- jwR4End();const q=await Swal.fire({title:'Pilih set Transisi',html:'<div class="jw-r4-activation"><p><strong>Jadual:</strong> '+esc(jw122Meta().name)+'</p>'+field('TIME_SWAP','Pelan Smart Time Swap')+field('BANK_RPH','Bank RPH')+'</div>',showCancelButton:true,confirmButtonText:'Semak keserasian',cancelButtonText:'Batal',focusConfirm:false,preConfirm:()=>{const selected={JADUAL:jw122Stage.digest,TIME_SWAP:document.getElementById('jw-r4-TIME_SWAP').value,BANK_RPH:document.getElementById('jw-r4-BANK_RPH').value};if(!lists.TIME_SWAP.some(x=>x.digest===selected.TIME_SWAP)||!lists.BANK_RPH.some(x=>x.digest===selected.BANK_RPH)){Swal.showValidationMessage('Pilih kedua-dua versi yang sepadan.');return false;}return selected;}});
- return q.isConfirmed?q.value:null;
-}
 function jw108Activate(){return jw108Run(async()=>{
  const effective=jw108El('Effective').value,m=jw122Meta();
  if(!jwR4DateOK(effective))throw Error('Pilih tarikh kuat kuasa pada hari Ahad, tidak lebih awal daripada hari ini.');
  if(jw122Edited||!jw122Stage?.digest||m?.legacy||jw122UI('Name').value.trim()!==m?.name)throw Error('Simpan versi yang ingin diaktifkan dahulu.');
  if(JW110_KIND==='TRANSISI'){
-  jwR4Process('Menyemak versi Swap dan Bank RPH…');
-  const r=await jw108Api('fiJW108Get',{summary122:true}),selected=await jwR4SelectParts(r);if(!selected){jw108Msg('Pengaktifan dibatalkan.');return;}
-  jwR4Process('Menyemak versi jadual rasmi bagi tarikh program…');
-  const check=await jw108Api('fiJW108Get',{check122:selected,effective});
-  const summary=['Jadual rasmi: '+check.officialName,'Jadual Transisi: '+check.refs.JADUAL.name,'Swap: '+check.refs.TIME_SWAP.name,'Bank RPH: '+check.refs.BANK_RPH.name,'Kuat kuasa: '+effective,'Program: '+check.from+' – '+check.to,'Keserasian awal lulus. Semakan penuh akan dibuat semasa pengaktifan.'].join('\n');
-  jwR4End();if(!await jwR4Confirm('Aktifkan set Transisi?',summary,'Aktifkan Set')){jw108Msg('Pengaktifan dibatalkan.');return;}
-  jwR4Process('Mengesahkan semua kekangan dan mengaktifkan set…');
-  jw108State(await jw108Api('fiJW108Activate',{expectedRevision:JW108.state.revision,effective,scope:'TRANSISI',split122:selected}));
+  if(!JW108.state?.source125)throw Error('Backend BB0122-R5 belum aktif. Semak deployment Fi-Sync sebelum mengaktifkan jadual.');
+  const requiresSwap=jw122Stage.payload?.phases?.some(x=>x.requiresSwap);
+  jwR4End();if(!await jwR4Confirm('Aktifkan jadual Transisi?',m.name+' · '+effective+'\n'+(requiresSwap?'Jadual menjadi sumber induk. Operasi sebenar bermula hanya selepas pelan Swap disahkan. Bank RPH boleh dipautkan kemudian.':'Jadual boleh beroperasi tanpa Bank RPH selepas semakan integriti.'),'Aktifkan Jadual'))return;
+  jwR4Process('Menyemak jadual rasmi, takwim dan versi Transisi…');
+  const r=await jw108Api('fiJW108Activate',{expectedRevision:JW108.state.revision,effective,scope:'TRANSISI',source122:{part:'JADUAL',digest:jw122Stage.digest}});
+  jw108State(r);jw122Sync();const source=r.source125?.history?.find(x=>x.effective===effective);
+  jwR4Success(source?.operational?'Jadual Transisi disahkan untuk operasi mulai '+effective+'. Bank RPH boleh diaktifkan secara berasingan.':'Jadual induk disahkan untuk '+effective+'. Buka e-Relief → Swap Berkelompok untuk aktifkan pelan. Bank RPH boleh diurus sekarang. Jadual efektif terdahulu kekal sehingga operasi disahkan.');
+  return;
  }else{
   const rows=jw122Stage.payload?.special||[];if(JSON.stringify(rows)!==JSON.stringify(jw108Plan().special.filter(x=>x.kind===JW110_KIND)))throw Error('Simpan pindaan jadual dahulu.');
   jwR4End();if(!await jwR4Confirm('Aktifkan Minggu Keceriaan?',m.name+' mulai '+effective,'Aktifkan'))return;jwR4Process('Mengesahkan dan mengaktifkan jadual…');
@@ -3859,7 +3849,7 @@ function jw108Activate(){return jw108Run(async()=>{
  }
  jw122Sync();jwR4Success('Pengaktifan disahkan. '+(effective>jw15Today()?'Set dijadualkan mulai '+effective+'. Jadual semasa kekal sehingga tarikh tersebut.':'Set berkuat kuasa '+effective+'.')+(JW110_KIND==='TRANSISI'?' Buka e-RPH, pilih sesi dan minggu program, kemudian Muat Semula.':''));
 },{write:true});}
-function jw108Cancel(effective){return jw108Run(async()=>{jwR4End();if(!await jwR4Confirm('Batal kuat kuasa?',JW110_KIND+' sahaja pada '+effective,'Batal kuat kuasa'))return;jwR4Process('Membatalkan jadual akan datang…');jw108State(await jw108Api('fiJW108Cancel',{expectedRevision:JW108.state.revision,effective,scope:JW110_KIND}));if(jw122Stage?.payload?.schema===1&&Array.isArray(jw122Stage.payload.special)){const p=jw108Plan();p.special=[...p.special.filter(x=>x.kind!==JW110_KIND),...jw122Stage.payload.special];jw109Put(p);}jw122Sync();jwR4Success('Pengaktifan akan datang dibatalkan. Jadual semasa kekal.');},{write:true});}
+function jw108Cancel(effective,sourceOnly=false){return jw108Run(async()=>{jwR4End();if(!await jwR4Confirm('Batal kuat kuasa?',JW110_KIND+' sahaja pada '+effective,'Batal kuat kuasa'))return;jwR4Process('Membatalkan jadual akan datang…');jw108State(await jw108Api('fiJW108Cancel',{expectedRevision:JW108.state.revision,effective,scope:JW110_KIND,...(sourceOnly?{source125:true}:{})}));if(jw122Stage?.payload?.schema===1&&Array.isArray(jw122Stage.payload.special)){const p=jw108Plan();p.special=[...p.special.filter(x=>x.kind!==JW110_KIND),...jw122Stage.payload.special];jw109Put(p);}jw122Sync();jwR4Success('Pengaktifan akan datang dibatalkan. Jadual semasa kekal.');},{write:true});}
 async function jw108Import(input){try{
  const f=input.files?.[0];if(!f)return;if(f.size>450000||!JW108.state||!jw122Stage)throw Error('Muat versi dahulu; fail maksimum 450 KB.');
  const x=JSON.parse(await f.text());
@@ -4143,6 +4133,6 @@ function jw109RenderRem(){
 
 window.addEventListener('pagehide',()=>{JW109.grids.clear();JW109.remGrids.clear();JW109.remRosters.clear();JW108.piRoster=null;});
 
-/* BB0122-R4: local UI release telemetry only; no extra reads or writes. */
-window.SeMAKMURTimetableUIRelease="BB0122-R4";
+/* BB0122-R5: local UI release telemetry only; no extra reads or writes. */
+window.SeMAKMURTimetableUIRelease="BB0122-R5";
 console.info("[JW-UI-RELEASE]",window.SeMAKMURTimetableUIRelease);

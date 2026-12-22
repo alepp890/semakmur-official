@@ -1052,18 +1052,18 @@ function r121SwapNode(tag,txt,cls){const n=document.createElement(tag);if(txt!==
 function r121SwapRender(){
  const v=r121SwapState?.value;if(!v)return;
  const host=$('r121-swap-result'),badge=$('r121-swap-badge'),meta=$('r121-swap-meta'),scope=$('r121-swap-scope-label');
- host.replaceChildren();r122Controls(host,v);scope.hidden=!v.manager||v.status!=='AKTIF';badge.hidden=false;meta.hidden=true;
- const status={AKTIF:'Aktif',TIADA_SWAP:'Tiada swap',SEKOLAH_TUTUP:'Bukan hari sekolah',CORE_BELUM_AKTIF:'CORE belum aktif'}[v.status];
+ host.replaceChildren();const dailyHost=r121SwapNode('div',undefined,'r5-swap-daily');r122Controls(host,v,dailyHost);host.append(dailyHost);scope.hidden=!v.manager||v.status!=='AKTIF';badge.hidden=false;meta.hidden=true;
+ const status={AKTIF:'Aktif',TIADA_SWAP:'Tiada swap',SEKOLAH_TUTUP:'Bukan hari sekolah',CORE_BELUM_AKTIF:'Belum ada operasi khas'}[v.status];
  badge.className='pill'+(v.status==='CORE_BELUM_AKTIF'?' warn':'');badge.textContent=status;
- if(v.status!=='AKTIF'){host.append(r121SwapNode('p',v.status==='TIADA_SWAP'?'Tiada Smart Time Swap aktif bagi tarikh ini. Jadual rasmi dan pelarasan lain yang sah kekal digunakan.':v.status==='SEKOLAH_TUTUP'?'Tiada PdPc pada tarikh ini.':'Timetable CORE belum diaktifkan. Hubungi pentadbir.','empty'));return;}
+ if(v.status!=='AKTIF'){dailyHost.append(r121SwapNode('p',v.status==='TIADA_SWAP'?'Tiada Smart Time Swap aktif bagi tarikh ini. Jadual rasmi dan pelarasan lain yang sah kekal digunakan.':v.status==='SEKOLAH_TUTUP'?'Tiada PdPc pada tarikh ini.':'Belum ada operasi jadual khas. Pentadbir masih boleh mengurus pelan Swap Berkelompok.','empty'));return;}
  meta.hidden=false;meta.textContent=v.phase+' · '+v.from+' – '+v.to+' · Jadual asas '+v.version;
  const list=v.rows.filter(x=>!v.manager||$('r121-swap-scope').value==='all'||x.mine);
- if(!list.length){host.append(r121SwapNode('p','Tiada perubahan swap pada '+(v.manager&&$('r121-swap-scope').value==='all'?'jadual sekolah':'jadual anda')+' bagi tarikh ini.','empty'));return;}
+ if(!list.length){dailyHost.append(r121SwapNode('p','Tiada perubahan swap pada '+(v.manager&&$('r121-swap-scope').value==='all'?'jadual sekolah':'jadual anda')+' bagi tarikh ini.','empty'));return;}
  const wrap=r121SwapNode('div',undefined,'r121-swap-list');
  const names={BAHARU:'Baharu',DIALIHKAN:'Dialihkan',BERUBAH:'Berubah',PASANGAN_BERUBAH:'Pasangan berubah',TUGAS_REHAT:'Tugas rehat'};
  const side=(label,x,after)=>{const n=r121SwapNode('div',undefined,'r121-swap-side'+(after?' after':''));n.append(r121SwapNode('small',label));if(!x){n.append(r121SwapNode('strong','—'));return n;}n.append(r121SwapNode('strong',x.subject||'Rehat'));if(x.role)n.append(r121SwapNode('p',x.role));if(v.manager&&Array.isArray(x.teachers))n.append(r121SwapNode('p',x.teachers.join(' / ')));return n;};
  for(const row of list){const card=r121SwapNode('article',undefined,'r121-swap-card'),top=r121SwapNode('div',undefined,'r121-swap-top'),title=r121SwapNode('div'),compare=r121SwapNode('div',undefined,'r121-swap-compare');title.append(r121SwapNode('strong',row.from+' – '+row.to),r121SwapNode('div',row.className));if(row.activity&&row.change!=='DIALIHKAN')title.append(r121SwapNode('small',row.activity,'sub'));top.append(title,r121SwapNode('span',names[row.change]||'Berubah','pill'+(row.change==='DIALIHKAN'?' warn':'')));compare.append(side('Jadual asal',row.before,false),side('Jadual efektif',row.after,true));card.append(top,compare);wrap.append(card);}
- host.append(wrap);
+ dailyHost.append(wrap);
 }
 async function r121SwapLoad(force=false){
  if(!user?.uid||auth?.currentUser?.uid!==user.uid)return;
@@ -1074,25 +1074,25 @@ async function r121SwapLoad(force=false){
  $('r121-swap-badge').hidden=true;$('r121-swap-meta').hidden=true;$('r121-swap-scope-label').hidden=true;
  host.replaceChildren(r121SwapNode('p',date?'Menyemak jadual efektif…':'Pilih tarikh.','empty'));
  if(!date){r121SwapPending=null;refresh.disabled=false;return;}
- r121SwapPending={date,daily,uid,seq};refresh.disabled=true;
+ r121SwapPending={date,daily,uid,seq};refresh.disabled=true;const progress=force?window.FiDialogCore?.progress('Menyemak jadual efektif…'):null;
  const current=()=>seq===r121SwapSeq&&epoch===r5Epoch&&uid===user?.uid&&uid===auth?.currentUser?.uid&&date===$('r121-swap-date').value;
  try{
   const value=await api('relief121SwapRead',{date});
   if(!current())return;
   if(value.build!=='BB0122'||value.date!==date||!['AKTIF','TIADA_SWAP','SEKOLAH_TUTUP','CORE_BELUM_AKTIF'].includes(value.status)||!Array.isArray(value.rows))throw Error('Respons swap tidak sepadan. Semak versi pemasangan.');
   r121SwapState={value,uid,at:Date.now(),daily};r121SwapRender();
- }catch(e){if(current())host.replaceChildren(r121SwapNode('p','Jadual swap belum dapat disahkan. '+(e.message||'Cuba muat semula.'),'notice error'));}
- finally{if(r121SwapPending?.seq===seq){r121SwapPending=null;refresh.disabled=false;}}
+ }catch(e){if(current()){const msg='Jadual swap belum dapat disahkan. '+(e.message||'Cuba muat semula.');host.replaceChildren(r121SwapNode('p',msg,'notice error'));progress?.close();if(force)await window.FiDialogCore?.result('error','Tindakan belum selesai',msg);}}
+ finally{progress?.close();if(r121SwapPending?.seq===seq){r121SwapPending=null;refresh.disabled=false;}}
 }
 
 // BB0122: lazy-loaded, scoped workflow; no extra queries during boot.
-function r122Controls(host,v){
- const nav=r121SwapNode('div',undefined,'r121-swap-top'),pane=r121SwapNode('div',undefined,'r121-swap-card');
- host.append(nav,pane);
+function r122Controls(host,v,dailyHost){
+ const nav=r121SwapNode('div',undefined,'r5-swap-nav'),pane=r121SwapNode('div',undefined,'r5-swap-workspace');
+ host.append(nav,pane);pane.hidden=true;
  const uid=user?.uid,epoch=r5Epoch,date=v.date;
  const active=()=>uid===user?.uid&&epoch===r5Epoch&&pane.isConnected&&date===$('r121-swap-date').value;
  let r4Busy=false,r4Progress=null,r4GroupDigest="";
- const btn=(label,action,container=nav)=>{const b=r121SwapNode('button',label,'btn secondary');b.type='button';b.onclick=async()=>{if(b.disabled||r4Busy)return;r4Busy=true;b.disabled=true;
+ const btn=(label,action,container=nav)=>{const b=r121SwapNode('button',label,'btn secondary');b.type='button';b.onclick=async()=>{if(b.disabled||r4Busy)return;if(container===nav){const isDaily=label==='Jadual efektif';dailyHost.hidden=!isDaily;pane.hidden=isDaily;for(const peer of nav.querySelectorAll('button')){peer.classList.toggle('is-active',peer===b);peer.setAttribute('aria-selected',String(peer===b));}}r4Busy=true;b.disabled=true;
  const progress=r4Progress=window.FiDialogCore?.progress('Memproses '+label+'…');
  try{await action();}catch(e){if(active()){progress?.close();const msg=String(e.message||'Tindakan belum disahkan.')+(/respons|network|rangkaian|timeout/i.test(String(e.message||e))?' Semak sejarah sebelum mengulangi simpanan.':'');pane.append(r121SwapNode('p',msg,'notice error'));await window.FiDialogCore?.result('error','Tindakan belum selesai',msg);}}
  finally{progress?.close();r4Progress=null;r4Busy=false;b.disabled=false;}};container.append(b);return b;};
@@ -1112,20 +1112,24 @@ function r122Controls(host,v){
    btn('Cari pasangan blok',async()=>{const y=await call('OPTIONS',{date,ownId:own.value,otherDate:otherDate.value});const target=otherDate.value,source=own.value;const result=r121SwapNode('div');pane.append(result);if(!y.other.length){result.append(r121SwapNode('p','Tiada blok sepadan.'));return;}const other=select(y.other,result);btn('Hantar permohonan',async()=>{if(!await window.FiDialogCore.confirm('Hantar kepada guru pasangan?',{title:'Smart Time Swap'}))return;render(await call('PROPOSE',{date,otherDate:target,ownId:source,otherId:other.value,expectedRevision:y.revision,requestId:crypto.randomUUID()}));},result);},pane);
   },pane);
  };
+ const daily=btn('Jadual efektif',async()=>{});daily.classList.add('is-active');daily.setAttribute('aria-selected','true');
  btn('Pertukaran sukarela',async()=>render(await call('LIST',{date})));
  if(v.manager){
   const group=state=>{
-   r4GroupDigest=state.digest||'';const meta=state.history?.find(x=>x.digest===state.digest),schedules=state.schedules||[],act=state.activations||{};
-   pane.replaceChildren(r121SwapNode('h3','Swap berkelompok'),r121SwapNode('p','Aktif: '+(act.current?.refs?.TIME_SWAP?.name?(act.current.refs.TIME_SWAP.name+(act.current.programStatus==='TAMAT'?' · Tamat':act.current.programStatus==='MENUNGGU_PROGRAM'?' · Menunggu program':'')):'Tiada')+' · Akan datang: '+((act.upcoming||[]).map(x=>x.refs?.TIME_SWAP?.name).filter(Boolean).join(' / ')||'Tiada')),r121SwapNode('p',state.payload?'Sedang dilihat: '+(meta?.name||'Versi lama')+' · '+state.payload.baseId+' · '+state.payload.phases.reduce((n,p)=>n+p.swap121.moves.length,0)+' pindaan slot':'Belum ada JSON swap.'));
+   r4GroupDigest=state.digest||'';const meta=state.history?.find(x=>x.digest===state.digest),schedules=state.schedules||[],act=state.activations||{},src=state.source125,source=src?.history?.filter(x=>x.refs?.JADUAL?.digest===meta?.scheduleDigest).at(-1),preferred=src?.upcoming?.at(-1)||src?.current;
+   pane.replaceChildren(r121SwapNode('p','Aktif: '+(act.current?.refs?.TIME_SWAP?.name?(act.current.refs.TIME_SWAP.name+(act.current.programStatus==='TAMAT'?' · Tamat':act.current.programStatus==='MENUNGGU_PROGRAM'?' · Menunggu program':'')):'Tiada')+' · Akan datang: '+((act.upcoming||[]).map(x=>x.refs?.TIME_SWAP?.name).filter(Boolean).join(' / ')||'Tiada')),r121SwapNode('p',state.payload?'Sedang dilihat: '+(meta?.name||'Versi lama')+' · '+state.payload.baseId+' · '+state.payload.phases.reduce((n,p)=>n+p.swap121.moves.length,0)+' pindaan slot':'Belum ada JSON swap.'));
    const name=document.createElement('input');name.placeholder='Nama versi pelan swap';name.maxLength=100;name.value=meta?.name||'';const sel=document.createElement('select'),empty=document.createElement('option');empty.value='';empty.textContent='Pilih jadual Transisi rujukan';sel.append(empty);
-   for(const row of schedules){const o=document.createElement('option');o.value=row.digest;o.textContent=row.name+' · '+(row.from||row.at.slice(0,10))+' · '+row.baseId;sel.append(o);}sel.value=meta?.scheduleDigest||'';
-   const f=document.createElement('input');f.type='file';f.accept='.json,application/json';const fields=r121SwapNode('div',undefined,'r121-swap-top');for(const [label,control] of [['Nama versi',name],['Jadual Transisi rujukan',sel],['Fail JSON',f]]){const l=r121SwapNode('label',label);l.append(control);fields.append(l);}pane.append(fields);
-   btn('Import & simpan versi',async()=>{const file=f.files?.[0];if(!file||file.size>450000)throw Error('Pilih JSON swap (maksimum 450 KB).');if(name.value.trim().length<2||!sel.value)throw Error('Namakan pelan dan pilih jadual Transisi.');const p=JSON.parse(await file.text());if(p.schema!==2||p.part!=='TIME_SWAP'||!Array.isArray(p.phases))throw Error('Pilih JSON Smart Time Swap BB0122.');if(!schedules.some(x=>x.digest===sel.value&&x.packageId===p.packageId&&x.baseId===p.baseId))throw Error('Jadual rujukan tidak sepadan dengan pakej swap. Pilih jadual yang sepadan.');if(!await window.FiDialogCore.confirm('Versi aktif tidak berubah.',{title:'Simpan versi swap?',confirmLabel:'Simpan Versi'}))return;const r=await call('STAGE_SAVE',{payload:p,expectedRevision:state.revision,name:name.value.trim(),scheduleDigest:sel.value,compact:true});group({...r,payload:p,schedules,activations:act});r4Progress?.close();await window.FiDialogCore.result('success','Versi disimpan','Pelan Smart Time Swap disimpan. Pilih pelan ini semasa mengaktifkan set Transisi.');},pane);
-   if(state.payload)btn('Eksport JSON',async()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(state.payload,null,2)],{type:'application/json'}));a.href=url;a.download='SeMAKMUR_Transisi_2027_TimeSwap.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},pane);
+   for(const row of schedules){const o=document.createElement('option');o.value=row.digest;o.textContent=row.name+' · '+(row.from||row.at.slice(0,10))+' · '+row.baseId;sel.append(o);}sel.value=meta?.scheduleDigest||preferred?.refs?.JADUAL?.digest||'';
+   const f=document.createElement('input');f.type='file';f.accept='.json,application/json';const fields=r121SwapNode('div',undefined,'r5-swap-fields');for(const [label,control] of [['Nama versi',name],['Jadual Transisi rujukan',sel],['Muat Naik JSON',f]]){const l=r121SwapNode('label',label);l.append(control);fields.append(l);}pane.append(fields);const actions=r121SwapNode('div',undefined,'r5-swap-actions');pane.append(actions);
+   btn('Simpan Versi',async()=>{const file=f.files?.[0];if(!file||file.size>450000)throw Error('Pilih JSON swap (maksimum 450 KB).');if(name.value.trim().length<2||!sel.value)throw Error('Namakan pelan dan pilih jadual Transisi.');const p=JSON.parse(await file.text());if(p.schema!==2||p.part!=='TIME_SWAP'||!Array.isArray(p.phases))throw Error('Pilih JSON Smart Time Swap BB0122.');if(!schedules.some(x=>x.digest===sel.value&&x.packageId===p.packageId&&x.baseId===p.baseId))throw Error('Jadual rujukan tidak sepadan dengan pakej swap. Pilih jadual yang sepadan.');if(!await window.FiDialogCore.confirm('Versi aktif tidak berubah.',{title:'Simpan versi swap?',confirmLabel:'Simpan Versi'}))return;const r=await call('STAGE_SAVE',{payload:p,expectedRevision:state.revision,name:name.value.trim(),scheduleDigest:sel.value,compact:true});group({...r,payload:p,schedules,activations:act,source125:src});r4Progress?.close();await window.FiDialogCore.result('success','Versi disimpan','Pelan Smart Time Swap disimpan. Tekan Aktifkan Pelan selepas memilih jadual induk.');},actions);
+   if(state.payload&&source){
+    const activate=btn('Aktifkan Pelan',async()=>{if(sel.value!==meta.scheduleDigest||name.value.trim()!==meta.name)throw Error('Simpan versi yang dipinda dahulu.');if(!await window.FiDialogCore.confirm('Aktifkan '+meta.name+' untuk '+source.name+'? Semakan guru kelas, jadual dan semua kekangan akan dijalankan.',{title:'Aktifkan Pelan Swap',confirmLabel:'Aktifkan'}))return;const r=await call('STAGE_ACTIVATE',{digest:meta.digest,scheduleDigest:meta.scheduleDigest,effective:source.effective,expectedRevision:src.revision});group({...state,source125:r.source125,activations:r.specialVersions?.TRANSISI});if(r121SwapState)r121SwapState.at=0;r4Progress?.close();await window.FiDialogCore.result('success','Pelan disahkan','Jadual Transisi dan Swap telah lulus semakan operasi. Bank RPH boleh diaktifkan berasingan.');},actions);activate.classList.add('r5-swap-primary');
+   }else pane.append(r121SwapNode('p','Aktifkan jadual induk terlebih dahulu untuk membolehkan pelan tersimpan diaktifkan.','sub'));
+   if(state.payload)btn('Eksport JSON',async()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(state.payload,null,2)],{type:'application/json'}));a.href=url;a.download='SeMAKMUR_Transisi_2027_TimeSwap.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},actions);
    const h=r121SwapNode('details');h.append(r121SwapNode('summary','Sejarah & Panggil Semula'));
    for(const row of state.history||[])btn((row.name||row.packageId)+' · '+row.at.slice(0,10),async()=>{if(await window.FiDialogCore.confirm('Pelan aktif kekal.',{title:'Panggil semula versi ini?',confirmLabel:'Panggil Semula'}))group(await call('STAGE_GET',{digest:row.digest}));},h);
-   btn('Muat arkib versi terdahulu',async()=>{const r=await call('STAGE_GET',{archive:true,catalogOnly:true});group({...state,history:r.history,schedules:r.schedules||state.schedules,activations:r.activations||state.activations});},h);
-   btn('Buka versi terakhir',async()=>group(await call('STAGE_GET')),h);pane.append(h,r121SwapNode('small','Pilih versi pelan ini dalam Jadual Waktu → Jadual Khas → Transisi → Aktifkan Set.'));
+   btn('Muat arkib versi terdahulu',async()=>{const r=await call('STAGE_GET',{archive:true,catalogOnly:true});group({...state,history:r.history,schedules:r.schedules||state.schedules,activations:r.activations||state.activations,source125:r.source125||state.source125});},h);
+   btn('Buka versi terakhir',async()=>group(await call('STAGE_GET')),h);pane.append(h);
   };
   btn('Swap berkelompok',async()=>group(await call('STAGE_GET',r4GroupDigest?{digest:r4GroupDigest}:{})));
   btn('Tetapan kunci',async()=>{const s=await call('POLICY_GET');pane.replaceChildren(r121SwapNode('h3','Masa kunci sehari sebelum sesi terawal'));const t=document.createElement('input');t.type='time';t.value=s.time;pane.append(t);btn('Simpan',async()=>{const r=await call('POLICY_SAVE',{time:t.value,expectedRevision:s.revision});pane.append(r121SwapNode('p','Disimpan: '+r.time));},pane);});

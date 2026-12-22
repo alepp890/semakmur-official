@@ -1,8 +1,8 @@
-/* BB0122-R4 — Smart Jadual Waktu only. HEM/PFM token contract, 36px
+/* BB0122-R5 — Smart Jadual Waktu only. HEM/PFM token contract, 36px
    controls, 8px spacing, flat tab strips, individual outlined actions.
    Explicit selectors avoid dependency on :is(), :where(), :has() or flex gap.
    No changes to shared CSS, data, print or business handlers. */
-html[data-jw-ui-release="BB0122-R4"]{--jw-ui-release:BB0122-R4}
+html[data-jw-ui-release="BB0122-R5"]{--jw-ui-release:BB0122-R5}
 @media screen {
 html[data-fi-pfm-module="jadual"] #jw122Workspace .jw-agihan-btn:not([hidden]),
 html[data-fi-pfm-module="jadual"] #jw122Workspace .jw-grid-button:not([hidden]),

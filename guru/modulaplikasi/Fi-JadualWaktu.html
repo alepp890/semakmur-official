@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html data-jw-ui-release="BB0122-R4" data-fi-layout-version="BB0116-R2" data-fi-pfm-module="jadual" class="h-full" lang="ms">
+<html data-jw-ui-release="BB0122-R5" data-fi-layout-version="BB0116-R2" data-fi-pfm-module="jadual" class="h-full" lang="ms">
 <head>
 <script src="../Fi-ThemeCore.js?v=BB0114"></script>
 
@@ -173,7 +173,7 @@
 .jw121r8-print-tools select{border:1px solid #cad9cf;border-radius:8px;min-height:38px;padding:6px 10px;background:white;font-size:13px}
 @media(max-width:760px){.jw15-menubar:has(.jw121r8-json-group) .jw15-head{margin-left:0!important}}
 </style>
-<link rel="stylesheet" href="Fi-JadualWaktu-Layout.css?v=BB0122-R4" id="jw122r3-layout">
+<link rel="stylesheet" href="Fi-JadualWaktu-Layout.css?v=BB0122-R5" id="jw122r3-layout">
 </head>
 <body class="min-h-screen text-slate-800 bg-slate-100">
 <!-- Professional loading experience: visible immediately while the portal initializes -->
@@ -551,7 +551,7 @@
  <button id="jw122HistoryTab" type="button" class="jw-agihan-btn jw-agihan-btn-light" aria-selected="false" onclick="jw122Switch('history')">Sejarah &amp; Panggil Semula</button></div>
  <div class="jw15-head"><span class="jw15-pill" id="jw122Active">Aktif: menyemak…</span><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw108Load()"><i class="fa-solid fa-rotate"></i> Muat Semula</button></div></div>
  <div id="jw122Edit" class="space-y-3"><div class="jw15-toolbar jw122-actions" data-fi-layout-filter><div class="jw15-fields"><label class="jw-ui-name">Nama Versi Jadual<input id="jw122Name" maxlength="100" placeholder="Nama jadual"></label><label class="jw-ui-date">Tarikh kuat kuasa (Ahad)<input id="jw108Effective" type="date"></label></div>
- <div class="jw15-actions"><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw122New()">Set Baharu</button><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="if(JW110_KIND==='KECERIAAN')jw109AddSpecial(JW110_KIND);else document.getElementById('jw108File').click()">Tambah Pelan</button><button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jw108Save()">Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jw108Activate()">Aktifkan Set</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" type="button" onclick="jw108Export()"><i class="fa-solid fa-file-arrow-down"></i> Eksport JSON</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" type="button" onclick="document.getElementById('jw108File').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jw108File" hidden type="file" accept=".json,application/json" onchange="jw108Import(this)"></div></div>
+ <div class="jw15-actions"><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw122New()">Set Baharu</button><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="if(JW110_KIND==='KECERIAAN')jw109AddSpecial(JW110_KIND);else document.getElementById('jw108File').click()">Tambah Pelan</button><button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jw108Save()">Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jw108Activate()">Aktifkan Jadual</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" type="button" onclick="jw108Export()"><i class="fa-solid fa-file-arrow-down"></i> Eksport JSON</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" type="button" onclick="document.getElementById('jw108File').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jw108File" hidden type="file" accept=".json,application/json" onchange="jw108Import(this)"></div></div>
  <div id="jw122Summary" class="jw15-summary"></div><p id="jw108Status" class="jw-agihan-muted" role="status">Belum dimuatkan</p><div id="jw109Special"></div></div>
  <div id="jw122HistoryPane" hidden><div class="jw15-actions"><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw122Archive()">Muat arkib versi terdahulu</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw122Latest()">Buka versi terakhir</button></div><div id="jw122History"></div></div>
  <textarea id="jw108Plan" hidden aria-hidden="true"></textarea><div id="jw108Versions" hidden></div>
@@ -601,8 +601,8 @@
 <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
 <script src="../../firebase-pilot-config.js"></script>
 <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-<script defer src="../Fi-DialogCore.js?v=BB0122-R4"></script>
-<script defer="" src="Fi-JadualWaktu.js?v=BB0122-R4"></script>
+<script defer src="../Fi-DialogCore.js?v=BB0122-R5"></script>
+<script defer="" src="Fi-JadualWaktu.js?v=BB0122-R5"></script>
 <script defer src="Fi-JadualWaktu-Analisis.js?v=BB0112"></script>
 </body>
 </html>

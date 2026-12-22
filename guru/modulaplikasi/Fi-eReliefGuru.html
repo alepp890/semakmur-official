@@ -17,6 +17,28 @@ body.is-swap-tab #fi-v66-datebar{display:none!important}
 .r121-swap-list{display:grid;gap:9px}.r121-swap-card{border:1px solid var(--border,#cdd9e7);border-radius:12px;padding:13px;display:grid;gap:10px}
 .r121-swap-top{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}.r121-swap-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.r121-swap-side{min-width:0;padding:10px;border:1px solid var(--border,#cdd9e7);border-radius:9px;overflow-wrap:anywhere}.r121-swap-side.after{border-left:3px solid #24866e}.r121-swap-side strong,.r121-swap-side small{display:block}.r121-swap-side small{font-size:12px;margin-bottom:5px;color:var(--sub,#52677d)}.r121-swap-side p{margin:4px 0 0;font-size:13px}
 @media(min-width:850px){.r121-swap-card{grid-template-columns:minmax(175px,1fr) minmax(300px,2fr);align-items:center}.r121-swap-top{align-items:flex-start;flex-direction:column}}
+</style><style>
+#r121-swap-panel .r5-swap-filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
+#r121-swap-panel .r5-swap-filter label{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}
+#r121-swap-panel .r5-swap-filter #r121-swap-badge{order:5;margin-left:auto}
+#r121-swap-panel .r5-swap-nav{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border,#cdd9e7);margin-bottom:16px}
+#r121-swap-panel .r5-swap-nav button{width:auto;border:1px solid transparent;border-radius:0;background:transparent;padding:12px 14px;color:inherit;font-weight:700;min-height:36px;flex:0 0 auto}
+#r121-swap-panel .r5-swap-nav button.is-active{background:#e8f0ed;border-bottom:3px solid #326858;color:#326858}
+#r121-swap-panel .r5-swap-workspace{display:flex;flex-direction:column;gap:12px;min-width:0}
+#r121-swap-panel .r5-swap-workspace:empty{display:none}
+#r121-swap-panel .r5-swap-fields{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:12px;align-items:end}
+#r121-swap-panel .r5-swap-fields label{display:grid;gap:6px;min-width:0}
+#r121-swap-panel .r5-swap-fields input,#r121-swap-panel .r5-swap-fields select{width:100%;min-width:0;border:1px solid var(--border,#cdd9e7);border-radius:8px;padding:9px;font:inherit}
+#r121-swap-panel .r5-swap-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#r121-swap-panel .r5-swap-workspace .btn{width:auto!important;max-width:100%;border:1px solid var(--pfm-line-strong,#aebccc)!important;white-space:normal;background:var(--pfm-surface,#fff);color:var(--pfm-text,#243d59);min-height:36px;padding:7px 11px;border-radius:var(--pfm-radius,6px)}
+#r121-swap-panel .r5-swap-workspace .r5-swap-primary{background:var(--pfm-primary,#315a85)!important;color:var(--pfm-on-primary,#fff)!important;border-color:var(--pfm-primary,#315a85)!important}
+#r121-swap-panel .r5-swap-workspace details button{display:block;margin:8px 0}
+@media(max-width:700px){#r121-swap-panel .r5-swap-fields{grid-template-columns:1fr}#r121-swap-panel .r5-swap-nav button{flex:1;font-size:12px;padding:10px 5px}#r121-swap-panel .r5-swap-filter #r121-swap-badge{margin-left:0}}
+
+#r121-swap-panel .r5-swap-nav{flex-direction:row!important}
+#r121-swap-panel .r5-swap-nav button{width:auto!important;border:1px solid transparent!important;border-radius:0!important;background:transparent!important;color:inherit!important;padding:12px 14px!important}
+#r121-swap-panel .r5-swap-nav button.is-active{background:#e8f0ed!important;color:#326858!important;border-bottom:3px solid #326858!important}
+@media(max-width:700px){#r121-swap-panel .r5-swap-nav button{padding:10px 5px!important}}
 </style></head>
 <body><main class="relief-app" data-fi-layout-root="workspace" id="app">
 <header class="app-head" data-fi-layout-head><div class="fi-ml-title"><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg></span><div><small>SeMAKMUR Digital · Kurikulum</small><h1>Smart e-Relief</h1><p>Jadual harian, tugasan sendiri dan analitik sekolah.</p></div></div><div class="account" data-fi-layout-tools id="account">Menyemak akaun MOE…</div></header>
@@ -44,8 +66,7 @@ body.is-swap-tab #fi-v66-datebar{display:none!important}
 <div id="my-list"><p class="empty">Semak tugasan untuk tarikh yang dipilih di Jadual Relief.</p></div>
 <p class="muted-note">Pengesahan pelaksanaan selepas tamat waktu ialah pengakuan guru; ia tidak menggantikan semakan pemantauan sekolah.</p></div></section>
 <section data-panel="swap" id="r121-swap-panel" hidden><div class="card">
-<div class="section-head"><h2>Smart Time Swap</h2><span id="r121-swap-badge" class="pill" hidden></span></div>
-<div class="filters" data-fi-layout-filter><label>Tarikh <input type="date" id="r121-swap-date"></label><label id="r121-swap-scope-label" hidden>Paparan <select id="r121-swap-scope"><option value="all">Semua perubahan</option><option value="mine">Jadual saya</option></select></label><button type="button" class="btn muted" id="r121-swap-refresh">Muat Semula</button></div>
+<div class="filters r5-swap-filter" data-fi-layout-filter><span id="r121-swap-badge" class="pill" hidden></span><label>Tarikh <input type="date" id="r121-swap-date"></label><label id="r121-swap-scope-label" hidden>Paparan <select id="r121-swap-scope"><option value="all">Semua perubahan</option><option value="mine">Jadual saya</option></select></label><button type="button" class="btn muted" id="r121-swap-refresh">Muat Semula</button></div>
 <p class="sub" id="r121-swap-meta" hidden></p><div id="r121-swap-result" aria-live="polite"></div>
 <p class="muted-note">Agihan relief menggunakan jadual efektif selepas swap. Jika seorang guru pasangan masih hadir, kelas diteruskan mengikut ketetapan co-teaching. Pengaktifan versi Transisi kekal dalam Smart Jadual Waktu.</p>
 </div></section>
@@ -143,4 +164,4 @@ body.is-swap-tab #fi-v66-datebar{display:none!important}
  <div class="filters" data-fi-layout-filter><label>Tarikh kuat kuasa (Ahad)<input type="date" id="r110-effective"></label><button class="btn" id="r110-save" type="button">Simpan Versi</button><button class="btn muted" id="r110-activate" type="button">Aktifkan Set</button></div>
  <p class="muted-note">Cadangan tidak mengubah jadual semasa sehingga diaktifkan. Jika tiada calon, relief harian kekal berjalan.</p>
  </div></section>
-</main><script defer src="../Fi-DialogCore.js?v=BB0122-R4"></script><script defer src="Fi-eReliefGuru.js?v=BB0122-R4"></script></body></html>
+</main><script defer src="../Fi-DialogCore.js?v=BB0122-R5"></script><script defer src="Fi-eReliefGuru.js?v=BB0122-R5"></script></body></html>
