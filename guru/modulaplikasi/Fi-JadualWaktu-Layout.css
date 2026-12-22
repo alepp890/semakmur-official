@@ -1,8 +1,8 @@
-/* BB0122-R3 — Smart Jadual Waktu only. HEM/PFM token contract, 36px
+/* BB0122-R4 — Smart Jadual Waktu only. HEM/PFM token contract, 36px
    controls, 8px spacing, flat tab strips, individual outlined actions.
    Explicit selectors avoid dependency on :is(), :where(), :has() or flex gap.
    No changes to shared CSS, data, print or business handlers. */
-html[data-jw-ui-release="BB0122-R3"]{--jw-ui-release:BB0122-R3}
+html[data-jw-ui-release="BB0122-R4"]{--jw-ui-release:BB0122-R4}
 @media screen {
 html[data-fi-pfm-module="jadual"] #jw122Workspace .jw-agihan-btn:not([hidden]),
 html[data-fi-pfm-module="jadual"] #jw122Workspace .jw-grid-button:not([hidden]),
@@ -251,4 +251,11 @@ html[data-fi-pfm-module="jadual"] #jw122Workspace .jw15-toolbar>.jw15-fields:not
  flex:1 1 100%!important
 }
 }
+}
+
+@media screen{
+ .jw-r4-activation{text-align:left;font:500 13px/1.6 "Plus Jakarta Sans",Arial,sans-serif}
+ .jw-r4-choice{display:block;margin:12px 0;color:#24352f;font-weight:600}
+ .jw-r4-choice select{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border:1px solid #aebccc;border-radius:6px;background:#fff;color:#122b3b;font:inherit}
+ #viewOps108 #jw108Status{max-width:none;margin:4px 0 10px}
 }
