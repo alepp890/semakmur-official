@@ -3755,53 +3755,51 @@ function jw121ShiftPlans_(p,date){
 
 function transisiGridEligible121R2(plan){return plan.kind==='TRANSISI'&&Array.isArray(plan.bank121);}
 function jw121R3Label(activity){const name=String(activity||'Aktiviti').split(' — ')[0].trim();return ({'Fizikal':'Aktiviti Fizikal','Suai Kenal':'Aktiviti Suai Kenal','Pembelajaran':'Aktiviti Pembelajaran'})[name]||name;}
-// BB0121-R8: visual-only timetable projection. Original rows/bank/swap never changed.
+// BB0121-R9: one school-wide visual projection. Original rows/bank/swap never changed.
 const JW121R8_COLOURS=Object.freeze({
  'Rutin Kelas':'#d9e9f6','Perbualan Awal':'#fbe8ba','Aktiviti Suai Kenal':'#e6d8f2',
- 'Aktiviti Fizikal':'#ccebd6','Aktiviti Pembelajaran':'#dce9f9','BM':'#d5e9ff',
+ 'Aktiviti Fizikal':'#ccebd6','Aktiviti Pembelajaran / Fizikal':'#def0e9','Aktiviti Pembelajaran':'#dce9f9','BM':'#d5e9ff',
  'BI':'#d9f1cf','MT':'#ffe4c6','AM':'#d2eef0','BA':'#eee0ff','PI':'#f6e6b2',
  'PI-T':'#f7dac1','PJ':'#ccebd6','PEMK':'#ffe8a3','Rehat':'#eceff1',
  'Perhimpunan':'#dbe1eb','—':'#fff'
 });
 const JW121R8_DAYS=['Isnin','Selasa','Rabu','Khamis','Jumaat'];
-let JW121R8_CLASS='';
 function jw121R8Date(d,offset=0){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+offset);return x.toISOString().slice(0,10);}
 function jw121R8Monday(d){const x=new Date(d+'T12:00:00Z');return jw121R8Date(d,-((x.getUTCDay()+6)%7));}
-function jw121R8Classes(plans){
- const ids=[...new Set(plans.flatMap(p=>p.rows.map(r=>r.classId)).filter(id=>id&&id!=='ALL_YEAR1'))];
- return ids.map(id=>({id,name:String((JW108.state?.classes||[]).find(c=>c.id===id)?.name||id)})).sort((a,b)=>a.name.localeCompare(b.name,'ms'));
-}
 function jw121R8Models(plan,scope,first){
  const dates=[...new Set(plan.rows.map(r=>r.date))].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))).sort();
  if(!dates.length)return [];
  const valid=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
- // Retain same school boundary projection as R5. Explicit rows determine PdPc.
  const bounds=[...new Set(['07:40','08:10','08:40','09:10','09:40','09:55','10:30',...plan.rows.flatMap(r=>[r.start,r.end])])].filter(valid).sort();
- const planscope=plan.rows.some(r=>r.classId&&r.classId!=='ALL_YEAR1');
- const groups=planscope?jw121R8Classes([plan]).filter(c=>!scope||scope==='ALL'||scope===c.id):[{id:'ALL_YEAR1',name:'Semua kelas Tahun 1'}];
+ const subjectPhase=plan.bankMode121==='SUBJECT';
  const weeks=[...new Set(dates.map(jw121R8Monday))].sort(), models=[];
- for(const w of weeks)for(const group of groups){
+ for(const w of weeks){
   const rows=[];
   for(let d=0;d<5;d++){
    const date=jw121R8Date(w,d);
-   const records=plan.rows.map((r,index)=>({r,index})).filter(({r})=>r.date===date&&(r.classId==='ALL_YEAR1'||r.classId===group.id));
+   const records=plan.rows.map((r,index)=>({r,index})).filter(({r})=>r.date===date);
    const cells=[];
    for(let k=0;k<bounds.length-1;k++){
     const start=bounds[k],end=bounds[k+1],hits=records.filter(({r})=>r.start<=start&&r.end>=end);
-    let labels, mode='',indices=[],kind='EMPTY';
-    if(hits.length){labels=[...new Set(hits.map(({r})=>jw121R3Label(r.activity)))].sort();mode=[...new Set(hits.map(({r})=>r.mode||''))].sort().join('|');indices=hits.map(h=>h.index);kind='ACTIVITY';}
-    else if(records.length&&start==='09:40'&&end==='09:55'){labels=['PEMK'];kind='SCHOOL';}
-    else if(records.length&&start==='09:55'&&end==='10:30'){labels=['Rehat'];kind='SCHOOL';}
+    let labels,role='',mode='',indices=[],kind='EMPTY';
+    if(hits.length){
+     const categories=[...new Set(hits.map(({r})=>jw121R3Label(r.activity)))].sort();
+     labels=subjectPhase?[categories.every(x=>x==='PJ')?'Aktiviti Fizikal':categories.includes('PJ')?'Aktiviti Pembelajaran / Fizikal':'Aktiviti Pembelajaran']:categories;
+     mode=[...new Set(hits.map(({r})=>r.mode||''))].sort().join('|');
+     const responsibilities=[...new Set(hits.map(({r})=>r.mode==='CLASS_TEACHER'||(!subjectPhase&&plan.swap121&&['Rutin Kelas','Perbualan Awal'].includes(jw121R3Label(r.activity)))?'Guru Kelas':r.mode==='NO_RPH'?'':'Guru Subjek'))];
+     role=responsibilities.filter(Boolean).join(' / ');indices=hits.map(h=>h.index);kind='ACTIVITY';
+    }
+    else if(records.length&&start==='09:40'&&end==='09:55'){labels=['PEMK'];role='Guru Subjek';kind='SCHOOL';}
+    else if(records.length&&start==='09:55'&&end==='10:30'){labels=['Rehat'];role=plan.swap121?'Guru Kelas':'';kind='SCHOOL';}
     else if(records.length&&d===0&&start==='07:40'&&end==='08:10'){labels=['Perhimpunan'];kind='SCHOOL';}
     else labels=['—'];
-    // Only merge adjacent cells with identical visible activity/category AND management.
-    const key=JSON.stringify([kind,labels,mode]),last=cells[cells.length-1];
+    const key=JSON.stringify([kind,labels,mode,role]),last=cells[cells.length-1];
     if(last&&last.key===key&&last.end===start){last.end=end;last.span++;last.indices=[...new Set([...last.indices,...indices])];}
-    else cells.push({start,end,labels,mode,indices,kind,key,span:1});
+    else cells.push({start,end,labels,mode,role,indices,kind,key,span:1});
    }
    rows.push({day:JW121R8_DAYS[d],date,cells});
   }
-  models.push({week:Math.round((Date.parse(w)-Date.parse(first||weeks[0]))/604800000)+1,from:w,to:jw121R8Date(w,4),scope:group.name,scopeId:group.id,phase:plan.name,bounds,rows});
+  models.push({week:Math.round((Date.parse(w)-Date.parse(first||weeks[0]))/604800000)+1,from:w,to:jw121R8Date(w,4),scope:'Semua kelas Tahun 1',scopeId:'ALL_YEAR1',phase:plan.name,bounds,rows});
  }
  return models;
 }
@@ -3810,13 +3808,13 @@ function jw121R8Table(doc,m){
  const el=(tag,txt)=>{const e=doc.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
  const table=el('table');table.className='jw121r8-transisi-table';
  const head=table.createTHead().insertRow(),day=el('th','Hari / Tarikh');day.scope='col';head.append(day);
- for(let k=0;k<m.bounds.length-1;k++){const th=el('th',m.bounds[k]+'–'+m.bounds[k+1]);th.scope='col';head.append(th);}
+ for(let k=0;k<m.bounds.length-1;k++){const th=el('th');th.scope='col';th.append(el('span',m.bounds[k]),el('span',m.bounds[k+1]));head.append(th);}
  const body=table.createTBody();
  for(const row of m.rows){
   const tr=body.insertRow(),th=el('th',row.day);th.scope='row';th.append(el('span',jw121R8DateLabel(row.date)));tr.append(th);
   for(const c of row.cells){
    const td=tr.insertCell();td.colSpan=c.span;td.dataset.category=c.labels.join(' / ');td.style.backgroundColor=c.labels.length===1?(JW121R8_COLOURS[c.labels[0]]||'#eaf2f2'):'#f5e9f2';
-   td.textContent=c.labels.join(' / ');td.title=c.start+'–'+c.end;td.setAttribute('aria-label',td.textContent+', '+td.title);
+   td.append(el('div',c.labels.join(' / ')));if(c.role){const duty=el('span',c.role);duty.className='jw121r9-duty';td.append(duty);}td.title=c.start+'–'+c.end;td.setAttribute('aria-label',[c.labels.join(' / '),c.role,td.title].filter(Boolean).join(', '));
   }
  }
  return table;
@@ -3840,7 +3838,7 @@ function jw121R8Print(models){
  .schedule-header{display:grid;grid-template-columns:38mm 1fr 38mm;align-items:center;text-align:center;gap:4mm;border-bottom:1px solid #bdccd2;padding-bottom:3mm}.school-logo{width:36mm;max-height:20mm;object-fit:contain}.schedule-header h1{font-size:17pt;margin:0 0 2mm}.schedule-header p{font-size:10.5pt;margin:1mm 0}.draft-mark{font-size:8pt;text-align:right;color:#52636e}
  .jw121r8-transisi-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:9pt}.jw121r8-transisi-table th,.jw121r8-transisi-table td{border:1px solid #a9bac3;text-align:center;vertical-align:middle;padding:2mm 1mm;overflow-wrap:anywhere;line-height:1.22}
  .jw121r8-transisi-table thead th{background:#173c60;color:white;font-size:8pt;white-space:normal}.jw121r8-transisi-table thead th:first-child{width:24mm}.jw121r8-transisi-table tbody th{background:#e9f1f2;font-size:9.5pt}.jw121r8-transisi-table tbody th span{display:block;font-size:8.5pt;font-weight:normal;margin-top:1mm}.jw121r8-transisi-table td{height:21mm;font-size:9pt;font-weight:700}
- .schedule-footer{margin-top:auto;border-top:1px solid #bdccd2;padding-top:2mm;display:flex;align-items:center;justify-content:space-between;color:#52636e;font-size:8.5pt}.slogan-logo{width:55mm;max-height:15mm;object-fit:contain}
+ .jw121r8-transisi-table thead th span{display:block}.jw121r9-duty{display:block;font-size:7.5pt;font-weight:normal;margin-top:1mm}.schedule-footer{margin-top:auto;border-top:1px solid #bdccd2;padding-top:2mm;display:flex;align-items:center;justify-content:space-between;color:#52636e;font-size:8.5pt}.slogan-logo{width:55mm;max-height:15mm;object-fit:contain}
  @media print{html,body{background:white!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-tools{display:none!important}.schedule-page{width:auto;min-height:191mm;margin:0;padding:0;box-shadow:none;break-after:page;page-break-after:always}.schedule-page:last-child{break-after:auto;page-break-after:auto}}
  `;d.head.append(css);
  const toolbar=el('div',undefined,'print-tools'),btn=el('button','Cetak / Simpan PDF'),notice=el('span','Memuatkan logo sekolah…');btn.disabled=true;toolbar.append(btn,notice);d.body.append(toolbar);
@@ -3869,15 +3867,10 @@ function jw109RenderSpecial(){
  let p;try{p=jw108Plan();}catch(e){return;}
  const staff=JW108.state.staff||[],classes=JW108.state.classes||[];
  const transPlans=p.special.filter(q=>transisiGridEligible121R2(q));
- const firstWeek=jw121R8First(transPlans),available=jw121R8Classes(transPlans);
+ const firstWeek=jw121R8First(transPlans);
  if(JW110_KIND==='TRANSISI'&&transPlans.length){
   const tools=jw109Node('div','jw121r8-print-tools bg-white border rounded-xl p-3');
-  if(available.length){
-   if(JW121R8_CLASS!=='ALL'&&!available.some(c=>c.id===JW121R8_CLASS))JW121R8_CLASS=available[0].id;
-   const label=jw109Node('label','text-sm font-medium','Paparan Fasa Kesediaan '),select=jw109Node('select');
-   select.setAttribute('aria-label','Kelas Fasa Kesediaan');select.append(new Option('Semua kelas','ALL'),...available.map(c=>new Option(c.name,c.id)));select.value=JW121R8_CLASS;select.onchange=()=>{JW121R8_CLASS=select.value;jw109RenderSpecial();};label.append(select);tools.append(label);
-  }
-  tools.append(jw121R8Button('Cetak semua minggu',()=>jw121R8Print(transPlans.flatMap(q=>jw121R8Models(q,JW121R8_CLASS,firstWeek)).sort((a,b)=>a.week-b.week||a.scope.localeCompare(b.scope,'ms')))));
+  tools.append(jw109Node('span','text-sm font-medium','Semua kelas Tahun 1'),jw121R8Button('Cetak semua minggu',()=>jw121R8Print(transPlans.flatMap(q=>jw121R8Models(q,null,firstWeek)).sort((a,b)=>a.week-b.week))));
   host.append(tools);
  }
  if(JW110_KIND==='TRANSISI'&&p.special.filter(q=>q.kind==='TRANSISI'&&q.bank121).length===2){
@@ -3896,7 +3889,7 @@ function jw109RenderSpecial(){
   header.append(jw109Node('h3','font-bold',plan.kind==='TRANSISI'?(plan.bank121?plan.name:'Transisi · Tahun 1'):'Minggu Keceriaan'),jw109Btn('Buang pelan',()=>{if(confirm('Buang pelan ini dari draf?'))jw109Mutate(p=>p.special.splice(i,1));}));card.append(header);
   const meta=jw109Node('div','grid md:grid-cols-3 gap-2');for(const [k,label,type] of [['name','Nama','text'],['from','Tarikh mula','date'],['to','Tarikh tamat','date']])jw109Field(meta,label,type,plan[k],v=>jw109Mutate(p=>p.special[i][k]=v,false));card.append(meta);
   if(plan.bank121){const inf=jw109Node('div','border rounded-lg p-3 space-y-2');inf.append(jw109Node('p','text-sm font-medium',plan.swap121?'Fasa Penyesuaian · Jadual sementara '+plan.swap121.moves.length+' perubahan slot · PEMK kekal':'Fasa Kesediaan · Jadual rasmi · Bank RPH Transisi'),jw109Node('p','text-sm','Tarikh dan aktiviti boleh disunting. Jadual rasmi tidak diubah. Kandungan RPH diurus melalui e-RPH → Bank RPH → Transisi.'));card.append(inf);}
-  if(transisiGridEligible121R2(plan)){card.append(jw121R2Grid(plan,firstWeek,JW121R8_CLASS));const detail=jw109Node('details','space-y-2');detail.append(jw109Node('summary','text-sm font-medium','Sunting blok (lanjutan)'));card.append(detail);card._jw121Detail=detail;}
+  if(transisiGridEligible121R2(plan)){card.append(jw121R2Grid(plan,firstWeek,null));const detail=jw109Node('details','space-y-2');detail.append(jw109Node('summary','text-sm font-medium','Sunting blok (lanjutan)'));card.append(detail);card._jw121Detail=detail;}
   // Legacy expanded transition rows are rendered as one master when all class rows match.
   const trans=plan.kind==='TRANSISI',grouped=new Map();
   plan.rows.forEach((r,j)=>{const k=trans?JSON.stringify([r.date,r.start,r.end,r.theme,r.activity,r.mode]):String(j);const hit=grouped.get(k);if(hit)hit.indices.push(j);else grouped.set(k,{r,indices:[j]});});

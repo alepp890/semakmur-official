@@ -34,8 +34,9 @@ let user=null,auth=null,db=null,roles=[],stop=null,rows=[],report=null,staff=[],
 // tetapi tiada kod yang mencipta objek tersebut. JANGAN bypass pengesahan server.
 let fiStudioMarkAuthReady;
 let r5Epoch=0,r5Watch=0,r5Uid,r5ScheduleReady=false;
+let r121SwapState=null,r121SwapPending=null,r121SwapSeq=0;
 function r5Log(op,source,start){console.info('[RELIEF-PERF-R5]',JSON.stringify({op,source,ms:Math.round(performance.now()-start)}));}
-function r5Clear(){r110Allowed=false;r110State=null;r110Draft=[];r110Leaves=[];++r5Epoch;++r5Watch;if(stop)stop();stop=null;user=null;roles=[];staff=[];report=null;rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;fiStudioRosterPromise=null;staffLoading=false;}
+function r5Clear(){r121SwapClear();r110Allowed=false;r110State=null;r110Draft=[];r110Leaves=[];++r5Epoch;++r5Watch;if(stop)stop();stop=null;user=null;roles=[];staff=[];report=null;rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;fiStudioRosterPromise=null;staffLoading=false;}
 function r5ResponseSource(source,target){try{let w=source;for(let i=0;w&&i<6;i++){if(w===target)return true;const p=w.parent;if(p===w)break;w=p;}}catch(_){}return false;}
 
 let fiStudioRosterPromise=null;
@@ -147,8 +148,8 @@ function listenDate(date){if(!user||auth?.currentUser?.uid!==user.uid)return;con
   $('published').textContent=schedulePublished?'Jadual diterbitkan':'Belum diterbitkan';draw();if(first)r5Log('daily','FIRESTORE_DIRECT',start);fiReliefShellSignal('ready');
  },e=>{if(!current())return;schedulePublished=r5ScheduleReady=false;warn('Gagal membaca jadual Firestore: '+(e.code||e.message),true);rows=[];draw();r5Log('daily','HOLD',start);fiReliefShellSignal('error',e.code||e.message);});
 }
-function currentTab(name){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
- document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==name);}
+function currentTab(name){document.body.classList.toggle('is-swap-tab',name==='swap');document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+ document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==name);if(name==='swap')r121SwapOpen();}
 // V5.1.3: URL tunggal, dikongsi bersama e-Keberadaan.
 // Jangan lagi memuat turun HTML modul lain untuk mencari endpoint.
 async function endpoint(){
@@ -299,6 +300,7 @@ async function start(){const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.p
   try{const [profile,rt]=await Promise.all([fire.getDocFromServer(fire.doc(db,'semakmur_dashboard_fi',u.uid)),fire.getDocFromServer(fire.doc(db,'semakmur_fi_keberadaan_roles',u.uid)).catch(()=>null)]);if(epoch!==r5Epoch||auth.currentUser?.uid!==u.uid)return;if(!profile.exists()||profile.data().active!==true||profile.data().ownerEmail?.toLowerCase()!==u.email.toLowerCase())throw Error('Profil guru tidak aktif.');
    user=u;roles=rt?.exists()&&rt.data().active===true&&rt.data().ownerEmail===u.email&&Array.isArray(rt.data().roles)?rt.data().roles:[];
    $('account').textContent=profile.data().profile?.namaSamaran||u.email;
+   $('tab-swap').hidden=false;
    $('tab-statistik').hidden=!roles.some(r=>['GPK','GB','ADMIN_SISTEM'].includes(r));
    $('tab-makmal').hidden=!roles.includes('ADMIN_SISTEM');
    const job=profile.data().profile?.jawatan||'';r110Allowed=roles.includes('ADMIN_SISTEM')||roles.includes('GB')&&/^(GB|Guru Besar)$/i.test(job)||roles.includes('GPK')&&/^GPK Pentadbiran$/i.test(job);$('tab-tetap').hidden=!r110Allowed;
@@ -312,6 +314,7 @@ async function start(){const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.p
  });
 }
 function init(){if(new URLSearchParams(location.search).get('embed')==='1')document.body.classList.add('is-embed');const today=dateMY();$('view-date').value=today;$('sim-date').value=today;$('stat-month').value=today.slice(0,7);
+ $('r121-swap-date').addEventListener('change',()=>r121SwapLoad(false));$('r121-swap-refresh').addEventListener('click',()=>r121SwapLoad(true));$('r121-swap-scope').addEventListener('change',r121SwapRender);
  document.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click',()=>currentTab(el.dataset.tab)));
  $('view-date').addEventListener('change',()=>{if(user)listenDate($('view-date').value)});
  $('refresh').addEventListener('click',()=>{if(user)listenDate($('view-date').value)});
@@ -1030,3 +1033,54 @@ r110El('propose').onclick=()=>r110Run(async()=>{if(r110Scope!=='RELIEF_TETAP')re
 r110El('add-temp').onclick=()=>r110Run(async()=>{if(r110Scope!=='GURU_SEMENTARA')return;const p=r110Input(),teacherId=r110El('temp').value;if(!teacherId||teacherId===p.originalId)throw Error('Pilih guru sementara yang berbeza.');const x={id:'temp-'+p.leaveId+'-'+teacherId,mode:'TEMP',teacherId,...p};r110Draft=[...r110Draft.filter(y=>y.id!==x.id),x];r110Render();r110Status('Pertukaran ditambah ke draf.');});
 r110El('save').onclick=()=>r110Run(async()=>{if(!r110State)throw Error('Muat draf rasmi dahulu.');r110Adopt(await r110Api('fiJW108Save',{expectedRevision:r110State.revision,scope:r110Scope,rows:r110Draft}));});
 r110El('activate').onclick=()=>r110Run(async()=>{if(!r110State||r110Dirty())throw Error('Simpan versi subtab ini dahulu.');const effective=r110El('effective').value;if(!effective)throw Error('Pilih tarikh kuat kuasa Ahad.');if(!confirm('Aktifkan '+r110El('title').textContent+' sahaja mulai '+effective+'?')){r110Status('Pengaktifan dibatalkan.');return;}r110Adopt(await r110Api('fiJW108Activate',{expectedRevision:r110State.revision,scope:r110Scope,effective}));});
+
+// BB0121-R9 — lazy, read-only projection. Session memory only, no focus/resume
+// polling, no listener or write. Same authenticated bridge as official relief.
+function r121SwapClear(){
+ ++r121SwapSeq;r121SwapState=null;r121SwapPending=null;
+ const tab=$('tab-swap'),host=$('r121-swap-result'),badge=$('r121-swap-badge'),meta=$('r121-swap-meta'),scope=$('r121-swap-scope-label'),date=$('r121-swap-date'),refresh=$('r121-swap-refresh');
+ if(tab){tab.hidden=true;tab.textContent='Smart Time Swap';}if(host)host.replaceChildren();if(badge)badge.hidden=true;if(meta){meta.hidden=true;meta.textContent='';}if(scope)scope.hidden=true;if(date)date.value='';if(refresh)refresh.disabled=false;
+}
+function r121SwapOpen(){
+ if(!user?.uid||auth?.currentUser?.uid!==user.uid)return;
+ // Match the daily relief date when opening. Independent selection within tab.
+ const date=$('r121-swap-date'),daily=$('view-date').value||dateMY();
+ if(!date.value||r121SwapState?.daily!==daily&&r121SwapPending?.daily!==daily)date.value=daily;
+ r121SwapLoad(false);
+}
+function r121SwapNode(tag,txt,cls){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;}
+function r121SwapRender(){
+ const v=r121SwapState?.value;if(!v)return;
+ const host=$('r121-swap-result'),badge=$('r121-swap-badge'),meta=$('r121-swap-meta'),scope=$('r121-swap-scope-label');
+ host.replaceChildren();scope.hidden=!v.manager||v.status!=='AKTIF';badge.hidden=false;meta.hidden=true;
+ const status={AKTIF:'Aktif',TIADA_SWAP:'Tiada swap',SEKOLAH_TUTUP:'Bukan hari sekolah',CORE_BELUM_AKTIF:'CORE belum aktif'}[v.status];
+ badge.className='pill'+(v.status==='CORE_BELUM_AKTIF'?' warn':'');badge.textContent=status;
+ if(v.status!=='AKTIF'){host.append(r121SwapNode('p',v.status==='TIADA_SWAP'?'Tiada Smart Time Swap aktif bagi tarikh ini. Jadual rasmi dan pelarasan lain yang sah kekal digunakan.':v.status==='SEKOLAH_TUTUP'?'Tiada PdPc pada tarikh ini.':'Timetable CORE belum diaktifkan. Hubungi pentadbir.','empty'));return;}
+ meta.hidden=false;meta.textContent=v.phase+' · '+v.from+' – '+v.to+' · Jadual asas '+v.version;
+ const list=v.rows.filter(x=>!v.manager||$('r121-swap-scope').value==='all'||x.mine);
+ if(!list.length){host.append(r121SwapNode('p','Tiada perubahan swap pada '+(v.manager&&$('r121-swap-scope').value==='all'?'jadual sekolah':'jadual anda')+' bagi tarikh ini.','empty'));return;}
+ const wrap=r121SwapNode('div',undefined,'r121-swap-list');
+ const names={BAHARU:'Baharu',DIALIHKAN:'Dialihkan',BERUBAH:'Berubah',PASANGAN_BERUBAH:'Pasangan berubah',TUGAS_REHAT:'Tugas rehat'};
+ const side=(label,x,after)=>{const n=r121SwapNode('div',undefined,'r121-swap-side'+(after?' after':''));n.append(r121SwapNode('small',label));if(!x){n.append(r121SwapNode('strong','—'));return n;}n.append(r121SwapNode('strong',x.subject||'Rehat'));if(x.role)n.append(r121SwapNode('p',x.role));if(v.manager&&Array.isArray(x.teachers))n.append(r121SwapNode('p',x.teachers.join(' / ')));return n;};
+ for(const row of list){const card=r121SwapNode('article',undefined,'r121-swap-card'),top=r121SwapNode('div',undefined,'r121-swap-top'),title=r121SwapNode('div'),compare=r121SwapNode('div',undefined,'r121-swap-compare');title.append(r121SwapNode('strong',row.from+' – '+row.to),r121SwapNode('div',row.className));if(row.activity&&row.change!=='DIALIHKAN')title.append(r121SwapNode('small',row.activity,'sub'));top.append(title,r121SwapNode('span',names[row.change]||'Berubah','pill'+(row.change==='DIALIHKAN'?' warn':'')));compare.append(side('Jadual asal',row.before,false),side('Jadual efektif',row.after,true));card.append(top,compare);wrap.append(card);}
+ host.append(wrap);
+}
+async function r121SwapLoad(force=false){
+ if(!user?.uid||auth?.currentUser?.uid!==user.uid)return;
+ const date=$('r121-swap-date').value,daily=$('view-date').value||dateMY(),uid=user.uid,epoch=r5Epoch;
+ if(r121SwapPending?.date===date&&r121SwapPending.uid===uid)return;
+ if(!force&&r121SwapState?.value.date===date&&r121SwapState.uid===uid&&Date.now()-r121SwapState.at<60000){r121SwapRender();return;}
+ const seq=++r121SwapSeq,host=$('r121-swap-result'),refresh=$('r121-swap-refresh');r121SwapState=null;
+ $('r121-swap-badge').hidden=true;$('r121-swap-meta').hidden=true;$('r121-swap-scope-label').hidden=true;
+ host.replaceChildren(r121SwapNode('p',date?'Menyemak jadual efektif…':'Pilih tarikh.','empty'));
+ if(!date){r121SwapPending=null;refresh.disabled=false;return;}
+ r121SwapPending={date,daily,uid,seq};refresh.disabled=true;
+ const current=()=>seq===r121SwapSeq&&epoch===r5Epoch&&uid===user?.uid&&uid===auth?.currentUser?.uid&&date===$('r121-swap-date').value;
+ try{
+  const value=await api('relief121SwapRead',{date});
+  if(!current())return;
+  if(value.build!=='BB0121-R9'||value.date!==date||!['AKTIF','TIADA_SWAP','SEKOLAH_TUTUP','CORE_BELUM_AKTIF'].includes(value.status)||!Array.isArray(value.rows))throw Error('Respons swap tidak sepadan. Semak versi pemasangan.');
+  r121SwapState={value,uid,at:Date.now(),daily};r121SwapRender();
+ }catch(e){if(current())host.replaceChildren(r121SwapNode('p','Jadual swap belum dapat disahkan. '+(e.message||'Cuba muat semula.'),'notice error'));}
+ finally{if(r121SwapPending?.seq===seq){r121SwapPending=null;refresh.disabled=false;}}
+}

@@ -10,7 +10,14 @@
 <link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
 <link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
 <link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
-</head>
+<style>
+#tab-swap[hidden],#r121-swap-panel[hidden],#r121-swap-panel [hidden]{display:none!important}
+body.is-swap-tab #fi-v66-datebar{display:none!important}
+#r121-swap-panel select{font:inherit;padding:10px 11px;border:1px solid var(--border,#cdd9e7);border-radius:9px;background:var(--surface,#fff);color:inherit}
+.r121-swap-list{display:grid;gap:9px}.r121-swap-card{border:1px solid var(--border,#cdd9e7);border-radius:12px;padding:13px;display:grid;gap:10px}
+.r121-swap-top{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}.r121-swap-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.r121-swap-side{min-width:0;padding:10px;border:1px solid var(--border,#cdd9e7);border-radius:9px;overflow-wrap:anywhere}.r121-swap-side.after{border-left:3px solid #24866e}.r121-swap-side strong,.r121-swap-side small{display:block}.r121-swap-side small{font-size:12px;margin-bottom:5px;color:var(--sub,#52677d)}.r121-swap-side p{margin:4px 0 0;font-size:13px}
+@media(min-width:850px){.r121-swap-card{grid-template-columns:minmax(175px,1fr) minmax(300px,2fr);align-items:center}.r121-swap-top{align-items:flex-start;flex-direction:column}}
+</style></head>
 <body><main class="relief-app" data-fi-layout-root="workspace" id="app">
 <header class="app-head" data-fi-layout-head><div class="fi-ml-title"><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg></span><div><small>SeMAKMUR Digital · Kurikulum</small><h1>Smart e-Relief</h1><p>Jadual harian, tugasan sendiri dan analitik sekolah.</p></div></div><div class="account" data-fi-layout-tools id="account">Menyemak akaun MOE…</div></header>
 <div id="fi-v66-datebar" class="fi-v66-datebar fi-v66-mobile-only">
@@ -19,6 +26,7 @@
 <nav data-fi-layout-tabs class="tabs" aria-label="Bahagian e-Relief">
 <button data-tab="jadual" class="active" type="button">Jadual Relief</button>
 <button data-tab="saya" type="button">Relief Saya</button>
+<button data-tab="swap" id="tab-swap" type="button" hidden>Smart Time Swap</button>
 <button data-tab="statistik" id="tab-statistik" type="button" hidden>Statistik</button>
 <button data-tab="tetap" id="tab-tetap" type="button" hidden>Relief Tetap &amp; Ganti</button>
 <button data-tab="makmal" id="tab-makmal" type="button" hidden>Makmal Admin</button>
@@ -35,6 +43,12 @@
 <section data-panel="saya" hidden><div class="card"><div class="section-head"><h2>Relief Saya</h2><span class="sub" id="my-count">0 tugasan</span></div>
 <div id="my-list"><p class="empty">Semak tugasan untuk tarikh yang dipilih di Jadual Relief.</p></div>
 <p class="muted-note">Pengesahan pelaksanaan selepas tamat waktu ialah pengakuan guru; ia tidak menggantikan semakan pemantauan sekolah.</p></div></section>
+<section data-panel="swap" id="r121-swap-panel" hidden><div class="card">
+<div class="section-head"><h2>Smart Time Swap</h2><span id="r121-swap-badge" class="pill" hidden></span></div>
+<div class="filters" data-fi-layout-filter><label>Tarikh <input type="date" id="r121-swap-date"></label><label id="r121-swap-scope-label" hidden>Paparan <select id="r121-swap-scope"><option value="all">Semua perubahan</option><option value="mine">Jadual saya</option></select></label><button type="button" class="btn muted" id="r121-swap-refresh">Muat Semula</button></div>
+<p class="sub" id="r121-swap-meta" hidden></p><div id="r121-swap-result" aria-live="polite"></div>
+<p class="muted-note">Agihan relief menggunakan jadual efektif selepas swap. Jika seorang guru pasangan masih hadir, kelas diteruskan mengikut ketetapan co-teaching. Pengaktifan versi Transisi kekal dalam Smart Jadual Waktu.</p>
+</div></section>
 <section data-panel="statistik" hidden><div class="card">
 <div class="section-head"><h2>Analitik & Statistik Relief</h2><span class="sub">GPK / GB / Admin</span></div>
 <div class="filters" data-fi-layout-filter><label>Bulan laporan <input type="month" id="stat-month"></label><button class="btn" type="button" id="load-stats">Jana Statistik</button>
@@ -129,4 +143,4 @@
  <div class="filters" data-fi-layout-filter><label>Tarikh kuat kuasa (Ahad)<input type="date" id="r110-effective"></label><button class="btn" id="r110-save" type="button">Simpan Versi</button><button class="btn muted" id="r110-activate" type="button">Aktifkan Set</button></div>
  <p class="muted-note">Cadangan tidak mengubah jadual semasa sehingga diaktifkan. Jika tiada calon, relief harian kekal berjalan.</p>
  </div></section>
-</main><script defer src="Fi-eReliefGuru.js?v=BB0116-R2"></script></body></html>
+</main><script defer src="Fi-eReliefGuru.js?v=BB0121-R9"></script></body></html>
