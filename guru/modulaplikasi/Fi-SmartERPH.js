@@ -1,5 +1,5 @@
 'use strict';
-console.info('[ERPH-PERF-P07] BB0121-R5 Bank Transisi / Smart Resume');
+console.info('[ERPH-PERF-P07] BB0122 Effective Timetable / Bank Transisi');
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),labels={draft:'Draf',submitted:'Dihantar',complete:'Lengkap',approved:'Disahkan',returned:'Dipulangkan',missing:'Belum hantar',locked:'Belum dibuka',ready:'Boleh diisi',late:'Belum hantar · lewat'},fields={objective:'Objektif pembelajaran',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti PdPc',closure:'Rumusan'};
 let clockAnchor=null;
 // BB-0089: foreground-only forms; do not queue speculative reads.
@@ -8,7 +8,7 @@ function clearForms(){formGeneration++;formCache.clear();}
 function formKey(b,purpose){return [weekKey('own'),b.date,b.key,b.version,b.record?.revision||0,purpose,!!b.timing?.canReflect,!!b.timing?.canComplete].join('|');}
 function copyForm(v){return JSON.parse(JSON.stringify(v));}
 function formTTL(v){if(['complete','approved'].includes(v.record?.status))return 180000;if(!v.record&&Array.isArray(v.bank)&&v.bank.length===0)return 120000;return v.timing?.canReflect?15000:120000;}
-function formHit(b,purpose){const k=formKey(b,purpose),v=formCache.get(k);if(!v)return null;if(Date.now()-v.at>formTTL(v.value)){formCache.delete(k);return null;}return copyForm(v.value);}
+function formHit(b,purpose){if(b?.date>=read90Clock().date&&!['complete','approved'].includes(b.record?.status))return null;const k=formKey(b,purpose),v=formCache.get(k);if(!v)return null;if(Date.now()-v.at>formTTL(v.value)){formCache.delete(k);return null;}return copyForm(v.value);}
 function rememberForm(b,purpose,v,gen){if(gen!==formGeneration||!valid()||test||!v||v.lesson?.key!==b.key||v.lesson?.date!==b.date||v.lesson?.version!==b.version||(v.record?.revision||0)!==(b.record?.revision||0))return;const k=formKey(b,purpose);formCache.set(k,{value:copyForm(v),at:Date.now()});while(formCache.size>16)formCache.delete(formCache.keys().next().value);}
 
 // Cache held only in this authenticated iframe/session, never in persistent browser storage.
@@ -46,7 +46,7 @@ async function api(operation,p={}){
  }finally{console.info('[ERPH-API-BB0117-R1]',JSON.stringify({release:'BB0117-R1',engine:'BB0091',source:'BACKEND',operation,...(operation==='erphWeek'?{kind:p.kb107PolicyOnly?'WEEK_POLICY':'WEEK_FULL'}:{}),ok,ms:Date.now()-started}));}
 }
 
-function reset(){window.FiDialogCore?.cancel();r43FooterObserver?.disconnect();r43FooterObserver=null;er110StopPolicyWatch();er110ReadInflight.clear();er110ClearPolicy();er109Notes.clear();er109Pending.clear();er109BankState=null;er121BankState=null;er121BankDay='';er109BankTab='academic';er109PiState=null;er109PiRosterData=null;read90Reset();clearForms();clockAnchor=null;epoch++;runSerial++;busy=false;processClose();unlockControls();attendanceView=null;attendancePick={date:'',classId:''};pick={day:'',key:''};cache.clear();inflight.clear();cacheVersion++;clearPdf();reliefCache.clear();scopeData='';summaryDay='';dirDay='';reviewDay='';reviewFilter='';data=null;lesson=null;bankRows=[];config=null;tab='summary';syncSummaryToolbar();$('view').innerHTML='';}
+function reset(){window.FiDialogCore?.cancel();r43FooterObserver?.disconnect();r43FooterObserver=null;er110StopPolicyWatch();er110ReadInflight.clear();er110ClearPolicy();er109Notes.clear();er109Pending.clear();er109BankState=null;er121BankState=null;er122Stage=null;er121BankDay='';er109BankTab='academic';er109PiState=null;er109PiRosterData=null;read90Reset();clearForms();clockAnchor=null;epoch++;runSerial++;busy=false;processClose();unlockControls();attendanceView=null;attendancePick={date:'',classId:''};pick={day:'',key:''};cache.clear();inflight.clear();cacheVersion++;clearPdf();reliefCache.clear();scopeData='';summaryDay='';dirDay='';reviewDay='';reviewFilter='';data=null;lesson=null;bankRows=[];config=null;tab='summary';syncSummaryToolbar();$('view').innerHTML='';}
 // BB-0090: read from Firebase with the SAME named app/persisted auth as the dashboard.
 // This iframe does not sign in again, read browser token storage, or use service credentials.
 let read90Grant=null,read90Auth=null,read90Bank=new Map(),read90RetryAt=0;
@@ -97,11 +97,13 @@ async function read90WeekQuery(token,signal,g){
 // Only a new, current-week, server-produced grant may restore fast cold boot.
 function er108GrantSafe(g){
  const d=read90Clock().date,v=g?.boot?.weekData;
+ // Mutable timetable must be validated by backend; old grants cannot attest new swaps.
+ if(!Array.isArray(v?.days)||v.days.some(x=>x.date>=d))return false;
  return ['ERPH-BB0108-R3','ERPH-BB0108-R4'].includes(g?.boot?.build)&&g.boot.directWeekSafe===true&&typeof g.boot.operations108==='boolean'&&
   v?.week?.tarikhMula<=d&&d<=v.week?.tarikhTamat&&Array.isArray(v.days)&&v.days.some(x=>x.date===d&&x.status==='SEKOLAH')&&v.days.every(x=>x.status!=='SUMBER BELUM SEDIA'&&!(x.excluded||[]).some(z=>z.mineSlotCount>0)&&Array.isArray(x.lessons)&&x.lessons.every(b=>!b.pra&&!b.special&&!b.coPI&&!(b.teachers?.length===2&&String(b.subjectCode).toUpperCase()==='PI')));
 }
-async function read90Boot(){if(test||!valid())return null;return read90Try('boot',async(token,signal,gen)=>{const g=await read90Index(token,signal,gen,true);if(!er108GrantSafe(g))throw Error('Snapshot belum sedia: '+(!g.boot?.weekData?.days?.some(x=>x.date===read90Clock().date&&x.status==='SEKOLAH')?'NON_SCHOOL_DAY':'WEEK_NOT_DIRECT_SAFE'));if((year&&year!==g.year)||(week&&week!==g.weekId))throw Error('Minggu bukan snapshot semasa.');const v=await read90WeekQuery(token,signal,g),b=copyForm(g.boot);b.weekData=v;b.context.clock=v.clock;b.context.realClock=v.clock;return b;});}
-async function read90WeekCurrent(w,sc){if(test||sc!=='own'||!valid())return null;return read90Try('week',async(token,signal,gen)=>{const g=await read90Index(token,signal,gen,true);if(!er108GrantSafe(g)||g.year!==year||g.weekId!==w)throw Error('Minggu bukan snapshot semasa.');return read90WeekQuery(token,signal,g);});}
+async function read90Boot(){return null; /* BB0122: current week must use authoritative API. */}
+async function read90WeekCurrent(w,sc){return null; /* BB0122: current week must use authoritative API. */}
 async function read90ClassId(id){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(String(id).trim().toUpperCase())));return 'c_'+Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('').slice(0,32);}
 function read90Attendance(b,c,a,classDocId){const key=b.date+'__'+classDocId;if(!c||c.active!==true||c.idKelas!==b.classId||!Array.isArray(c.murid)||!Array.isArray(c.pupilIds)||c.jumlahMurid!==c.murid.length||!c.murid.length||c.murid.length>100)throw Error('Roster cermin belum tersedia.');const pupils=c.murid.map(p=>({id:String(p.idMurid||'').trim(),name:String(p.namaMurid||'').trim()})).sort((x,y)=>x.name.localeCompare(y.name,'ms')),ids=pupils.map(p=>p.id);if(pupils.some(p=>!p.id||!p.name)||new Set(ids).size!==ids.length||JSON.stringify([...ids].sort())!==JSON.stringify([...c.pupilIds].sort()))throw Error('Roster cermin tidak sepadan.');const absent=new Set(Array.isArray(a?.absentIds)?a.absentIds:[]),ok=!!a&&a.key===key&&a.date===b.date&&a.idKelas===b.classId&&a.classDocId===classDocId&&Number.isInteger(a.version)&&a.version>0&&Array.isArray(a.absentIds)&&a.absentIds.length===absent.size&&a.total===pupils.length&&a.present===pupils.length-absent.size&&[...absent].every(x=>ids.includes(x));return {pupils,source:'Firestore Fi · roster cermin (semakan rasmi semasa simpan)',attendance:ok?'DISAHKAN':'BELUM_DISAHKAN_ATAU_ROSTER_BERBEZA',attendanceVersion:ok?a.version:0,attendanceKey:ok?key:'',absent:ok?[...absent]:[]};}
 async function read90Roster(token,signal,b){const id=await read90ClassId(b.classId);const [c,a]=await Promise.all([read90Get(token,'semakmur_fi_kelas',id,signal),read90Get(token,'semakmur_fi_kehadiran_harian',b.date+'__'+id,signal,true)]);return read90Attendance(b,c,a,id);}
@@ -228,7 +230,7 @@ async function writeWithRetry(operation,p){if(operation==='erphSave'&&p.key&&p.a
  processStep(attempt===0?'Mengesahkan dan menyimpan rekod rasmi…':'Mencuba simpan semula ('+(attempt+1)+'/3). Data anda dikekalkan.');
  try{return await api(operation,p);}catch(e){const msg=String(e?.message||e);if(!/^(?:(?:e-RPH:\s*)?ERPH(?:99)?_SIBUK_BELUM_SIMPAN|BB0105_BUDGET_(?:BUSY|CONFLICT)_BELUM_PROSES)(?::|\s|$)/.test(msg)){if(/timeout|tiada respons|belum memberi respons|network|rangkaian|fetch|failed to fetch|gagal.*respons/i.test(msg))throw Error(msg+' Status simpanan belum dapat dipastikan. Gunakan Muat semula untuk semak rekod rasmi sebelum menghantar semula.');throw e;}if(attempt===2)throw Error('Fi-Sync masih sibuk. Tiada simpanan dibuat dalam percubaan ini. Borang dan pilihan refleksi dikekalkan. Cuba lagi selepas proses lain selesai.');processStep('Fi-Sync sedang sibuk. Menunggu giliran simpan ('+(attempt+1)+'/3)…');await new Promise(resolve=>setTimeout(resolve,1500*(attempt+1)));}
  }}
-async function loadBoot(){const ticket=++requestSeq,bootAt=Date.now();return run(async()=>{const sessionEligible=!test&&!year&&!week;let sessionTicket=null,b=null;if(sessionEligible)try{sessionTicket=parent.FiDashboard?.erphSessionTicket?.(uid,window);b=await parent.FiDashboard?.erphSessionRead?.(uid,window);}catch(e){b=null;}const reused=!!b;let bootSource=reused?'SESSION_MEMORY':'';if(!b){b=await read90Boot();bootSource=b?'FIRESTORE_DIRECT':'BACKEND';if(!b)b=await api('erphBoot',{...(year?{year}:{}),includeWeek:true,weekId:week,viewScope:'own',fastOwn:!test,fastSnapshot:!test,...(!test?{deferPolicy117:true}:{})});}if(/^GURU\s+PRA\s*SEKOLAH$/i.test(b?.context?.viewer?.category||'')&&!['ERPH-BB0108','ERPH-BB0108-R3','ERPH-BB0108-R4'].includes(b?.build))b=await api('erphBoot',{...(year?{year}:{}),includeWeek:true,weekId:week,viewScope:'own',fastOwn:true,fastSnapshot:false});if(b?.weekData?.readSource!=='FIRESTORE_DIRECT'&&!reused&&bootSource==='FIRESTORE_DIRECT')bootSource='BACKEND';if(ticket!==requestSeq||!valid())return;if(sessionEligible&&!reused&&b?.directWeekSafe===true&&sessionTicket!==null&&sessionTicket!==undefined)try{parent.FiDashboard?.erphSessionRemember?.(uid,window,b,sessionTicket);}catch(e){/* optional RAM cache must never block boot */}boot=b;er110StartPolicyWatch();year=b.year;const current=b.weeks.find(w=>w.tarikhMula<=b.context.clock.date&&b.context.clock.date<=w.tarikhTamat);week=b.weeks.some(w=>w.idTakwim===week)?week:(current||b.weeks.find(w=>w.tarikhMula>b.context.clock.date)||b.weeks.at(-1))?.idTakwim||'';if(b.selectedWeek!==undefined)week=b.selectedWeek;header();if(b.weekData){if(b.weekData.viewScope!=='own')throw Error('Backend BB-0081 belum tersedia.');adoptWeek(b.weekData,'own');if(reused){const hit=cache.get(weekKey('own'));if(hit)hit.at=Date.now()-120000;}summaryDay=summaryDefault();render();console.info('[ERPH-BOOT-BB0117-R1]',JSON.stringify({source:bootSource,weekSource:b.weekData.readSource||bootSource,policyDeferred:b.weekData.policyDeferred117===true,ms:Date.now()-bootAt}));}else if(b.weekError){data=null;render();status(b.weekError,'error');}else await loadWeek();const resume=pendingView;pendingView=null;if(resume&&test&&data){if(resume.tab==='fill'&&resume.lessonKey&&lookup(resume.lessonKey)&&allowOpen(lookup(resume.lessonKey))){await openLesson(resume.lessonKey);restoreTestDraft(resume.draft);}else if(resume.tab==='attendance'){tab='attendance';attendancePick=resume.attendancePick;render();if(attendancePick.classId)await attendanceLoad();}}});}
+async function loadBoot(){const ticket=++requestSeq,bootAt=Date.now();return run(async()=>{const sessionEligible=!test&&!year&&!week;let sessionTicket=null,b=null;if(sessionEligible)try{sessionTicket=parent.FiDashboard?.erphSessionTicket?.(uid,window);b=await parent.FiDashboard?.erphSessionRead?.(uid,window);}catch(e){b=null;}if(b?.weekData?.days?.some(d=>d.date>=read90Clock().date))b=null;const reused=!!b;let bootSource=reused?'SESSION_MEMORY':'';if(!b){b=await read90Boot();bootSource=b?'FIRESTORE_DIRECT':'BACKEND';if(!b)b=await api('erphBoot',{...(year?{year}:{}),includeWeek:true,weekId:week,viewScope:'own',fastOwn:!test,fastSnapshot:!test,...(!test?{deferPolicy117:true}:{})});}if(/^GURU\s+PRA\s*SEKOLAH$/i.test(b?.context?.viewer?.category||'')&&!['ERPH-BB0108','ERPH-BB0108-R3','ERPH-BB0108-R4'].includes(b?.build))b=await api('erphBoot',{...(year?{year}:{}),includeWeek:true,weekId:week,viewScope:'own',fastOwn:true,fastSnapshot:false});if(b?.weekData?.readSource!=='FIRESTORE_DIRECT'&&!reused&&bootSource==='FIRESTORE_DIRECT')bootSource='BACKEND';if(ticket!==requestSeq||!valid())return;if(sessionEligible&&!reused&&b?.directWeekSafe===true&&sessionTicket!==null&&sessionTicket!==undefined)try{parent.FiDashboard?.erphSessionRemember?.(uid,window,b,sessionTicket);}catch(e){/* optional RAM cache must never block boot */}boot=b;er110StartPolicyWatch();year=b.year;const current=b.weeks.find(w=>w.tarikhMula<=b.context.clock.date&&b.context.clock.date<=w.tarikhTamat);week=b.weeks.some(w=>w.idTakwim===week)?week:(current||b.weeks.find(w=>w.tarikhMula>b.context.clock.date)||b.weeks.at(-1))?.idTakwim||'';if(b.selectedWeek!==undefined)week=b.selectedWeek;header();if(b.weekData){if(b.weekData.viewScope!=='own')throw Error('Backend BB-0081 belum tersedia.');adoptWeek(b.weekData,'own');if(reused){const hit=cache.get(weekKey('own'));if(hit)hit.at=Date.now()-120000;}summaryDay=summaryDefault();render();console.info('[ERPH-BOOT-BB0117-R1]',JSON.stringify({source:bootSource,weekSource:b.weekData.readSource||bootSource,policyDeferred:b.weekData.policyDeferred117===true,ms:Date.now()-bootAt}));}else if(b.weekError){data=null;render();status(b.weekError,'error');}else await loadWeek();const resume=pendingView;pendingView=null;if(resume&&test&&data){if(resume.tab==='fill'&&resume.lessonKey&&lookup(resume.lessonKey)&&allowOpen(lookup(resume.lessonKey))){await openLesson(resume.lessonKey);restoreTestDraft(resume.draft);}else if(resume.tab==='attendance'){tab='attendance';attendancePick=resume.attendancePick;render();if(attendancePick.classId)await attendanceLoad();}}});}
 function header(){const c=boot.context;const h=$('fi-ml-erph-context');if(h)h.textContent='Sesi '+year+' · '+String(c.role||'Guru').toUpperCase()+' · '+(c.test?'Mod ujian':'Rasmi');const years=[...new Set([String(Number(c.clock.date.slice(0,4))-1),c.clock.date.slice(0,4),String(Number(c.clock.date.slice(0,4))+1),year])].sort();$('year').innerHTML=years.map(y=>opt(y,y,year)).join('');$('week').innerHTML=boot.weeks.map(w=>opt(w.idTakwim,'Minggu '+w.mingguKe,week)).join('')||opt('','Tiada minggu rasmi','');$('identity').textContent=c.viewer.name+' · '+c.role.toUpperCase()+' · '+fmtDate(c.clock.date)+(c.test?' '+c.clock.time:'');$('test').hidden=!c.realAdmin||!!test;$('testbar').hidden=!c.test;$('testbar').textContent=c.test?'UJIAN · '+c.role.toUpperCase()+' | '+fmtDate(c.clock.date)+' '+c.clock.time+' · Data rasmi; kehadiran/RPH ujian terasing':'';renderTestControls();tabs();}
 function tabs(){const t=[['summary','Ringkasan'],['fill','Isi RPH'],['directory','Direktori'],['relief','Relief']];if(boot.context.test)t.push(['attendance','Kehadiran ujian']);if(boot.context.gpk||boot.context.gb||boot.context.admin)t.push(['review','Semakan']);if(boot.context.admin&&!boot.context.test)t.push(['bank','Bank RPH']);if(!test&&(boot.context.admin||boot.context.gb||boot.context.gpk||(data?.days||[]).some(d=>d.lessons?.some(b=>b.coPI||String(b.subjectCode).toUpperCase()==='PI'&&b.teachers?.length>1))))t.push(['settings','Tetapan']);const visible=r42Mobile()&&!test?t.filter(([id])=>['summary','fill','relief','review'].includes(id)):t;$('tabs').innerHTML=visible.map(([id,n])=>'<button data-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+n+'</button>').join('');}
 function adoptWeek(r,sc=readScope(),fresh=true,notify=true){
@@ -388,7 +390,7 @@ function r42Status(b,review=false){
  return tag(r.status);
 }
 function r42CardRows(d,ls,review=false){
- return '<section class="panel schedule-panel"><div class="panel-head schedule-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="schedule-count">'+ls.length+' sesi</span></div>'+preschoolNote(d)+(ls.length?ls.map(b=>'<article class="r42-session"><div class="r42-session-detail"><span class="schedule-time">'+esc(b.start+' – '+b.end)+'</span><b>'+esc(b.className)+'</b><span class="schedule-subject">'+esc(b.subjectName)+'</span>'+(!review&&er108AutoReason(b)&&!er107Exempt(b)?'<span class="schedule-subject">'+esc(er108AutoReason(b))+'</span>':'')+(review?'<span class="schedule-subject">'+esc(b.teacherNames.join(' / '))+'</span>':'')+'</div><div class="r42-session-action">'+r42Status(b,review)+(review&&b.kb107Primary==='EXEMPT'?'':rowActions(b))+'</div></article>').join(''):'<div class="schedule-empty muted">Tiada PdPc dalam skop paparan.</div>')+'</section>';
+ return '<section class="panel schedule-panel"><div class="panel-head schedule-head"><h3>'+esc(dayLabel(d.date))+'</h3><span class="schedule-count">'+ls.length+' sesi</span></div>'+preschoolNote(d)+(ls.length?ls.map(b=>'<article class="r42-session"><div class="r42-session-detail"><span class="schedule-time">'+esc(b.start+' – '+b.end)+'</span><b>'+esc(b.className)+'</b><span class="schedule-subject">'+esc(b.subjectName)+(b.temporarySwap?' · Jadual swap':'')+'</span>'+(!review&&er108AutoReason(b)&&!er107Exempt(b)?'<span class="schedule-subject">'+esc(er108AutoReason(b))+'</span>':'')+(review?'<span class="schedule-subject">'+esc(b.teacherNames.join(' / '))+'</span>':'')+'</div><div class="r42-session-action">'+r42Status(b,review)+(review&&b.kb107Primary==='EXEMPT'?'':rowActions(b))+'</div></article>').join(''):'<div class="schedule-empty muted">Tiada PdPc dalam skop paparan.</div>')+'</section>';
 }
 function summaryScheduleHtml(d,ls){
  if(r42Mobile()&&!test)return r42CardRows(d,ls);
@@ -501,7 +503,7 @@ function p07Timing(b,now){const t=copyForm(b.timing||{});if(!Number.isFinite(now
 function p07Clock(maxAge=180000){const n=clockAnchor?.server+Date.now()-clockAnchor?.local;return Number.isFinite(n)&&Date.now()>=clockAnchor.local&&Date.now()-clockAnchor.local<=maxAge? n:NaN;}
 function p07RecordOK(r,b,g){return !!r&&r.scope==='official'&&r.id===b.key&&r.year===g.year&&r.weekId===g.weekId&&r.teacherWeekKeys?.includes(g.teacherWeekKey)&&p07SameLesson(r.lesson,b,g.staffId)&&['draft','submitted','returned'].includes(r.status)&&Number.isInteger(r.revision)&&r.revision>0&&r.revision===b.record?.revision&&r.status===b.record?.status&&r.bank&&Array.isArray(r.bank.sp)&&Array.isArray(r.bank.variants)&&r.content&&(!r.reflection||Object.keys(r.reflection).length===0);}
 function p07BankOK(x,b,model){return !!x&&typeof x.id==='string'&&x.id.length>0&&Number.isInteger(x.revision)&&x.revision>0&&x.subjectId===b.subjectId&&x.classYear===b.classYear&&x.model===model&&typeof x.topic==='string'&&Array.isArray(x.sp)&&x.sp.length>0&&Array.isArray(x.variants)&&x.variants.length>0;}
-async function p07DirectPlan(b,purpose='planning'){if(boot?.operations108&&!boot?.directWeekSafe||b?.pra||b?.special||b?.coPI||b?.teachers?.length===2&&String(b.subjectCode).toUpperCase()==='PI')return null;
+async function p07DirectPlan(b,purpose='planning'){if(b?.date>=read90Clock().date)return null;if(boot?.operations108&&!boot?.directWeekSafe||b?.pra||b?.special||b?.coPI||b?.teachers?.length===2&&String(b.subjectCode).toUpperCase()==='PI')return null;
  try{if(new URLSearchParams(parent.location.search).get('p07off')==='1')return null;}catch(e){/* existing same-origin access gate remains mandatory */}
  if(test||!valid()||scopeData!=='own'||data?.viewScope!=='own'||!b?.mine||!b.timing?.canSubmit||['approved','complete'].includes(b.record?.status)||!Number.isFinite(p07Clock()))return null;
  if(boot?.operations108&&!er110PolicyFresh(er107Policies.get(data)))return null;
@@ -797,6 +799,7 @@ document.addEventListener('click',async e=>{if(busy||window.FiDialogCore?.active
  if(act==='bankSub'){if(!['academic','pra','remedial','transisi'].includes(a))return;er109BankTab=a;renderBank();if(a==='pra')run(er109BankLoad);if(a==='transisi')run(er121BankLoad);return;}
  if(act==='transBankLoad'){run(er121BankLoad);return;}
  if(act==='transBankImport'){run(er121BankImport);return;}
+ if(act==='transBankHistory'){run(er122BankRecall);return;}
  if(act==='transBankExport'){try{er121BankExport();}catch(err){status(err.message,'error');}return;}
  if(act==='transBankEdit'){er121BankEditor(Number(a));return;}
  if(act==='transBankSave'){run(()=>er121BankSaveEdit(Number(a)));return;}
@@ -1003,7 +1006,7 @@ async function er109SuggestNote(x){
 
 // Bank: academic interface remains exactly the original; Pra imports separate versions.
 let er109BankTab='academic',er109BankState=null,er109PiState=null,er109PiRosterData=null;
-function er109BankTabs(){return '<nav class="er121-bank-tabs" role="tablist" aria-label="Kategori Bank RPH" data-fi-layout-tabs>'+[['academic','Akademik'],['pra','Prasekolah'],['remedial','Pemulihan'],['transisi','Transisi']].map(([k,n])=>'<button type="button" role="tab" aria-selected="'+(er109BankTab===k)+'" class="'+(er109BankTab===k?'active':'')+'" data-action="bankSub:'+k+'">'+n+'</button>').join('')+'</nav>';}
+function er109BankTabs(){return '<nav class="er121-bank-tabs" role="tablist" aria-label="Kategori Bank RPH" data-fi-layout-tabs>'+[['academic','Akademik'],['transisi','Transisi'],['pra','Prasekolah'],['remedial','Pemulihan']].map(([k,n])=>'<button type="button" role="tab" aria-selected="'+(er109BankTab===k)+'" class="'+(er109BankTab===k?'active':'')+'" data-action="bankSub:'+k+'">'+n+'</button>').join('')+'</nav>';}
 function renderBank(){
  if(er109BankTab==='transisi'){render121Bank();return;}
  if(er109BankTab==='academic'){renderAcademicBank();$('view').insertAdjacentHTML('afterbegin',er109BankTabs());return;}
@@ -1269,7 +1272,10 @@ function r42MaybeEnrich(x){
 
 // BB0121-R4 | Bank Transisi: server-managed content, authoring only on desktop.
 // Persist through the existing authorised ERPH bridge; no browser storage.
-let er121BankState=null,er121BankDay='';
+let er121BankState=null,er121BankDay='',er122Stage=null;
+function er122BankRead(r){if(r?.build!=='BB0122'||!Number.isSafeInteger(r.revision))throw Error('Backend BB0122 belum aktif.');er122Stage=r;return {revision:r.revision,rows:(r.payload?.phases||[]).flatMap(p=>p.rows.map(a=>({...a,phase:p.phaseId}))) };}
+async function er122BankWrite(payload){er121BankState=er122BankRead(await api('erphBankSave',{transisiBank:true,stage122:{op:'SAVE',expectedRevision:er122Stage.revision,payload}}));if(!er121BankState.rows.some(r=>r.date===er121BankDay))er121BankDay=er121BankState.rows[0]?.date||'';renderBank();status('Versi bank disimpan. Versi aktif kekal.','info');}
+
 const er121Fields={objective:'Objektif',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti',closure:'Penutup'};
 function er121BankAllowed(){return valid()&&boot?.context?.admin&&!test&&!boot.context.test&&!r42Mobile();}
 function er121BankKey(r){return JSON.stringify(r.bankScope==='SUBJECT'?[r.date,r.start,r.end,r.theme,r.activity]:[r.date,r.start,r.end]);}
@@ -1280,18 +1286,18 @@ function er121BankAssertResponse(r){
 }
 async function er121BankLoad(){
  if(!er121BankAllowed())throw Error('Akses Bank Transisi tidak dibenarkan.');
- er121BankState=er121BankAssertResponse(await api('erphBank',{transisiBank:true}));
+ er121BankState=er122BankRead(await api('erphBank',{transisiBank:true,stage122:{op:'GET'}}));
  if(!er121BankState.rows.some(r=>r.date===er121BankDay))er121BankDay=er121BankState.rows[0]?.date||'';
  if(tab==='bank'&&er109BankTab==='transisi')renderBank();
 }
 function render121Bank(){
  const d=er121BankState;
- let h=er109BankTabs()+'<section class="panel er121-bank-panel"><div class="panel-head"><div><h2>Bank RPH Transisi</h2><p class="muted">Kandungan mengikut blok draf Jadual Khas. Simpan dahulu, kemudian aktifkan versi Transisi di Jadual Waktu.</p></div>'+button('Muat semula','transBankLoad')+'</div>';
+ let h=er109BankTabs()+'<section class="panel er121-bank-panel"><div class="panel-head"><div><h2>Bank RPH Transisi</h2><p class="muted">Import Bank RPH BB0122, kemudian aktifkan ketiga-tiga versi di Jadual Waktu.</p></div>'+button('Muat semula','transBankLoad')+'</div>';
  if(!er121BankAllowed()){$('view').innerHTML=h+'<p class="muted">Akses pentadbir dalam mod rasmi diperlukan.</p></section>';return;}
  if(!d){$('view').innerHTML=h+'<div class="empty">Muatkan draf Transisi.</div></section>';return;}
- if(!d.rows.length){$('view').innerHTML=h+'<div class="empty">Belum ada draf Transisi. Import dan simpan Jadual Khas terlebih dahulu.</div></section>';return;}
+ 
  const dates=[...new Set(d.rows.map(r=>r.date))],filled=d.rows.filter(r=>r.content&&!r.conflict).length;
- h+='<div class="er121-bank-tools"><label for="er121BankDay">Tarikh <select id="er121BankDay">'+dates.map(v=>opt(v,dayLabel(v),er121BankDay)).join('')+'</select></label><span class="muted">'+filled+' / '+d.rows.length+' blok berkandungan</span><div class="er121-bank-file"><label class="er121-file-label" for="er121BankFile">Bank JSON</label><input id="er121BankFile" type="file" accept=".json,application/json">'+button('Import bank','transBankImport','primary')+button('Eksport JSON','transBankExport')+'</div></div>';
+ h+='<div class="er121-bank-tools"><label for="er121BankDay">Tarikh <select id="er121BankDay">'+dates.map(v=>opt(v,dayLabel(v),er121BankDay)).join('')+'</select></label><span class="muted">'+filled+' / '+d.rows.length+' blok berkandungan</span><div class="er121-bank-file"><label class="er121-file-label" for="er121BankFile">Bank JSON</label><input id="er121BankFile" type="file" accept=".json,application/json">'+button('Import bank','transBankImport','primary')+button('Eksport JSON','transBankExport')+'</div></div><div class="er121-bank-tools"><label>Sejarah versi <select id="er122BankHistory">'+(er122Stage?.history||[]).map(x=>opt(x.digest,x.at.slice(0,16)+' · '+x.packageId,er122Stage.digest)).join('')+'</select></label>'+button('Panggil semula','transBankHistory')+'</div>';
  h+='<div class="table"><table><thead><tr><th>Masa</th><th>Aktiviti / Tema</th><th>Kandungan</th><th>Tindakan</th></tr></thead><tbody>'+d.rows.map((r,i)=>r.date!==er121BankDay?'':'<tr><td class="nowrap">'+esc(r.start+' – '+r.end)+'</td><td><b>'+esc(r.activity)+'</b><div class="muted">'+esc(r.theme)+'</div><small>'+esc(r.phase)+(r.classIds?.length?' · '+esc(r.classIds.join(', ')):'')+'</small></td><td>'+ (r.conflict?'<span class="warn">Blok bercanggah</span>':r.content?'Lengkap':'Belum diisi')+'</td><td>'+(r.conflict?'Betulkan Jadual Khas':button(r.content?'Lihat / Edit':'Isi','transBankEdit:'+i))+'</td></tr>').join('')+'</tbody></table></div></section>';
  $('view').innerHTML=h;
 }
@@ -1305,7 +1311,7 @@ async function er121BankSaveEdit(i){
  const r=er121BankState?.rows[i];if(!r||r.conflict)throw Error('Blok draf tidak sah.');
  const content=Object.fromEntries(Object.keys(er121Fields).map(k=>[k,$('er121Field-'+k)?.value.trim()||'']));
  if(Object.values(content).some(v=>!v||v.length>800))throw Error('Lengkapkan semua medan (maksimum 800 aksara setiap medan).');
- await er121BankCommit([er121BankProjection({...r,content})]);$('dialog').close();
+ if(!er122Stage?.payload)throw Error('Import bank dahulu.');const p=structuredClone(er122Stage.payload);for(const phase of p.phases)for(const a of phase.rows)if(a.activityId===r.activityId)a.content=content;await er122BankWrite(p);$('dialog').close();
 }
 async function er121BankCommit(rows){
  if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan draf Transisi dahulu.');
@@ -1326,17 +1332,16 @@ function er121BankPrepareImport(source,state){
   return er121BankProjection(r);
  });
 }
+async function er122BankRecall(){if(!er121BankAllowed()||!er122Stage)throw Error('Muatkan draf dahulu.');const digest=$('er122BankHistory')?.value;if(!digest||digest===er122Stage.digest)return;if(!await r43Confirm('Panggil semula draf bank? Versi aktif kekal.'))return;er121BankState=er122BankRead(await api('erphBankSave',{transisiBank:true,stage122:{op:'RECALL',expectedRevision:er122Stage.revision,digest}}));er121BankDay=er121BankState.rows[0]?.date||'';renderBank();}
 async function er121BankImport(){
  if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan draf Transisi terlebih dahulu.');
  const f=$('er121BankFile')?.files?.[0];if(!f||f.size>450000)throw Error('Pilih Bank RPH Transisi JSON (maksimum 450 KB).');
- const rows=er121BankPrepareImport(JSON.parse(await f.text()),er121BankState);
- if(!await r43Confirm('Import '+rows.length+' blok bank ke draf Transisi? Kandungan blok sepadan akan diganti; versi aktif dan rekod RPH tidak berubah.'))return;
- await er121BankCommit(rows);
+ const p=JSON.parse(await f.text());if(p.schema!==2||p.part!=='BANK_RPH')throw Error('Pilih JSON Bank RPH BB0122.');if(!await r43Confirm('Simpan versi bank baharu? Versi aktif dan rekod RPH kekal.'))return;await er122BankWrite(p);
 }
 function er121BankExport(){
  if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan draf Transisi dahulu.');
  const rows=er121BankState.rows.filter(r=>r.content&&!r.conflict).map(er121BankProjection);
  if(!rows.length)throw Error('Tiada kandungan bank untuk dieksport.');
- const url=URL.createObjectURL(new Blob([JSON.stringify({schema:1,status:'DRAF_SEKOLAH',rows},null,2)],{type:'application/json'})),a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([JSON.stringify(er122Stage.payload,null,2)],{type:'application/json'})),a=document.createElement('a');
  a.href=url;a.download='Bank_RPH_Transisi_Draf.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

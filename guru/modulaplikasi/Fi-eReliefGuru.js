@@ -1052,7 +1052,7 @@ function r121SwapNode(tag,txt,cls){const n=document.createElement(tag);if(txt!==
 function r121SwapRender(){
  const v=r121SwapState?.value;if(!v)return;
  const host=$('r121-swap-result'),badge=$('r121-swap-badge'),meta=$('r121-swap-meta'),scope=$('r121-swap-scope-label');
- host.replaceChildren();scope.hidden=!v.manager||v.status!=='AKTIF';badge.hidden=false;meta.hidden=true;
+ host.replaceChildren();r122Controls(host,v);scope.hidden=!v.manager||v.status!=='AKTIF';badge.hidden=false;meta.hidden=true;
  const status={AKTIF:'Aktif',TIADA_SWAP:'Tiada swap',SEKOLAH_TUTUP:'Bukan hari sekolah',CORE_BELUM_AKTIF:'CORE belum aktif'}[v.status];
  badge.className='pill'+(v.status==='CORE_BELUM_AKTIF'?' warn':'');badge.textContent=status;
  if(v.status!=='AKTIF'){host.append(r121SwapNode('p',v.status==='TIADA_SWAP'?'Tiada Smart Time Swap aktif bagi tarikh ini. Jadual rasmi dan pelarasan lain yang sah kekal digunakan.':v.status==='SEKOLAH_TUTUP'?'Tiada PdPc pada tarikh ini.':'Timetable CORE belum diaktifkan. Hubungi pentadbir.','empty'));return;}
@@ -1079,8 +1079,43 @@ async function r121SwapLoad(force=false){
  try{
   const value=await api('relief121SwapRead',{date});
   if(!current())return;
-  if(value.build!=='BB0121-R9'||value.date!==date||!['AKTIF','TIADA_SWAP','SEKOLAH_TUTUP','CORE_BELUM_AKTIF'].includes(value.status)||!Array.isArray(value.rows))throw Error('Respons swap tidak sepadan. Semak versi pemasangan.');
+  if(value.build!=='BB0122'||value.date!==date||!['AKTIF','TIADA_SWAP','SEKOLAH_TUTUP','CORE_BELUM_AKTIF'].includes(value.status)||!Array.isArray(value.rows))throw Error('Respons swap tidak sepadan. Semak versi pemasangan.');
   r121SwapState={value,uid,at:Date.now(),daily};r121SwapRender();
  }catch(e){if(current())host.replaceChildren(r121SwapNode('p','Jadual swap belum dapat disahkan. '+(e.message||'Cuba muat semula.'),'notice error'));}
  finally{if(r121SwapPending?.seq===seq){r121SwapPending=null;refresh.disabled=false;}}
+}
+
+// BB0122: lazy-loaded, scoped workflow; no extra queries during boot.
+function r122Controls(host,v){
+ const nav=r121SwapNode('div',undefined,'r121-swap-top'),pane=r121SwapNode('div',undefined,'r121-swap-card');
+ host.append(nav,pane);
+ const uid=user?.uid,epoch=r5Epoch,date=v.date;
+ const active=()=>uid===user?.uid&&epoch===r5Epoch&&pane.isConnected&&date===$('r121-swap-date').value;
+ const btn=(label,action,container=nav)=>{const b=r121SwapNode('button',label,'btn secondary');b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await action();}catch(e){if(active())pane.append(r121SwapNode('p',e.message||'Tindakan belum disahkan. Muat semula.','notice error'));}finally{b.disabled=false;}};container.append(b);return b;};
+ const call=async(op,extra={})=>{const r=await api('relief122Swap',{op,...extra});if(!active())throw Error('Paparan berubah.');if(r.build!=='BB0122')throw Error('Backend BB0122 belum aktif.');return r;};
+ const desc=b=>b.date+' · '+b.start+'–'+b.end+' · '+b.className+' · '+b.subject+' · '+b.teacherName;
+ const render=state=>{if(!active())return;pane.replaceChildren(r121SwapNode('h3','Pertukaran sukarela'));
+  const statuses={PENDING:'Menunggu persetujuan',AGREED:'Dipersetujui',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'};
+  for(const r of state.rows){const card=r121SwapNode('div',undefined,'r121-swap-card');card.append(r121SwapNode('strong',statuses[r.status]||r.status),r121SwapNode('p',desc(r.a)),r121SwapNode('p',desc(r.b)),r121SwapNode('small',r.locked?'Jadual dikunci':'Kunci: '+new Date(r.lockAt).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})));
+   const action=op=>async()=>{if(!confirm('Sahkan tindakan pertukaran?'))return;render(await call(op,{date:r.a.date,id:r.id,expectedRevision:state.revision}));r121SwapState.at=0;};
+   if(!r.locked&&r.status==='PENDING'&&!r.proposer){btn('Setuju',action('ACCEPT'),card);btn('Tolak',action('REJECT'),card);}
+   if(!r.locked&&['PENDING','AGREED'].includes(r.status))btn('Batal',action('CANCEL'),card);pane.append(card);
+  }
+  if(!state.rows.length)pane.append(r121SwapNode('p','Tiada permohonan minggu ini.'));
+  btn('Pilih sesi untuk bertukar',async()=>{const x=await call('OPTIONS',{date});pane.replaceChildren(r121SwapNode('h3','Pilih sesi sendiri'));
+   const select=(rows,container)=>{const s=document.createElement('select');for(const row of rows){const o=document.createElement('option');o.value=row.id;o.textContent=desc(row);s.append(o);}container.append(s);return s;};
+   if(!x.own.length){pane.append(r121SwapNode('p','Tiada blok layak pada tarikh ini.'));return;}const own=select(x.own,pane),otherDate=document.createElement('input');otherDate.type='date';otherDate.value=date;pane.append(otherDate);
+   btn('Cari pasangan blok',async()=>{const y=await call('OPTIONS',{date,ownId:own.value,otherDate:otherDate.value});const target=otherDate.value,source=own.value;const result=r121SwapNode('div');pane.append(result);if(!y.other.length){result.append(r121SwapNode('p','Tiada blok sepadan.'));return;}const other=select(y.other,result);btn('Hantar permohonan',async()=>{if(!confirm('Hantar kepada guru pasangan?'))return;render(await call('PROPOSE',{date,otherDate:target,ownId:source,otherId:other.value,expectedRevision:y.revision,requestId:crypto.randomUUID()}));},result);},pane);
+  },pane);
+ };
+ btn('Pertukaran sukarela',async()=>render(await call('LIST',{date})));
+ if(v.manager){
+  const group=state=>{pane.replaceChildren(r121SwapNode('h3','Swap berkelompok'),r121SwapNode('p',state.payload?'Versi '+state.revision+' · '+state.payload.packageId+' · '+state.payload.phases.reduce((n,p)=>n+p.swap121.moves.length,0)+' pindaan slot':'Belum ada JSON swap.'));const f=document.createElement('input');f.type='file';f.accept='.json,application/json';pane.append(f);
+   btn('Import & simpan versi',async()=>{const file=f.files?.[0];if(!file||file.size>450000)throw Error('Pilih JSON swap (maksimum 450 KB).');const p=JSON.parse(await file.text());if(!confirm('Simpan versi swap sebagai draf?'))return;group(await call('STAGE_SAVE',{payload:p,expectedRevision:state.revision}));},pane);
+   if(state.payload)btn('Eksport JSON',async()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(state.payload,null,2)],{type:'application/json'}));a.href=url;a.download='SeMAKMUR_Transisi_2027_TimeSwap.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},pane);
+   const h=r121SwapNode('details');h.append(r121SwapNode('summary','Sejarah versi'));for(const row of state.history||[])btn(row.at+' · '+row.packageId,async()=>{if(confirm('Panggil semula versi draf ini?'))group(await call('STAGE_RECALL',{digest:row.digest,expectedRevision:state.revision}));},h);pane.append(h,r121SwapNode('small','Aktifkan set lengkap melalui Jadual Waktu → Jadual Khas → Transisi.'));
+  };
+  btn('Swap berkelompok',async()=>group(await call('STAGE_GET')));
+  btn('Tetapan kunci',async()=>{const s=await call('POLICY_GET');pane.replaceChildren(r121SwapNode('h3','Masa kunci sehari sebelum sesi terawal'));const t=document.createElement('input');t.type='time';t.value=s.time;pane.append(t);btn('Simpan',async()=>{const r=await call('POLICY_SAVE',{time:t.value,expectedRevision:s.revision});pane.append(r121SwapNode('p','Disimpan: '+r.time));},pane);});
+ }
 }
