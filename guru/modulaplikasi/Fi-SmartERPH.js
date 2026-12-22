@@ -1,5 +1,5 @@
 'use strict';
-console.info('[ERPH-PERF-P07] BB0122 Effective Timetable / Bank Transisi');
+console.info('[ERPH-PERF-P07] BB0122-R1 Transisi Version Management');
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),labels={draft:'Draf',submitted:'Dihantar',complete:'Lengkap',approved:'Disahkan',returned:'Dipulangkan',missing:'Belum hantar',locked:'Belum dibuka',ready:'Boleh diisi',late:'Belum hantar · lewat'},fields={objective:'Objektif pembelajaran',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti PdPc',closure:'Rumusan'};
 let clockAnchor=null;
 // BB-0089: foreground-only forms; do not queue speculative reads.
@@ -46,7 +46,7 @@ async function api(operation,p={}){
  }finally{console.info('[ERPH-API-BB0117-R1]',JSON.stringify({release:'BB0117-R1',engine:'BB0091',source:'BACKEND',operation,...(operation==='erphWeek'?{kind:p.kb107PolicyOnly?'WEEK_POLICY':'WEEK_FULL'}:{}),ok,ms:Date.now()-started}));}
 }
 
-function reset(){window.FiDialogCore?.cancel();r43FooterObserver?.disconnect();r43FooterObserver=null;er110StopPolicyWatch();er110ReadInflight.clear();er110ClearPolicy();er109Notes.clear();er109Pending.clear();er109BankState=null;er121BankState=null;er122Stage=null;er121BankDay='';er109BankTab='academic';er109PiState=null;er109PiRosterData=null;read90Reset();clearForms();clockAnchor=null;epoch++;runSerial++;busy=false;processClose();unlockControls();attendanceView=null;attendancePick={date:'',classId:''};pick={day:'',key:''};cache.clear();inflight.clear();cacheVersion++;clearPdf();reliefCache.clear();scopeData='';summaryDay='';dirDay='';reviewDay='';reviewFilter='';data=null;lesson=null;bankRows=[];config=null;tab='summary';syncSummaryToolbar();$('view').innerHTML='';}
+function reset(){window.FiDialogCore?.cancel();r43FooterObserver?.disconnect();r43FooterObserver=null;er110StopPolicyWatch();er110ReadInflight.clear();er110ClearPolicy();er109Notes.clear();er109Pending.clear();er109BankState=null;er121BankState=null;er122Stage=null;er122Pending=null;er122BankName='';er122ScheduleId='';er122BankTab='edit';er121BankDay='';er109BankTab='academic';er109PiState=null;er109PiRosterData=null;read90Reset();clearForms();clockAnchor=null;epoch++;runSerial++;busy=false;processClose();unlockControls();attendanceView=null;attendancePick={date:'',classId:''};pick={day:'',key:''};cache.clear();inflight.clear();cacheVersion++;clearPdf();reliefCache.clear();scopeData='';summaryDay='';dirDay='';reviewDay='';reviewFilter='';data=null;lesson=null;bankRows=[];config=null;tab='summary';syncSummaryToolbar();$('view').innerHTML='';}
 // BB-0090: read from Firebase with the SAME named app/persisted auth as the dashboard.
 // This iframe does not sign in again, read browser token storage, or use service credentials.
 let read90Grant=null,read90Auth=null,read90Bank=new Map(),read90RetryAt=0;
@@ -784,7 +784,7 @@ function renderAttendance(){
 function attendanceCounts(){const els=[...document.querySelectorAll('[data-att-id]')],n=$('attendanceCounts');if(n)n.textContent='Hadir '+els.filter(e=>e.value==='present').length+' · Tidak hadir '+els.filter(e=>e.value==='absent').length+' · Belum ditanda '+els.filter(e=>!e.value).length;}
 async function attendanceLoad(){attendanceView=await api('erphTestAttendance',{date:attendancePick.date,classId:attendancePick.classId});renderAttendance();}
 async function attendanceSave(action){const a=attendanceView;if(!a?.canEdit)throw Error('Kehadiran ujian belum boleh diisi.');const els=[...document.querySelectorAll('[data-att-id]')];if(action==='override'&&els.some(e=>!['present','absent'].includes(e.value)))throw Error('Tandakan semua murid terlebih dahulu.');attendanceView=await api('erphTestAttendanceSave',{date:a.date,classId:a.classId,expectedRevision:a.revision,action,pupilIds:els.map(e=>e.dataset.attId),absent:els.filter(e=>e.value==='absent').map(e=>e.dataset.attId),confirm:true});cache.clear();renderAttendance();status(action==='override'?'Kehadiran ujian disimpan. Refleksi dalam run ini menggunakan rekod ujian.':'Kehadiran rasmi kembali menjadi sumber.','info');}
-document.addEventListener('change',async e=>{if(busy||window.FiDialogCore?.active())return;const el=e.target;if(['testRole','testStaff','testClockMode','testDate','testTime'].includes(el.id)){applyTestChange(el);return;}if(el.id==='attendanceDate'||el.id==='attendanceClass'){if(busy)return;if(el.id==='attendanceDate'){attendancePick.date=el.value;attendancePick.classId='';}else attendancePick.classId=el.value;attendanceView=null;renderAttendance();run(attendanceLoad);return;}if(el.dataset.attId!==undefined){attendanceCounts();return;}if(el.id==='er121BankDay'){er121BankDay=el.value;renderBank();return;}if(el.id==='bankSubject'||el.id==='bankYear'){bankRows=[];bank91Selection=null;bankList();return;}if(el.id==='year'){if(busy){el.value=year;return;}const nextYear=el.value;if(lesson&&!await fillMayLeave()){el.value=year;return;}year=nextYear;week='';pendingView=null;reset();loadBoot();}else if(el.id==='week'){if(busy){el.value=week;return;}changeWeek(el.value);}else if(el.id==='summaryDay'){summaryDay=el.value;render();}else if(el.id==='reviewDay'){reviewDay=el.value;}else if(el.id==='pickDay'){changeFillDay(el);}else if(el.id==='pickSlot'){changeFillSlot(el);}else if(el.id==='reviewFilter'){reviewFilter=el.value;render();}else if(el.id==='topic'&&lesson?.editable){const b=lesson.bank.find(x=>x.id===el.value);if(b?.id===lesson.selected?.id)return;if(fillRefSignature(lesson.reflection)!=='{}'&&!await r43Confirm('Tukar tajuk RPH? Refleksi bagi standard yang berbeza perlu diisi semula.')){el.value=lesson.selected?.id||'';return;}lesson.selected=b||null;lesson.content=b?{...b.variants[0]}:{};lesson.reflection={};renderLesson();}else if(el.id==='variant'&&el.value!==''&&lesson?.editable){lesson.content={...lesson.selected.variants[Number(el.value)]};if(canEditReflection())lesson.reflection=readReflection();renderLesson();}else if(el.dataset.refpick!==undefined&&el.value&&canEditReflection()){const i=Number(el.dataset.refpick),v=refState(i);v[el.dataset.group].push(el.value);v.confirm=false;$('refpanel-'+i).innerHTML=refPanel(i);}else if(el.dataset.confirm!==undefined&&canEditReflection()){const i=Number(el.dataset.confirm);refState(i).confirm=el.checked;refreshRefBalance(i);}});
+document.addEventListener('change',async e=>{if(busy||window.FiDialogCore?.active())return;const el=e.target;if(['testRole','testStaff','testClockMode','testDate','testTime'].includes(el.id)){applyTestChange(el);return;}if(el.id==='attendanceDate'||el.id==='attendanceClass'){if(busy)return;if(el.id==='attendanceDate'){attendancePick.date=el.value;attendancePick.classId='';}else attendancePick.classId=el.value;attendanceView=null;renderAttendance();run(attendanceLoad);return;}if(el.dataset.attId!==undefined){attendanceCounts();return;}if(el.id==='er122Schedule'){er122ScheduleId=el.value;return;}if(el.id==='er122BankName'){er122BankName=el.value;return;}if(el.id==='er121BankDay'){er121BankDay=el.value;renderBank();return;}if(el.id==='bankSubject'||el.id==='bankYear'){bankRows=[];bank91Selection=null;bankList();return;}if(el.id==='year'){if(busy){el.value=year;return;}const nextYear=el.value;if(lesson&&!await fillMayLeave()){el.value=year;return;}year=nextYear;week='';pendingView=null;reset();loadBoot();}else if(el.id==='week'){if(busy){el.value=week;return;}changeWeek(el.value);}else if(el.id==='summaryDay'){summaryDay=el.value;render();}else if(el.id==='reviewDay'){reviewDay=el.value;}else if(el.id==='pickDay'){changeFillDay(el);}else if(el.id==='pickSlot'){changeFillSlot(el);}else if(el.id==='reviewFilter'){reviewFilter=el.value;render();}else if(el.id==='topic'&&lesson?.editable){const b=lesson.bank.find(x=>x.id===el.value);if(b?.id===lesson.selected?.id)return;if(fillRefSignature(lesson.reflection)!=='{}'&&!await r43Confirm('Tukar tajuk RPH? Refleksi bagi standard yang berbeza perlu diisi semula.')){el.value=lesson.selected?.id||'';return;}lesson.selected=b||null;lesson.content=b?{...b.variants[0]}:{};lesson.reflection={};renderLesson();}else if(el.id==='variant'&&el.value!==''&&lesson?.editable){lesson.content={...lesson.selected.variants[Number(el.value)]};if(canEditReflection())lesson.reflection=readReflection();renderLesson();}else if(el.dataset.refpick!==undefined&&el.value&&canEditReflection()){const i=Number(el.dataset.refpick),v=refState(i);v[el.dataset.group].push(el.value);v.confirm=false;$('refpanel-'+i).innerHTML=refPanel(i);}else if(el.dataset.confirm!==undefined&&canEditReflection()){const i=Number(el.dataset.confirm);refState(i).confirm=el.checked;refreshRefBalance(i);}});
 $('refresh').onclick=()=>{er110ClearPolicy();if(lesson?.p07State==='PENDING'&&(!r42Mobile()||lesson.r42EnrichStarted))return;return run(async()=>{parent.FiDashboard?.erphSessionClear?.(uid,window);const oldBankSelection=bank91Selection;read90Reset();clearForms();const old=lesson?.lesson?.key;if(old&&lookup(old)&&allowOpen(lookup(old))){await openLesson(old,lesson.reflectionOnly===true,true,true);return;}if(tab==='relief'){await loadRelief(true);return;}if(tab==='bank'&&er109BankTab==='transisi'){await er121BankLoad();return;}if(tab==='bank'&&er109BankTab==='pra'){await er109BankLoad();return;}if(tab==='bank'&&er109BankTab==='remedial'){renderBank();return;}if(tab==='bank'){await load91Bank(!!oldBankSelection?.includeInactive,true);return;}if(tab==='settings'){await p04Settings();return;}await loadWeek(true);if(tab==='directory'&&dirDay){await selectDaily(dirDay);return;}if(tab==='attendance'&&attendancePick.classId)await attendanceLoad();});};$('test').onclick=showTest;
 document.addEventListener('click',async e=>{if(busy||window.FiDialogCore?.active()){e.preventDefault?.();return;}const el=e.target.closest('button');if(!el||el.classList.contains('close'))return;if(el.dataset.tab){if(busy||tab===el.dataset.tab)return;switchTab(el.dataset.tab);return;}const [act,a,b,c]=String(el.dataset.action||'').split(':');if(!act)return;
  if(act==='r4WizardPrev'||act==='r4WizardNext'||act==='r4WizardLast'){
@@ -798,6 +798,9 @@ document.addEventListener('click',async e=>{if(busy||window.FiDialogCore?.active
  if(act==='r4PiView'){run(er110PiView);return;}
  if(act==='bankSub'){if(!['academic','pra','remedial','transisi'].includes(a))return;er109BankTab=a;renderBank();if(a==='pra')run(er109BankLoad);if(a==='transisi')run(er121BankLoad);return;}
  if(act==='transBankLoad'){run(er121BankLoad);return;}
+ if(act==='transBankTab'){if(['edit','history'].includes(a)){if($('er122BankName'))er122BankName=$('er122BankName').value.trim();if($('er122Schedule'))er122ScheduleId=$('er122Schedule').value;er122BankTab=a;renderBank();}return;}
+ if(act==='transBankCommit'){run(er122BankCommit);return;}
+ if(act==='transBankArchive'){run(er122BankArchive);return;}
  if(act==='transBankImport'){run(er121BankImport);return;}
  if(act==='transBankHistory'){run(er122BankRecall);return;}
  if(act==='transBankExport'){try{er121BankExport();}catch(err){status(err.message,'error');}return;}
@@ -1272,10 +1275,31 @@ function r42MaybeEnrich(x){
 
 // BB0121-R4 | Bank Transisi: server-managed content, authoring only on desktop.
 // Persist through the existing authorised ERPH bridge; no browser storage.
-let er121BankState=null,er121BankDay='',er122Stage=null;
-function er122BankRead(r){if(r?.build!=='BB0122'||!Number.isSafeInteger(r.revision))throw Error('Backend BB0122 belum aktif.');er122Stage=r;return {revision:r.revision,rows:(r.payload?.phases||[]).flatMap(p=>p.rows.map(a=>({...a,phase:p.phaseId}))) };}
-async function er122BankWrite(payload){er121BankState=er122BankRead(await api('erphBankSave',{transisiBank:true,stage122:{op:'SAVE',expectedRevision:er122Stage.revision,payload}}));if(!er121BankState.rows.some(r=>r.date===er121BankDay))er121BankDay=er121BankState.rows[0]?.date||'';renderBank();status('Versi bank disimpan. Versi aktif kekal.','info');}
-
+let er121BankState=null,er121BankDay='',er122Stage=null,er122BankTab='edit',er122Pending=null,er122BankName='',er122ScheduleId='';
+function er122BankRead(r){
+ if(r?.release!=='BB0122-R1'||!Number.isSafeInteger(r.revision))throw Error('Backend BB0122-R1 belum aktif.');
+ const old=er122Stage;er122Stage={...r,schedules:r.schedules||old?.schedules||[],activations:r.activations||old?.activations||null};
+ return {revision:r.revision,rows:(r.payload?.phases||[]).flatMap(p=>p.rows.map(a=>({...a,phase:p.phaseId})))};
+}
+function er122BankMeta(){return er122Stage?.history?.find(x=>x.digest===er122Stage.digest);}
+function er122Selection(){
+ if($('er122BankName'))er122BankName=$('er122BankName').value.trim();
+ if($('er122Schedule'))er122ScheduleId=$('er122Schedule').value;
+ if(er122BankName.length<2||er122BankName.length>100)throw Error('Masukkan nama versi bank (2–100 aksara).');
+ if(!er122ScheduleId)throw Error('Pilih versi Jadual Transisi yang telah disimpan.');
+}
+async function er122BankWrite(payload){
+ er122Selection();const name=er122BankName,scheduleDigest=er122ScheduleId;
+ try{
+  const r=await api('erphBankSave',{transisiBank:true,stage122:{op:'SAVE',expectedRevision:er122Stage.revision,payload,name,scheduleDigest,compact:true}});
+  er121BankState=er122BankRead({...r,payload});er122Pending=null;
+ }catch(e){
+  if(/respons|network|rangkaian|rekod sebelum|timeout/i.test(String(e.message||e)))throw Error('Status simpanan belum pasti. Muat semula dan semak sejarah versi. Jika belum tersimpan, cuba simpan semula dengan nama dan jadual rujukan yang sama.');
+  throw e;
+ }
+ if(!er121BankState.rows.some(r=>r.date===er121BankDay))er121BankDay=er121BankState.rows[0]?.date||'';
+ renderBank();status('Versi bank disimpan. Versi aktif kekal.','info');
+}
 const er121Fields={objective:'Objektif',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti',closure:'Penutup'};
 function er121BankAllowed(){return valid()&&boot?.context?.admin&&!test&&!boot.context.test&&!r42Mobile();}
 function er121BankKey(r){return JSON.stringify(r.bankScope==='SUBJECT'?[r.date,r.start,r.end,r.theme,r.activity]:[r.date,r.start,r.end]);}
@@ -1287,17 +1311,24 @@ function er121BankAssertResponse(r){
 async function er121BankLoad(){
  if(!er121BankAllowed())throw Error('Akses Bank Transisi tidak dibenarkan.');
  er121BankState=er122BankRead(await api('erphBank',{transisiBank:true,stage122:{op:'GET'}}));
+ er122Pending=null;const m=er122BankMeta();er122BankName=m?.name||'';er122ScheduleId=m?.scheduleDigest||'';
  if(!er121BankState.rows.some(r=>r.date===er121BankDay))er121BankDay=er121BankState.rows[0]?.date||'';
  if(tab==='bank'&&er109BankTab==='transisi')renderBank();
 }
 function render121Bank(){
  const d=er121BankState;
- let h=er109BankTabs()+'<section class="panel er121-bank-panel"><div class="panel-head"><div><h2>Bank RPH Transisi</h2><p class="muted">Import Bank RPH BB0122, kemudian aktifkan ketiga-tiga versi di Jadual Waktu.</p></div>'+button('Muat semula','transBankLoad')+'</div>';
+ let h=er109BankTabs()+'<section class="panel er121-bank-panel"><div class="panel-head"><div><h2>Bank RPH Transisi</h2></div>'+button('Muat semula','transBankLoad')+'</div>';
  if(!er121BankAllowed()){$('view').innerHTML=h+'<p class="muted">Akses pentadbir dalam mod rasmi diperlukan.</p></section>';return;}
- if(!d){$('view').innerHTML=h+'<div class="empty">Muatkan draf Transisi.</div></section>';return;}
- 
- const dates=[...new Set(d.rows.map(r=>r.date))],filled=d.rows.filter(r=>r.content&&!r.conflict).length;
- h+='<div class="er121-bank-tools"><label for="er121BankDay">Tarikh <select id="er121BankDay">'+dates.map(v=>opt(v,dayLabel(v),er121BankDay)).join('')+'</select></label><span class="muted">'+filled+' / '+d.rows.length+' blok berkandungan</span><div class="er121-bank-file"><label class="er121-file-label" for="er121BankFile">Bank JSON</label><input id="er121BankFile" type="file" accept=".json,application/json">'+button('Import bank','transBankImport','primary')+button('Eksport JSON','transBankExport')+'</div></div><div class="er121-bank-tools"><label>Sejarah versi <select id="er122BankHistory">'+(er122Stage?.history||[]).map(x=>opt(x.digest,x.at.slice(0,16)+' · '+x.packageId,er122Stage.digest)).join('')+'</select></label>'+button('Panggil semula','transBankHistory')+'</div>';
+ if(!d){$('view').innerHTML=h+'<div class="empty">Muatkan versi Transisi.</div></section>';return;}
+ h+='<div class="er121-bank-tools er122-tabs">'+button('Pengurusan Bank RPH','transBankTab:edit',er122BankTab==='edit'?'primary':'')+button('Sejarah & Panggil Semula','transBankTab:history',er122BankTab==='history'?'primary':'')+'</div>';
+ if(er122BankTab==='history'){
+  h+='<div class="er121-bank-tools"><label>Sejarah versi <select id="er122BankHistory">'+(er122Stage?.history||[]).map(x=>opt(x.digest,(x.name||x.packageId)+' · '+x.at.slice(0,10),er122Stage.digest)).join('')+'</select></label>'+button('Panggil Semula','transBankHistory')+button('Muat arkib','transBankArchive')+'</div><div class="table"><table><thead><tr><th>Nama versi</th><th>Tarikh simpan</th><th>Jadual rujukan</th></tr></thead><tbody>'+er122Stage.history.map(x=>'<tr><td>'+esc(x.name||x.packageId)+'</td><td>'+esc(x.at.slice(0,10))+'</td><td>'+esc(er122Stage.schedules.find(v=>v.digest===x.scheduleDigest)?.name||'Versi lama — pilih rujukan sebelum simpan')+'</td></tr>').join('')+'</tbody></table></div>';
+  $('view').innerHTML=h+'</section>';return;
+ }
+ const dates=[...new Set(d.rows.map(r=>r.date))],filled=d.rows.filter(r=>r.content&&!r.conflict).length,m=er122BankMeta(),act=er122Stage.activations,current=act?.current?.refs?.BANK_RPH,upcoming=act?.upcoming||[];
+ h+='<div class="er121-bank-tools"><span>Aktif: '+esc(current?.name?(current.name+(act.current.programStatus==='TAMAT'?' · Tamat':act.current.programStatus==='MENUNGGU_PROGRAM'?' · Menunggu program':'')):(act?.current?.legacy?'Jadual lama':'Tiada'))+'</span><span>Akan datang: '+esc(upcoming.map(x=>x.refs?.BANK_RPH?.name?x.refs.BANK_RPH.name+' · '+x.effective:'').filter(Boolean).join(' | ')||'Tiada')+'</span></div>';
+ h+='<div class="er121-bank-tools"><label>Jadual Transisi Rujukan <select id="er122Schedule"><option value="">Pilih jadual tersimpan</option>'+er122Stage.schedules.map(x=>opt(x.digest,(x.name||x.packageId)+' · '+(x.from||x.at.slice(0,10)),er122ScheduleId)).join('')+'</select></label><label>Nama versi bank <input id="er122BankName" maxlength="100" value="'+esc(er122BankName)+'" placeholder="Nama bank"></label></div>';
+ h+='<div class="er121-bank-tools"><label for="er121BankDay">Tarikh <select id="er121BankDay">'+dates.map(v=>opt(v,dayLabel(v),er121BankDay)).join('')+'</select></label><span class="muted">'+filled+' / '+d.rows.length+' blok berkandungan</span><div class="er121-bank-file"><input id="er121BankFile" type="file" accept=".json,application/json">'+button('Pratonton JSON','transBankImport')+button('Simpan Versi','transBankCommit','primary')+button('Eksport JSON','transBankExport')+'</div></div><p class="muted">'+esc(er122Pending?'Pratonton belum disimpan.':m?.scheduleDigest?'Versi disimpan dan dipautkan. Pengaktifan mengikut jadual Transisi.':'Pilih jadual rujukan; keserasian diperiksa semasa simpan.')+'</p>';
  h+='<div class="table"><table><thead><tr><th>Masa</th><th>Aktiviti / Tema</th><th>Kandungan</th><th>Tindakan</th></tr></thead><tbody>'+d.rows.map((r,i)=>r.date!==er121BankDay?'':'<tr><td class="nowrap">'+esc(r.start+' – '+r.end)+'</td><td><b>'+esc(r.activity)+'</b><div class="muted">'+esc(r.theme)+'</div><small>'+esc(r.phase)+(r.classIds?.length?' · '+esc(r.classIds.join(', ')):'')+'</small></td><td>'+ (r.conflict?'<span class="warn">Blok bercanggah</span>':r.content?'Lengkap':'Belum diisi')+'</td><td>'+(r.conflict?'Betulkan Jadual Khas':button(r.content?'Lihat / Edit':'Isi','transBankEdit:'+i))+'</td></tr>').join('')+'</tbody></table></div></section>';
  $('view').innerHTML=h;
 }
@@ -1311,7 +1342,7 @@ async function er121BankSaveEdit(i){
  const r=er121BankState?.rows[i];if(!r||r.conflict)throw Error('Blok draf tidak sah.');
  const content=Object.fromEntries(Object.keys(er121Fields).map(k=>[k,$('er121Field-'+k)?.value.trim()||'']));
  if(Object.values(content).some(v=>!v||v.length>800))throw Error('Lengkapkan semua medan (maksimum 800 aksara setiap medan).');
- if(!er122Stage?.payload)throw Error('Import bank dahulu.');const p=structuredClone(er122Stage.payload);for(const phase of p.phases)for(const a of phase.rows)if(a.activityId===r.activityId)a.content=content;await er122BankWrite(p);$('dialog').close();
+ if(!er122Pending&&!er122Stage?.payload)throw Error('Import bank dahulu.');const p=structuredClone(er122Pending||er122Stage.payload);for(const phase of p.phases)for(const a of phase.rows)if(a.activityId===r.activityId)a.content=content;await er122BankWrite(p);$('dialog').close();
 }
 async function er121BankCommit(rows){
  if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan draf Transisi dahulu.');
@@ -1332,16 +1363,27 @@ function er121BankPrepareImport(source,state){
   return er121BankProjection(r);
  });
 }
-async function er122BankRecall(){if(!er121BankAllowed()||!er122Stage)throw Error('Muatkan draf dahulu.');const digest=$('er122BankHistory')?.value;if(!digest||digest===er122Stage.digest)return;if(!await r43Confirm('Panggil semula draf bank? Versi aktif kekal.'))return;er121BankState=er122BankRead(await api('erphBankSave',{transisiBank:true,stage122:{op:'RECALL',expectedRevision:er122Stage.revision,digest}}));er121BankDay=er121BankState.rows[0]?.date||'';renderBank();}
-async function er121BankImport(){
- if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan draf Transisi terlebih dahulu.');
- const f=$('er121BankFile')?.files?.[0];if(!f||f.size>450000)throw Error('Pilih Bank RPH Transisi JSON (maksimum 450 KB).');
- const p=JSON.parse(await f.text());if(p.schema!==2||p.part!=='BANK_RPH')throw Error('Pilih JSON Bank RPH BB0122.');if(!await r43Confirm('Simpan versi bank baharu? Versi aktif dan rekod RPH kekal.'))return;await er122BankWrite(p);
+async function er122BankRecall(){if(!er121BankAllowed()||!er122Stage)throw Error('Muatkan versi dahulu.');const digest=$('er122BankHistory')?.value;if(!digest)return;
+ if(!await r43Confirm('Panggil semula versi bank? Jadual aktif kekal.'))return;
+ er121BankState=er122BankRead(await api('erphBank',{transisiBank:true,stage122:{op:'GET',digest}}));er122Pending=null;
+ const m=er122BankMeta();er122BankName=m?.name||'';er122ScheduleId=m?.scheduleDigest||'';er121BankDay=er121BankState.rows[0]?.date||'';er122BankTab='edit';renderBank();
 }
+async function er121BankImport(){
+ if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan versi Transisi terlebih dahulu.');
+ const f=$('er121BankFile')?.files?.[0];if(!f||f.size>450000)throw Error('Pilih Bank RPH Transisi JSON (maksimum 450 KB).');
+ const p=JSON.parse(await f.text());if(p.schema!==2||p.part!=='BANK_RPH'||!Array.isArray(p.phases)||p.phases.some(x=>!Array.isArray(x.rows)))throw Error('Pilih JSON Bank RPH BB0122.');
+ er122ScheduleId=$('er122Schedule')?.value||'';er122BankName=$('er122BankName')?.value.trim()||f.name.replace(/\.json$/i,'').slice(0,100);
+ er122Pending=p;er121BankState={revision:er122Stage.revision,rows:p.phases.flatMap(q=>q.rows.map(r=>({...r,phase:q.phaseId})))};er121BankDay=er121BankState.rows[0]?.date||'';renderBank();
+}
+async function er122BankCommit(){
+ if(!er121BankAllowed()||!er122Stage)throw Error('Muatkan versi dahulu.');const p=er122Pending||er122Stage.payload;if(!p)throw Error('Pratonton Bank JSON dahulu.');
+ er122Selection();if(!await r43Confirm('Simpan versi '+er122BankName+'? Versi aktif dan rekod RPH kekal.'))return;await er122BankWrite(p);
+}
+async function er122BankArchive(){const r=await api('erphBank',{transisiBank:true,stage122:{op:'GET',archive:true,catalogOnly:true}});er122Stage={...er122Stage,history:r.history,schedules:r.schedules||er122Stage.schedules,activations:r.activations||er122Stage.activations};renderBank();}
 function er121BankExport(){
  if(!er121BankAllowed()||!er121BankState)throw Error('Muatkan draf Transisi dahulu.');
  const rows=er121BankState.rows.filter(r=>r.content&&!r.conflict).map(er121BankProjection);
  if(!rows.length)throw Error('Tiada kandungan bank untuk dieksport.');
- const url=URL.createObjectURL(new Blob([JSON.stringify(er122Stage.payload,null,2)],{type:'application/json'})),a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([JSON.stringify(er122Pending||er122Stage.payload,null,2)],{type:'application/json'})),a=document.createElement('a');
  a.href=url;a.download='Bank_RPH_Transisi_Draf.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
