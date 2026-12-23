@@ -1,5 +1,5 @@
 'use strict';
-console.info('[ERPH-PERF-R25] BB0124-R2.7 Prepared Lesson Planning');
+console.info('[ERPH-PERF-R25] BB0124-R2.8 Prepared Lesson Planning');
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),labels={draft:'Draf',submitted:'Dihantar',complete:'Lengkap',approved:'Disahkan',returned:'Dipulangkan',missing:'Belum hantar',locked:'Belum dibuka',ready:'Boleh diisi',late:'Belum hantar · lewat'},fields={objective:'Objektif pembelajaran',success:'Kriteria kejayaan',induction:'Set induksi',activities:'Aktiviti PdPc',closure:'Rumusan'};
 let clockAnchor=null;
 const sim123Page=new URLSearchParams(location.search).get('sim123')==='1';
@@ -74,7 +74,7 @@ function read90Decode(v){if(!v||Object.hasOwn(v,'nullValue'))return null;if(Obje
 function read90Fields(fields){return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,read90Decode(v)]));}
 async function read90Fetch(token,path,signal,body,missing=false){const res=await fetch(read90Base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',signal,...(body?{body:JSON.stringify(body)}:{})});if(missing&&res.status===404)return null;if(!res.ok)throw Error('Firestore read HTTP '+res.status);return res.json();}
 async function read90Get(token,col,id,signal,missing=false){const raw=await read90Fetch(token,'/'+encodeURIComponent(col)+'/'+encodeURIComponent(id),signal,null,missing);return raw?read90Fields(raw.fields):null;}
-async function read90Query(token,query,signal){const raw=await read90Fetch(token,':runQuery',signal,{structuredQuery:query});if(!Array.isArray(raw))throw Error('Respons query tidak sah.');const rows=raw.filter(x=>x.document).map(x=>read90Fields(x.document.fields));const clockMs=Date.parse(raw.find(x=>x.readTime)?.readTime||'');return {rows,clockMs};}
+async function read90Query(token,query,signal){const raw=await read90Fetch(token,':runQuery',signal,{structuredQuery:query});if(!Array.isArray(raw))throw Error('Respons query tidak sah.');const bankQuery=query.from?.length===1&&query.from[0].collectionId==='semakmur_erph_bank';const rows=raw.filter(x=>x.document).map(x=>{const r=read90Fields(x.document.fields);if(bankQuery&&(!/^[A-Za-z0-9_-]{8,120}$/.test(r.id||'')||x.document.name!== 'projects/semakmur-official/databases/(default)/documents/semakmur_erph_bank/'+r.id))throw Error('ID dokumen bank tidak sepadan.');return r;});const clockMs=Date.parse(raw.find(x=>x.readTime)?.readTime||'');return {rows,clockMs};}
 // Strict deadline for read-only operations. Abort network on deadline; no write is attempted here.
 async function read90Try(label,fn){
  if(test||!valid()||typeof AbortController==='undefined'||parent.SeMAKMURFirebasePilotConfig?.projectId!=='semakmur-official')return null;
@@ -681,7 +681,7 @@ async function p07Enrich(x){
  finally{console.info('[ERPH-PERF-P07]',JSON.stringify({op:'attendance-enrichment',result:outcome,ms:Date.now()-at}));}
 }
 
-// BB0124-R2.7: projected academic planning. Reuse R2.4's in-flight sharing,
+// BB0124-R2.8: projected academic planning. Reuse R2.4's in-flight sharing,
 // but no speculative erphLesson, no personal form cache and no background confirmation call.
 const r25Reads=new Map();
 function r25Context(){return JSON.stringify([uid,epoch,year,week,cacheVersion,er110PolicyGeneration,boot?.context?.viewer?.id]);}
@@ -842,6 +842,7 @@ function applySaved(r){
  clearPdf();return matched;
 }
 async function save(action){
+ if(lesson?.r28BankRejected)throw Error('Bank RPH perlu dibaca semula. Kandungan dikekalkan; buka semula sesi dan pilih bank terkini sebelum menyimpan.');
  if(lesson?.r25Plan&&(!['draft','submit'].includes(action)||!r25SaveOK(lesson)))throw Error('Muat semula RPH untuk semakan rasmi. Kandungan dikekalkan; tiada simpanan dibuat.');
  const x=lesson;if(x?.lesson?.pra){await er108SavePra(action);return;}if(action==='notConducted'){await er108SaveNoPdpc(x);return;}if(x?.r6Until&&Date.now()>=x.r6Until)throw Error('Akses kehadiran tamat. Semak kehadiran terkini sebelum simpan.');if(x?.p07State&&!(['draft','submit'].includes(action)&&!x.r6Held&&!x.reflectionOnly&&x.timing?.canSubmit&&x.p07GrantUntil>Date.now())&&!p07CanSave(x,action,p07Clock(1200000))){if(x.p07State==='PENDING')throw Error('Pengesahan kehadiran sedang berjalan. Kandungan dikekalkan.');await openLesson(x.lesson.key,false,true,true);if($('status').className!=='error')status('Semak semula borang sebelum menghantar. Tiada simpanan dibuat.','info');return;}
  if(er108Mode(x)&&['complete','reflectionDraft','rebaseRoster'].includes(action))throw Error('Gunakan Hantar PdPc tidak dilaksanakan atau semak status.');
@@ -1157,8 +1158,19 @@ async function er109ReceiptRead(p,ctx,backend=false){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
  try{const token=await read90Token(ctx.gen),r=await read90Get(token,'semakmur_erph_records',p.key,controller.signal,true);return validProof(r);}catch(e){return null;}finally{clearTimeout(timer);}
 }
+function er28BankRejected(msg){return /^e-RPH:\s*(?:Bank RPH berubah; pilih semula\.|Bank RPH tidak sah atau berubah\. Pilih semula\.)$/i.test(msg);}
+function er28RejectBank(p,ctx){
+ if(!valid()||ctx.gen!==epoch||ctx.owner!==uid||ctx.y!==year||ctx.w!==week)return;
+ // Clear only e-RPH bank/form caches. Keep the open form and typed contents.
+ if(typeof read90Bank!=='undefined')read90Bank.clear();
+ if(typeof bank91AdminCache!=='undefined')bank91AdminCache.clear();
+ if(typeof clearForms==='function')clearForms();
+ if(typeof lesson!=='undefined'&&lesson?.lesson?.key===p.key)lesson.r28BankRejected=true;
+ console.info('[ERPH-PERF-R28]',JSON.stringify({op:'save-rejected',reason:'BANK_CONFLICT',retry:false}));
+}
 async function er109SaveConfirmed(payload){
  const ctx={gen:epoch,owner:uid,staff:boot.context.viewer.id,y:year,w:week},k=ctx.y+'|'+payload.key+'|'+payload.expectedRevision;
+ if(typeof lesson!=='undefined'&&lesson?.lesson?.key===payload.key&&lesson.r28BankRejected)throw Error('Bank RPH perlu dibaca semula. Buka semula sesi dan pilih bank terkini.');
  let old=er109Pending.get(k);
  if(old){
   const found=await er109ReceiptRead(old,ctx)||await er109ReceiptRead(old,ctx,true);
@@ -1175,14 +1187,15 @@ async function er109SaveConfirmed(payload){
    catch(e){if(finished)throw e;const msg=String(e?.message||e);
     // Only explicit pre-write busy responses may retry with the same token.
     if(/^(?:(?:e-RPH:\s*)?ERPH(?:99)?_SIBUK_BELUM_SIMPAN|BB0105_BUDGET_(?:BUSY|CONFLICT)_BELUM_PROSES)(?::|\s|$)/.test(msg)){if(i===2){er109Pending.delete(k);throw e;}await new Promise(r=>setTimeout(r,1500*(i+1)));continue;}
+    if(er28BankRejected(msg)){er109Pending.delete(k);er28RejectBank(p,ctx);throw e;}
     if(/^e-RPH:\s/i.test(msg)&&!/respons|rangkaian|network|timeout|commit|belum pasti/i.test(msg)){er109Pending.delete(k);throw e;}
     const direct=await er109ReceiptRead(p,ctx);if(direct)return direct;if(finished)throw e;const r=await er109ReceiptRead(p,ctx,true);if(r)return r;throw Error('Status simpanan belum pasti. Borang dikekalkan. Semak rekod rasmi sebelum menghantar semula.');
    }
   }
  })();
- const proof=(async()=>{await pause(8000);for(let i=0;i<5&&!finished&&valid()&&ctx.gen===epoch;i++){
-  const r=await er109ReceiptRead(p,ctx);if(r){console.info('[ERPH-PERF-R3]',JSON.stringify({op:'save-recovery',result:'COMMITTED_RECEIPT'}));return r;}
-  if(i<4&&!finished)await pause(4000);
+ const proof=(async()=>{await pause(15000);for(let i=0;i<3&&!finished&&valid()&&ctx.gen===epoch;i++){
+  const r=await er109ReceiptRead(p,ctx);if(finished)return new Promise(()=>{});if(r){console.info('[ERPH-PERF-R3]',JSON.stringify({op:'save-recovery',result:'COMMITTED_RECEIPT'}));return r;}
+  if(i<2&&!finished)await pause(5000);
  }if(!finished&&valid()&&ctx.gen===epoch)console.info('[ERPH-PERF-R27]',JSON.stringify({op:'save-recovery',result:'WAITING_OFFICIAL_RESPONSE_NO_SPECULATIVE_API'}));return new Promise(()=>{});})();
  try{const r=await Promise.race([request,proof]);er109Pending.delete(k);return r;}finally{finished=true;clearTimeout(timer);}
 }
