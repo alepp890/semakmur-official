@@ -62,6 +62,17 @@ function r4Arm(ids,ttl,classesForGrant){
  clearTimeout(fastTimer);fastTimer=null;fastIds=new Set(ids.filter(id=>classesForGrant.some(c=>c.docId===id)));fastDeadline=performance.now()+Math.max(0,ttl);
  if(fastIds.size&&ttl>0)fastTimer=setTimeout(fastExpire,ttl);
 }
+async function read125Attendance(date){
+ if(sim123Page||!user||date!==dateMY())return null;
+ const uid=user.uid,epoch=attEpoch,at=performance.now();let timer;
+ try{
+  const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_read125',uid+'__att')),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('READ125_TIMEOUT')),2200);})]);
+  if(epoch!==attEpoch||uid!==user?.uid||!snap.exists()||snap.metadata?.fromCache)return null;
+  const x=snap.data(),p=x.payload,end=x.expiresAt?.toMillis?.(),ttl=end-Date.now()-Math.ceil(performance.now()-at)-1000;
+  if(x.schema!=='BB0124-R2'||x.ownerUid!==uid||x.ownerEmail!==user.email||x.kind!=='att'||x.date!==date||p?.today!==date||!Number.isFinite(ttl)||ttl<=0||!Array.isArray(p.classes)||!Array.isArray(p.classIds)||p.classes.length!==p.classIds.length||p.classes.length>24||p.classes.some((c,i)=>c.docId!==p.classIds[i]||!/^c_[a-f0-9]{32}$/.test(c.docId)))return null;
+  return {classes:p.classes,today:date,writeEnabled:p.writeEnabled===true,fastR4:true,fastClassIds:p.classIds,fastTtlMs:ttl,fromGrant:true,read125:true};
+ }catch(_){return null;}finally{clearTimeout(timer);}
+}
 async function r4OwnGrant(date){
  const t=performance.now(),uid=user?.uid,epoch=attEpoch;if(!uid||date!==dateMY())return null;
  try{let timer;const snap=await Promise.race([getDocFromServer(doc(db,'semakmur_att_r4_grant',uid)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('GRANT_GET_TIMEOUT')),2500);})]).finally(()=>clearTimeout(timer));
@@ -73,8 +84,8 @@ async function r4OwnGrant(date){
 }
 async function r4Renew(date,seq,epoch){
  if(r4Renewing)return r4Renewing;
- const work=(async()=>{const start=performance.now();try{const res=await attApi('attList',{date,fastPilot:false,fastR4:true,includeOwnClass:false});if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return false;if(!res.fastR4){index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:false};guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();return false;}
- const ttl=Math.min(120000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-start);if(ttl<=0||!Array.isArray(res.fastClassIds))return false;
+ const work=(async()=>{const start=performance.now();try{const res=await read125Attendance(date)||await attApi('attList',{date,fastPilot:false,fastR4:true,includeOwnClass:false});if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return false;if(!res.fastR4){index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:false};guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();return false;}
+ const ttl=Math.min(res.read125?1200000:120000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-start);if(ttl<=0||!Array.isArray(res.fastClassIds))return false;
  index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:true};r4Arm(res.fastClassIds,ttl,res.classes);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();attPerf('renew','GRANT_READY',start);return true;
  }catch(_){return false;}})();r4Renewing=work;try{return await work;}finally{if(r4Renewing===work)r4Renewing=null;}
 }
@@ -265,8 +276,8 @@ function setDate(){
 }
 async function startIndex(){
  if(!user||saving)return;fastClear();const t0=performance.now(),epoch=attEpoch,seq=++loadSeq,date=dateValue();index=null;selected=null;roster=record=null;rosterReady=recordReady=dirty=ack=false;absent.clear();render();drawClasses();loading(true,'Menyediakan Senarai Kelas','Mengesahkan jadual dan pelantikan hari ini…');
- try{let res=sim123Page?null:await r4OwnGrant(date);if(epoch!==attEpoch||seq!==loadSeq)return;if(!res)res=await attApi('attList',{date,fastPilot:false,fastR4:true,includeOwnClass:true});if(epoch!==attEpoch||seq!==loadSeq)return;
- index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:res.fastR4===true};const ttl=Math.min(120000,Number(res.fastTtlMs)||0)-(res.fromGrant?0:Math.ceil(performance.now()-t0));if(res.fastR4===true&&ttl>0&&Array.isArray(res.fastClassIds))r4Arm(res.fastClassIds,ttl,res.classes);attPerf('list',res.fromGrant?'FIRESTORE_DIRECT':fastIds.size?'GRANT_READY':'API',t0);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);notifyParent('semakmur-fi-attendance-ready');message(res.classes.length?(sim123Page?'MOD UJIAN · Tarikh daripada Dashboard Guru.':'Pemulihan: rekod hari semasa sahaja.'):'Tiada skop kelas disahkan / bukan hari sekolah.');
+ try{let res=sim123Page?null:await read125Attendance(date);if(!res&&!sim123Page)res=await r4OwnGrant(date);if(epoch!==attEpoch||seq!==loadSeq)return;if(!res)res=await attApi('attList',{date,fastPilot:false,fastR4:true,includeOwnClass:true});if(epoch!==attEpoch||seq!==loadSeq)return;
+ index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:res.fastR4===true};const ttl=Math.min(res.read125?1200000:120000,Number(res.fastTtlMs)||0)-(res.fromGrant?0:Math.ceil(performance.now()-t0));if(res.fastR4===true&&ttl>0&&Array.isArray(res.fastClassIds))r4Arm(res.fastClassIds,ttl,res.classes);attPerf('list',res.read125?'FIRESTORE_SCOPE':res.fromGrant?'FIRESTORE_DIRECT':fastIds.size?'GRANT_READY':'API',t0);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();loading(false);notifyParent('semakmur-fi-attendance-ready');message(res.classes.length?(sim123Page?'MOD UJIAN · Tarikh daripada Dashboard Guru.':'Pemulihan: rekod hari semasa sahaja.'):'Tiada skop kelas disahkan / bukan hari sekolah.');
  if(mode==='rekod'&&res.today===date&&date===dateMY()&&res.initial){const x=res.initial,c=classes().find(k=>k.docId===x.classDocId&&k.review===true);
   if(c&&Array.isArray(x.roster?.murid)&&typeof x.roster.revision==='string'&&(x.record===null||Number.isSafeInteger(x.record?.version))){selected=c;roster=x.roster;record=x.record;combinedClass=c.docId;combinedUntil=performance.now()+15000;rosterReady=recordReady=true;dirty=ack=false;absent=new Set(record?.absentIds||[]);cache.set('status:'+date+':'+c.docId,record?{state:'done',present:record.present,total:record.total}:{state:'missing'});ready();attPerf('initial','COMBINED_OWN_CLASS',t0);}}
  if(mode==='semakan')renderParentReview();
