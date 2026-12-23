@@ -138,7 +138,7 @@ document.addEventListener('click',e=>{
     permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0117'},
     koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0123-R2'},
     koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116-R2'},
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0123-R2&pfm=BB0116-R2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0124&pfm=BB0116-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html?v=BB0116'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0122-R5&pfm=BB0116-R2'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html?pfm=BB0116-R2'},
@@ -155,7 +155,7 @@ document.addEventListener('click',e=>{
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0122-R5&pfm=BB0116-R2'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
-    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=bb0106-r7&pfm=BB0116-R2'},
+    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=BB0124&pfm=BB0116-R2'},
     pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0117R2&pfm=BB0116-R2'},
     keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0116-R2'},
     apdm:{title:'APDM',icon:'fa-users',tone:'blue',url:'https://apdm.moe.gov.my'},
@@ -201,7 +201,7 @@ document.addEventListener('click',e=>{
   const fiProfileCache=new Map();
   // BB0105-P03A: short-lived RAM cache of the already authorised own boot/weekly summary.
   // Never a permission grant. Restore requires fresh server proof of both RC12H lease documents.
-  const fiP03BootTTL=120000,fiP03BootMax=600000;
+  const fiP03BootTTL=45000,fiP03BootMax=600000;
   let r42PolicyStamp=null;
   let fiP03BootEntry=null,fiP03BootEpoch=0,fiP03BootTimer=null;
   function fiP03Drop_(){fiP03BootEntry=null;fiP03BootEpoch++;if(fiP03BootTimer!==null){clearTimeout(fiP03BootTimer);fiP03BootTimer=null;}}
@@ -217,7 +217,8 @@ document.addEventListener('click',e=>{
   function fiP03SafeBoot_(b){
     const fail=reason=>{console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'summary-projection',reason}));return null;};
     const c=b?.context,v=b?.weekData,id=c?.viewer?.id;
-    if(!['ERPH-BB0108-R3','ERPH-BB0108-R4'].includes(b?.build)||b.directWeekSafe!==true||v?.days?.some(d=>(d.lessons||[]).some(x=>x.pra||x.special||x.coPI||x.remedial||x.rphExempt)))return fail('DYNAMIC_WEEK');
+    const display=b?.perf124Display===true&&c?.realAdmin!==true;
+    if(!['ERPH-BB0108-R3','ERPH-BB0108-R4'].includes(b?.build)||(!display&&b.directWeekSafe!==true)||v?.days?.some(d=>d.status==='SUMBER BELUM SEDIA'||(d.lessons||[]).some(x=>x.pra||x.coPI||x.remedial||(!display&&(x.special||x.rphExempt))||(x.special&&x.special.programme!=='TRANSISI'))))return fail('DYNAMIC_WEEK');
     if(!id||typeof id!=='string'||c.test!==false||v?.viewScope!=='own'||!/^20\d{2}$/.test(b.year)||!b.selectedWeek||!Array.isArray(b.weeks)||!Array.isArray(v.days)||!Array.isArray(v.records)||!Array.isArray(v.history)||v.days.length>7||v.records.length>=250||v.history.length>=250||!Number.isFinite(v.clockMs)||b.weekError)return fail('STRUCTURE');
     const own=x=>Array.isArray(x?.teachers)&&x.teachers.includes(id);
     if(v.days.some(d=>!Array.isArray(d.lessons)||d.lessons.some(x=>!own(x)||x.mine!==true||x.record&&!own(x.record.lesson)))||[...v.records,...v.history].some(r=>!own(r.lesson)))return fail('OWNERSHIP');
@@ -237,11 +238,11 @@ document.addEventListener('click',e=>{
       const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
       const staff=o=>pick(o,'id name short category'),clock=o=>pick(o,'date time'),week=o=>({...pick(o,'idTakwim mingguKe tarikhMula tarikhTamat kumpulan'),days:(o?.days||[]).map(d=>pick(d,'date school status'))});
       const supervision=o=>o?pick(o,'source year asOf ready assignedToViewer myReviewer myReviewerName mapped'):null;
-      const lesson=o=>({...pick(o,'date year version hash classId className classYear subjectId subjectName subjectCode start end key'),teachers:strs(o?.teachers),teacherNames:strs(o?.teacherNames),...(Array.isArray(o?.originalTeachers)?{originalTeachers:strs(o.originalTeachers)}:{})});
+      const lesson=o=>({...pick(o,'date year version hash classId className classYear subjectId subjectName subjectCode start end key temporarySwap rphExempt'),...(o?.special?{special:pick(o.special,'mode theme activity programme component activityCode bankState')}:{}),teachers:strs(o?.teachers),teacherNames:strs(o?.teacherNames),...(Array.isArray(o?.originalTeachers)?{originalTeachers:strs(o.originalTeachers)}:{})});
       const lite=o=>o?{...pick(o,'id status revision submittedAt completedAt reflectionState pdpcState'),lesson:lesson(o.lesson)}:null;
       const day=o=>({...pick(o,'date status title'),excluded:(o.excluded||[]).map(x=>pick(x,'classId className reason slotCount mineSlotCount')),lessons:o.lessons.map(x=>({...lesson(x),mine:true,record:lite(x.record),timing:pick(x.timing,'earliest start end reflect canSubmit canReflect canComplete late warning')}))});
       const v=q.weekData;
-      const projected={...pick(q,'build year selectedWeek myReviewer folderConfigured directWeekSafe operations108 pdpcAvailable'),context:{...pick(q.context,'role test realAdmin clockMode admin gpk gb'),viewer:staff(q.context.viewer),clock:clock(q.context.clock),realClock:clock(q.context.realClock)},weeks:q.weeks.map(week),staff:(q.staff||[]).map(staff),subjects:(q.subjects||[]).map(x=>pick(x,'id name')),supervision:supervision(q.supervision),weekData:{...pick(v,'viewScope clockMs readSource'),clock:clock(v.clock),week:week(v.week),supervision:supervision(v.supervision),days:v.days.map(day),records:v.records.map(lite),history:v.history.map(lite)}};
+      const projected={...pick(q,'build year selectedWeek myReviewer folderConfigured directWeekSafe operations108 pdpcAvailable perf124Display'),context:{...pick(q.context,'role test realAdmin clockMode admin gpk gb'),viewer:staff(q.context.viewer),clock:clock(q.context.clock),realClock:clock(q.context.realClock)},weeks:q.weeks.map(week),staff:(q.staff||[]).map(staff),subjects:(q.subjects||[]).map(x=>pick(x,'id name')),supervision:supervision(q.supervision),weekData:{...pick(v,'viewScope clockMs readSource policyDeferred117'),clock:clock(v.clock),week:week(v.week),supervision:supervision(v.supervision),days:v.days.map(day),records:v.records.map(lite),history:v.history.map(lite)}};
       return JSON.stringify(projected);
     }catch(e){return fail(['PRIVATE_SHAPE','PRIVATE_VALUE'].includes(e?.message)?e.message:'INVALID_SHAPE');}
   }
@@ -441,7 +442,7 @@ document.addEventListener('click',e=>{
     }
     fiKehadiranStatus('Memaparkan Smart Kehadiran…','Senarai kelas akan tersedia sebaik halaman dimulakan.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=BB0123-R2&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=BB0124&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
@@ -852,7 +853,7 @@ document.addEventListener('click',e=>{
   // Smart e-OPR V2.2: official active-teacher workspace.
   let oprHeadingBefore=null,oprWorkspaceMode='eopr',oprWorkspaceEpoch=0;
   // P03B: a dedicated e-RPH frame remains in the same DOM position. Never move/reparent a live iframe.
-  const fiP03BMaxAge=120000;
+  const fiP03BMaxAge=45000;
   let fiP03BParked=null,fiP03BPending=null,fiP03BTimer=null;
   const oprActiveFrame_=()=>$(oprWorkspaceMode==='erph'?'opr-erph-keepalive-frame':'opr-workspace-frame');
   function fiP03BLog_(result,ms){console.info('[ERPH-PERF-P03B]',JSON.stringify({op:'workspace',result,...(Number.isFinite(ms)?{ms}:{})}));}
@@ -2055,7 +2056,7 @@ async function fiP03ReadBoot_(uid,source){
   const b=JSON.parse(entry.raw),pd=p.data();
   if(String(pd.profile?.namaPenuh||'').trim()!==String(b.context.viewer.name||'').trim()||String(pd.profile?.jawatan||'').trim()!==String(b.context.viewer.category||'').trim()){fiP03Drop_();return null;}
   // UI clock estimate only; all official actions still use server clock and LIVE validation.
-  const elapsed=Date.now()-entry.at;b.weekData.clockMs+=elapsed;b.weekData.clock={date:fiP03Date_(b.weekData.clockMs),time:new Date(b.weekData.clockMs+8*3600000).toISOString().slice(11,16)};b.context.clock=b.weekData.clock;b.context.realClock=b.weekData.clock;b.weekData.readSource='SESSION_MEMORY';
+  const elapsed=Date.now()-entry.at;b.weekData.clockMs+=elapsed;b.weekData.clock={date:fiP03Date_(b.weekData.clockMs),time:new Date(b.weekData.clockMs+8*3600000).toISOString().slice(11,16)};b.context.clock=b.weekData.clock;b.context.realClock=b.weekData.clock;b.weekData.readSource='SESSION_MEMORY';b.perf124AgeMs=elapsed;
   console.info('[ERPH-PERF-P03A]',JSON.stringify({op:'session-boot',source:'SESSION_MEMORY',ms:Date.now()-at,ageMs:elapsed}));return b;
  }catch(e){if(still())fiP03Drop_();return null;}finally{clearTimeout(timer);}
 }
