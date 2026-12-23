@@ -1,0 +1,21 @@
+<!doctype html><html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="erph" lang="ms"><head>
+<script src="../Fi-ThemeCore.js?v=BB0114"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart e-RPH</title><link rel="stylesheet" href="Fi-SmartERPH.css?v=BB0124"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="Fi-SmartERPH-BB0121-R4.css?v=BB0121-R4">
+</head><body>
+<div id="gate" class="empty">Menunggu akses portal sekolah…</div>
+<main id="app" data-fi-layout-root="workspace" hidden>
+<header class="toolbar erph-navline" data-fi-layout-head="stack"><div class="fi-ml-title fi-ml-desktop-only" ><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2z"/></svg></span><div class="fi-ml-copy"><h1>Smart e-RPH</h1><p id="fi-ml-erph-context">Kurikulum · Rancangan pengajaran harian</p></div></div><div id="identity" hidden></div><nav data-fi-layout-tabs id="tabs" aria-label="Paparan e-RPH"></nav><div class="controls" data-fi-layout-tools id="globalControls"><label><span class="sr-only er121-control-label">Sesi</span><select id="year" aria-label="Sesi"></select></label><label><span class="sr-only er121-control-label">Minggu</span><select id="week" aria-label="Minggu"></select></label><button id="test" hidden>Mod ujian</button><button id="refresh" title="Muat semula"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg>Muat semula</button></div></header>
+<section id="testControls" class="test-controls" hidden aria-label="Kawalan ujian"></section><div id="testbar" class="testbar" hidden></div>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="summaryToolbar" class="summary-toolbar" hidden data-fi-layout-filter><h2>Jadual RPH</h2><div class="summary-tools" id="summaryTools" data-fi-layout-tools><label class="summary-filter" for="summaryDay">Hari<select id="summaryDay"></select></label></div></div>
+<section id="view"></section>
+</main>
+<dialog id="dialog"><form method="dialog"><button class="close" aria-label="Tutup">×</button></form><div id="dialogBody"></div></dialog>
+<dialog id="processDialog" class="process-dialog" aria-labelledby="processTitle" aria-describedby="processMessage" data-state="loading"><div class="process-inner"><div class="process-symbol" aria-hidden="true"><span id="processSpinner" class="process-spinner"></span><span id="processIcon"></span></div><h2 id="processTitle">Sedang diproses</h2><p id="processMessage" role="status" aria-live="polite"></p><small id="processTime" class="muted">0 saat</small><button type="button" id="processClose" class="primary" hidden>Tutup</button></div></dialog>
+<script src="Fi-OperationalReadCore.js?v=bb0106-r6" defer></script>
+<script src="../Fi-DialogCore.js?v=BB0122-R5" defer></script>
+<script src="Fi-SmartERPH.js?v=BB0124-R2.5" defer></script></body></html>
