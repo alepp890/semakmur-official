@@ -95,17 +95,17 @@ const nameKey=v=>str(v).toLocaleUpperCase('ms').replace(/\s+/g,' ');
 const humanDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${m[3]}/${m[2]}/${m[1]}`:s;};
 async function attApi(operation,params={}){
  if(sim123Page){if(!sim123Context()||!user?.uid)throw Error('Konteks ujian tidak sah.');return window.parent.FiDashboard.sim123Attendance(operation,params,user.uid,window);}
- const current=auth?.currentUser,epoch=attEpoch;if(!current||current.uid!==user?.uid)throw Error('SESI_TAMAT');
+ const current=auth?.currentUser,epoch=attEpoch,session=()=>epoch===attEpoch&&!!current&&auth?.currentUser?.uid===current.uid&&current.uid===user?.uid&&auth.currentUser.emailVerified===true&&String(auth.currentUser.email||'').toLowerCase()===String(user?.email||'').toLowerCase();if(!session())throw Error('SESI_TAMAT');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'');if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('URL_API_TIDAK_SAH');
- const idToken=await current.getIdToken(),nonce=crypto.randomUUID();if(epoch!==attEpoch||current.uid!==user?.uid)throw Error('SESI_BERUBAH');
+ const idToken=await current.getIdToken(),nonce=crypto.randomUUID();if(!session())throw Error('SESI_BERUBAH');
  return new Promise((resolve,reject)=>{const frame=document.createElement('iframe');frame.name='att106-'+nonce;frame.hidden=true;frame.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
  const form=document.createElement('form');form.method='POST';form.action=url;form.target=frame.name;form.hidden=true;
  const input=document.createElement('input');input.name='payload';input.type='hidden';input.value=JSON.stringify({action:'fiRecovery106',operation,nonce,idToken,...params});form.append(input);
- let done=false;const finish=()=>{clearTimeout(timer);window.removeEventListener('message',receive);form.remove();frame.remove();};
+ let done=false;const finish=()=>{clearTimeout(timer);window.removeEventListener('message',receive);input.value='';form.remove();frame.remove();};
  const valid=e=>{try{const u=new URL(e.origin),h=u.hostname; if(u.protocol!=='https:'||u.port||u.username||u.password||!(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com')))return false;let w=e.source;for(let i=0;w&&i<6;i++){if(w===frame.contentWindow)return true;const parent=w.parent;if(parent===w)break;w=parent;}return false;}catch(_){return false;}};
- function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(epoch!==attEpoch||current.uid!==user?.uid)return reject(Error('SESI_BERUBAH'));if(e.data.ok&&['BB0106-R3','BB0106-R4'].includes(e.data.recoveryPerf?.build))console.info('[ATT-RECOVERY-'+(e.data.recoveryPerf.build==='BB0106-R4'?'R4':'R3')+']',JSON.stringify(e.data.recoveryPerf));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
+ function receive(e){if(done||e.data?.nonce!==nonce||e.data?.channel!=='semakmur-fi-doc-v1'||!valid(e))return;done=true;finish();if(!session())return reject(Error('SESI_BERUBAH'));if(e.data.ok&&['BB0106-R3','BB0106-R4'].includes(e.data.recoveryPerf?.build))console.info('[ATT-RECOVERY-'+(e.data.recoveryPerf.build==='BB0106-R4'?'R4':'R3')+']',JSON.stringify(e.data.recoveryPerf));e.data.ok?resolve(e.data):reject(Error(e.data.error||'API_GAGAL'));}
  const timer=setTimeout(()=>{if(done)return;done=true;finish();reject(Error('TIADA_RESPONS_SEMAK_REKOD_SEBELUM_ULANG'));},90000);
- window.addEventListener('message',receive);document.body.append(frame,form);form.submit();});
+ window.addEventListener('message',receive);document.body.append(frame,form);try{form.submit();}catch(_){done=true;finish();reject(Error('PERMINTAAN_GAGAL_DIHANTAR'));}});
 }
 
 function teacherClass(){
@@ -263,9 +263,9 @@ async function save(){
  const tSave=performance.now();saving=true;render();loading(true,'Menyimpan Kehadiran','Pengesahan rasmi dan audit…');
  try{const r=await attApi('attSave',{date,classDocId:c.docId,absentIds:ids,expectedVersion,rosterRevision:roster.revision,confirm:true,fastR4:true});
  if(epoch!==attEpoch||seq!==loadSeq||date!==dateValue())return;
- if(r.record?.version!==expectedVersion+1||r.record.total!==roster.murid.length)throw Error('RESPONS_TIDAK_SEPADAN_SEMAK_REKOD');
+ if(r.record?.version!==expectedVersion+1||r.record.total!==roster.murid.length||(!sim123Page&&(!Array.isArray(r.record.absentIds)||JSON.stringify([...r.record.absentIds].sort())!==JSON.stringify(ids)||r.record.present!==roster.murid.length-ids.length||r.rosterRevision!==roster.revision)))throw Error('RESPONS_TIDAK_SEPADAN_SEMAK_REKOD');
  attPerf('save','API_CONFIRMED',tSave);record=r.record;if(sim123Page)roster=r.roster;dirty=false;ack=false;absent=new Set(record.absentIds);cache.set('status:'+date+':'+c.docId,{state:'done',present:record.present,total:record.total});drawClasses();message('');popup(c.namaKelas,record.absentIds.length,record.total);
- }catch(e){if(epoch===attEpoch&&seq===loadSeq){attPerf('save','API_HOLD',tSave);r124StopView();ack=false;if(e.message==='BB0106_RECOVERY_HOLD'){index.writeEnabled=false;message('Mod bacaan sahaja. Simpanan belum diaktifkan.',true);}else{recordReady=false;message('Simpanan belum disahkan. Muat semula rekod sebelum mencuba lagi. '+e.message,true);}}}
+ }catch(e){if(epoch===attEpoch&&seq===loadSeq){attPerf('save','API_HOLD',tSave);r124StopView();ack=false;if(e.message==='BB0106_BUSY_BEFORE_WRITE'){message('Fi-Sync sedang sibuk. Tiada simpanan dibuat; pilihan murid dikekalkan. Sahkan semula untuk mencuba lagi.',true);}else if(e.message==='BB0106_RECOVERY_HOLD'){index.writeEnabled=false;message('Mod bacaan sahaja. Simpanan belum diaktifkan.',true);}else{recordReady=false;message('Simpanan belum disahkan. Muat semula rekod sebelum mencuba lagi. '+e.message,true);}}}
  finally{if(epoch===attEpoch&&seq===loadSeq){saving=false;loading(false);render();}}
 }
 

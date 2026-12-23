@@ -138,7 +138,7 @@ document.addEventListener('click',e=>{
     permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0117'},
     koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0123-R2'},
     koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116-R2'},
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0124-R2.8&pfm=BB0116-R2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0124-R2.10&pfm=BB0116-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html?v=BB0116'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0122-R5&pfm=BB0116-R2'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html?pfm=BB0116-R2'},
@@ -155,7 +155,7 @@ document.addEventListener('click',e=>{
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0122-R5&pfm=BB0116-R2'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
-    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=BB0124-R2&pfm=BB0116-R2'},
+    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=BB0124-R2.10&pfm=BB0116-R2'},
     pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0117R2&pfm=BB0116-R2'},
     keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0116-R2'},
     apdm:{title:'APDM',icon:'fa-users',tone:'blue',url:'https://apdm.moe.gov.my'},
@@ -442,7 +442,7 @@ document.addEventListener('click',e=>{
     }
     fiKehadiranStatus('Memaparkan Smart Kehadiran…','Senarai kelas akan tersedia sebaik halaman dimulakan.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=BB0124-R2&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=BB0124-R2.10&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
@@ -1853,7 +1853,7 @@ function fiJejakHistoryWatch(date,uid,callback){
 // validates every operation, role and record scope.
 function fiOPRScope_(uid,source){
  const pane=$('opr-workspace'),frame=oprActiveFrame_();
- return !!(pane&&!pane.hidden&&!fiP03BPending&&frame?.contentWindow===source&&fiOprCanOpen()&&(oprWorkspaceMode!=='permission'||fiJejakAdminAllowed)&&auth?.currentUser?.uid===uid);
+ return !!(pane&&!pane.hidden&&!fiP03BPending&&frame?.contentWindow===source&&fiOprCanOpen()&&(oprWorkspaceMode!=='permission'||fiJejakAdminAllowed)&&auth?.currentUser?.uid===uid&&window.FiAuthenticatedUser?.uid===uid&&auth.currentUser.emailVerified===true&&String(auth.currentUser.email||'').trim().toLowerCase()===String(window.FiAuthenticatedUser.email||'').trim().toLowerCase());
 }
 // Cache layer is only for own profile + authorised roster; other modules use the original transport.
 async function fiOPRRequest_(query,uid,source){
