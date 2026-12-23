@@ -26,7 +26,11 @@ function krRowLabel(r){
 
 /* SeMAKMUR Smart e-Relief V5.5 — menggunakan Firebase login Fi; tiada data palsu. */
 const $=id=>document.getElementById(id),esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dateMY=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const relief123Mode=new URLSearchParams(location.search).get('sim123')==='1';
+function relief123Ctx(){try{const x=parent.FiSimulation123?.context();if(x)return x;}catch(_){}throw Error('Konteks ujian tidak tersedia. Buka semula dari Mod Ujian.');}
+function relief123Api(op,data={}){relief123Ctx();return parent.FiDashboard.sim123KR('relief',op,data,window);}
+async function relief123Reload(){const d=await relief123Api('reliefRead');user={uid:d.uid,email:d.email};roles=d.roles;rows=d.rows;schedulePublished=d.published;r5ScheduleReady=true;day=d.date;$('view-date').value=d.date;$('account').textContent=d.profile.namaPenuh+' · UJIAN';$('published').textContent=d.published?'Jadual ujian diterbitkan':'Belum dijana';$('tab-makmal').hidden=true;$('tab-tetap').hidden=true;$('tab-swap').hidden=true;$('tab-statistik').hidden=!roles.some(r=>['ADMIN_SISTEM','GPK','GB'].includes(r));$('relief55-backup-now').hidden=!roles.some(r=>['ADMIN_SISTEM','GPK','RELIEF_PEMANTAU'].includes(r));$('relief55-backup-now').textContent=d.published?'Kira semula sekarang':'Jana Relief';$('relief55-check-ops').hidden=true;draw();fiReliefShellSignal('ready');}
+const dateMY=()=>relief123Mode?relief123Ctx().date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 let user=null,auth=null,db=null,roles=[],stop=null,rows=[],report=null,staff=[],fns=null,day='',schedulePublished=false,staffLoading=false;
 
 // V5.5.2: Sambungan Makmal Admin kepada sesi Firebase sah modul yang sama.
@@ -126,6 +130,7 @@ function fi55Notify(oldRows,newRows){
  else if(removed.length){div.hidden=false;div.textContent='Perubahan e-Relief: '+removed.length+' tugasan anda telah ditukar atau dibatalkan. Semak Relief Saya.';}
 }
 async function fi55BackupNow(){
+ if(relief123Mode){const b=$('relief55-backup-now');if(b.disabled)return;b.disabled=true;try{warn('Menjana agihan ujian…');const r=await relief123Api('reliefGenerate');await relief123Reload();warn('Agihan ujian: '+r.status);}catch(e){warn(e.message,true);}finally{b.disabled=false;}return;}
  if(!roles.includes('ADMIN_SISTEM'))return warn('Admin Sistem sahaja.',true);
  if(!confirm('Kira semula agihan rasmi untuk hari ini sekarang? Ini boleh mengubah jadual guru bagi waktu yang belum bermula.'))return;
  const btn=$('relief55-backup-now');btn.disabled=true;
@@ -138,7 +143,7 @@ async function fi55Health(){if(!roles.includes('ADMIN_SISTEM'))return;
   ' · Trigger '+r.triggerCount+' · Sheets '+(r.lastExport?.syncedAt||'belum dilaporkan');}
  catch(e){$('relief55-ops-health').textContent='Semakan operasi gagal: '+e.message;}
 }
-function listenDate(date){if(!user||auth?.currentUser?.uid!==user.uid)return;const seq=++r5Watch,epoch=r5Epoch,uid=user.uid,start=performance.now();day=date;$('view-date').value=date;if(stop)stop();rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;draw();
+function listenDate(date){if(relief123Mode){void relief123Reload().catch(e=>warn(e.message,true));return;}if(!user||auth?.currentUser?.uid!==user.uid)return;const seq=++r5Watch,epoch=r5Epoch,uid=user.uid,start=performance.now();day=date;$('view-date').value=date;if(stop)stop();rows=[];schedulePublished=false;r5ScheduleReady=false;fi55HasSnapshot=false;draw();
  const current=()=>seq===r5Watch&&epoch===r5Epoch&&uid===user?.uid&&uid===auth?.currentUser?.uid;
  stop=fns.onSnapshot(fns.doc(db,'semakmur_fi_relief_public_harian',date),{includeMetadataChanges:true},snap=>{
   if(!current())return;if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){rows=[];schedulePublished=r5ScheduleReady=fi55HasSnapshot=false;draw();return;}
@@ -159,6 +164,7 @@ async function endpoint(){
  return url;
 }
 async function api(action,rest={}){
+ if(relief123Mode){const op=({relief51Stats:'reliefStats',relief51ConfirmCompleted:'reliefConfirm',relief51GpkCancel:'reliefCancel'})[action];if(!op)throw Error('Operasi bukan dalam konteks simulasi.');const result=await relief123Api(op,rest);if(op!=='reliefStats')await relief123Reload();return result;}
  if(!auth?.currentUser||!user||auth.currentUser.uid!==user.uid)throw Error('Log masuk diperlukan.');const uid=user.uid,epoch=r5Epoch,started=performance.now(),url=await endpoint(),idToken=await auth.currentUser.getIdToken();if(epoch!==r5Epoch||auth.currentUser?.uid!==uid||user?.uid!==uid)throw Error('Sesi berubah.');
  const nonce=globalThis.crypto?.randomUUID?.()||String(Date.now())+Math.random().toString(36).slice(2);
  return new Promise((resolve,reject)=>{
@@ -293,7 +299,7 @@ async function cancelSlot(id){const reason=prompt('Nyatakan sebab pembatalan rel
 async function confirmRelief(id){if(!confirm('Sahkan bahawa anda sudah melaksanakan tugasan relief ini?'))return;
  try{await api('relief51ConfirmCompleted',{reliefId:id});warn('Pengakuan berjaya direkodkan.');}
  catch(e){warn('Gagal mengesahkan: '+e.message,true);}}
-async function start(){const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.projectId)throw Error('Konfigurasi Firebase tidak ditemui.');
+async function start(){if(relief123Mode){$('view-date').disabled=true;$('stat-month').disabled=true;await relief123Reload();fiStudioSettleAuth();return;}const conf=window.SeMAKMURFirebasePilotConfig;if(!conf?.projectId)throw Error('Konfigurasi Firebase tidak ditemui.');
  const [app,authmod,fire]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js')]);
  const fb=app.getApps().find(a=>a.name==='semakmur-fi-dashboard')||app.initializeApp(conf,'semakmur-fi-dashboard');auth=authmod.getAuth(fb);db=fire.getFirestore(fb);fns=fire;
  authmod.onAuthStateChanged(auth,async u=>{const next=u?.uid||'';if(r5Uid!==undefined&&next!==r5Uid){r5Clear();document.body.hidden=true;location.reload();return;}r5Uid=next;r5Clear();const epoch=r5Epoch,started=performance.now();draw();if(!u){warn('Sila log masuk semula melalui Dashboard Guru.',true);fiReliefShellSignal('error','Sila log masuk semula melalui Dashboard Guru.');fiStudioSettleAuth();return;}

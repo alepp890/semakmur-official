@@ -3,7 +3,7 @@
  */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const current=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric'}).format(new Date()),ymd=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const current=()=>parent.FiSimulation123?.context?.()?.date?.slice(0,4)||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric'}).format(new Date()),ymd=()=>parent.FiSimulation123?.context?.()?.date||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const levels=['PRA','1','2','3','4','5','6'],label=l=>l==='PRA'?'Prasekolah':'Tahun '+l,options=(a,v)=>a.map(x=>'<option value="'+esc(x[0])+'" '+(String(x[0])===String(v)?'selected':'')+'>'+esc(x[1])+'</option>').join('');
 let year=current(),level='',tab='Ringkasan',boot=null,uid='',epoch=0,busy=false,rows=[],search='',classFilter='',checked=new Set(),cache=new Map(),history=null,sessionAt=0;
 const cacheTTL=180000,allowed=()=>parent!==window&&parent.FiAuthenticatedUser?.uid===uid&&!!uid&&typeof parent.FiDashboard?.hemRequest==='function';

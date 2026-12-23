@@ -98,7 +98,11 @@ function krRowLabel(r){
    Real Firebase data and role-based views; no role-switching demo. */
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const str=x=>String(x??'').trim(), localDay=()=>{const x=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));return `${x.year}-${x.month}-${x.day}`};
+const str=x=>String(x??'').trim(), localDay=()=>{if(kb123Mode)return kb123Ctx().date;const x=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));return `${x.year}-${x.month}-${x.day}`};
+const kb123Mode=new URLSearchParams(location.search).get('sim123')==='1';
+function kb123Ctx(){if(!kb123Mode)return null;try{const x=parent.FiSimulation123?.context();if(x)return x;}catch(_){}throw Error('Konteks ujian tidak tersedia. Buka semula dari Mod Ujian.');}
+function kb123Api(op,p={}){kb123Ctx();return parent.FiDashboard.sim123KR('keberadaan',op,p,window);}
+async function kb123Reload(){const b=await kb123Api('kbBoot');user={uid:b.uid,email:b.email,name:b.profile.namaPenuh};profile={profile:b.profile};roles=realRoles=b.roles||[];myRecords=b.mine||[];records=isAdmin()?b.records||[]:myRecords;todayReliefRows=b.relief||[];myRelief=todayReliefRows.filter(r=>r.replacementUid===user.uid);kb107Options=b.options;kb107Verified=true;kb106AdminReady=statsLoaded=kbR5OwnReady=kbR5ReliefReady=true;$('user-label').textContent=user.name;$('mode-label').textContent='UJIAN';kb107Types();syncForm();draw();}
 const niceDay=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)?x.split('-').reverse().join('/'):str(x);
 const TYPE={CRK:'CRK',CTR:'CTR',MC:'Cuti Sakit (MC)',RASMI:'Urusan Rasmi / Bengkel / LDP / PLC',KECEMASAN:'Kecemasan',TIDAK_HADIR:'MIA — Tidak Hadir Tanpa Makluman',MIA:'MIA — Tidak Hadir Tanpa Makluman'};
 let statsLoaded=false,user=null,roles=[],realRoles=[],profile=null,records=[],myRecords=[],reliefQueue=[],myRelief=[],reliefStaff=[],todayReliefRows=null,tab='borang',busy=false,db=null,fns=null,unsubs=[];
@@ -111,6 +115,7 @@ function kbR5Clear(){kb107Close();kb107Reset();++kb106Epoch;++kb106ListSeq;unsub
 
 const has=r=>roles.includes(r);
 function kb106Refresh(force=false){
+ if(kb123Mode)return kb123Reload();
  if(!user||!isAdmin())return Promise.resolve();
  if(kbR5ListTask&&force!==true)return kbR5ListTask;
  const epoch=kb106Epoch,seq=++kb106ListSeq,uid=user.uid,started=performance.now();kb106AdminReady=false;statsLoaded=false;records=[];draw();
@@ -169,7 +174,7 @@ function showActionError(error){
 // BB0107 Master Cuti V2.0.
 const kb107Seed={"groups":{"PERKHIDMATAN":"Perkhidmatan","KELUARGA":"Peribadi, keluarga dan kecemasan","AGAMA":"Keagamaan dan kebudayaan","KESIHATAN":"Perubatan dan penjagaan orang sakit","PERTUBUHAN":"Pertubuhan, kesatuan dan kemasyarakatan","LAIN":"Urusan lain","CTR_KELOMPOK":"CTR Kelompok","LEGASI":"Kod legasi"},"entries":[{"code":"CR","name":"Cuti Rehat Tahunan","group":"PERKHIDMATAN","reference":"SR.5.1.1","active":true,"rph":"REQUIRED"},{"code":"CSG","name":"Cuti Separuh Gaji","group":"PERKHIDMATAN","reference":"SR.5.1.2","active":true,"rph":"EXEMPT"},{"code":"CTG","name":"Cuti Tanpa Gaji","group":"PERKHIDMATAN","reference":"SR.5.1.3","active":true,"rph":"EXEMPT"},{"code":"CTG_PASANGAN","name":"Cuti Tanpa Gaji Mengikut Pasangan","group":"PERKHIDMATAN","reference":"SR.5.1.4","active":true,"rph":"EXEMPT"},{"code":"CRK","name":"Cuti Rehat Khas","group":"PERKHIDMATAN","reference":"SR.5.1.5","active":true,"rph":"REQUIRED"},{"code":"CR_KURSUS","name":"Cuti Rehat / CRK selepas berkursus melebihi 12 bulan","group":"PERKHIDMATAN","reference":"SR.5.1.7","active":true,"rph":"REQUIRED"},{"code":"BELAJAR","name":"Cuti Belajar","group":"PERKHIDMATAN","reference":"SR.5.1.8","active":true,"rph":"EXEMPT"},{"code":"JAGA_ANAK","name":"Cuti Menjaga Anak","group":"KELUARGA","reference":"SR.5.2.2","active":true,"rph":"EXEMPT"},{"code":"CTR_PENGAJIAN","name":"CTR Pengajian Separuh Masa","group":"KELUARGA","reference":"SR.5.2.5","active":true,"rph":"REQUIRED"},{"code":"HAJI","name":"Cuti Haji","group":"AGAMA","reference":"SR.5.3.1","active":true,"rph":"REQUIRED"},{"code":"CTR_KAAMATAN_GAWAI","name":"CTR Pesta Kaamatan / Hari Gawai","group":"AGAMA","reference":"SR.5.3.4","active":true,"rph":"REQUIRED"},{"code":"CTR_VAISAKHI","name":"CTR Vaisakhi","group":"AGAMA","reference":"SR.5.3.5","active":true,"rph":"REQUIRED"},{"code":"CTR_SONGKRAN","name":"CTR Songkran","group":"AGAMA","reference":"SR.5.3.8","active":true,"rph":"REQUIRED"},{"code":"BERSALIN","name":"Cuti Bersalin","group":"KESIHATAN","reference":"SR.5.4.1","active":true,"rph":"EXEMPT"},{"code":"CTR_ORGAN","name":"CTR Menderma Organ","group":"KESIHATAN","reference":"SR.5.4.3","active":true,"rph":"REQUIRED"},{"code":"KUARANTIN_ANAK","name":"Cuti Menjaga Anak Kuarantin / Pengasingan","group":"KESIHATAN","reference":"SR.5.4.4","active":true,"rph":"REQUIRED"},{"code":"SAKIT_TKB","name":"Cuti Sakit Tibi, Kusta dan Barah","group":"KESIHATAN","reference":"SR.5.4.7","active":true,"rph":"REQUIRED"},{"code":"SAKIT_LANJUTAN","name":"Cuti Sakit Lanjutan","group":"KESIHATAN","reference":"SR.5.4.8","active":true,"rph":"REQUIRED"},{"code":"MC","name":"Cuti Sakit (MC)","group":"KESIHATAN","reference":"SR.5.4.9","active":true,"rph":"REQUIRED"},{"code":"KECEDERAAN","name":"Cuti Kecederaan","group":"KESIHATAN","reference":"SR.5.4.10","active":true,"rph":"REQUIRED"},{"code":"CTR_SUKAN","name":"CTR Pertandingan Sukan","group":"PERTUBUHAN","reference":"SR.5.5.1","active":true,"rph":"REQUIRED"},{"code":"LATIHAN_SUKARELA","name":"Cuti Latihan Pasukan Sukarela","group":"PERTUBUHAN","reference":"SR.5.5.2","active":true,"rph":"REQUIRED"},{"code":"CTR_PERSATUAN","name":"CTR Aktiviti Pertubuhan / Persatuan","group":"PERTUBUHAN","reference":"SR.5.5.3","active":true,"rph":"REQUIRED"},{"code":"CTR_KEPIMPINAN","name":"CTR Kursus Kepimpinan Belia / Kesatuan Sekerja","group":"PERTUBUHAN","reference":"SR.5.5.8","active":true,"rph":"REQUIRED"},{"code":"CTR_MESYUARAT_IKHTISAS","name":"CTR Mesyuarat Agung Persatuan Ikhtisas","group":"PERTUBUHAN","reference":"SR.5.5.9","active":true,"rph":"REQUIRED"},{"code":"GANTIAN","name":"Cuti Gantian","group":"LAIN","reference":"SR.5.6.1","active":true,"rph":"REQUIRED"},{"code":"CTR_ISTERI_BERSALIN","name":"CTR — Isteri Bersalin","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"EXEMPT"},{"code":"CTR_KEMATIAN","name":"CTR — Kematian Ahli Keluarga Terdekat","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_JAGA_KELUARGA","name":"CTR — Menjaga Ahli Keluarga Sakit","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_UMRAH","name":"CTR — Umrah","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_AGAMA","name":"CTR — Keagamaan","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_PEPERIKSAAN","name":"CTR — Mengambil Peperiksaan","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_MAHKAMAH","name":"CTR — Hadir Mahkamah Luar Ibu Pejabat","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_KOPERASI","name":"CTR — Aktiviti Koperasi","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_LAWATAN","name":"CTR — Lawatan Kebudayaan Luar Negeri","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_MUSABAQAH","name":"CTR — Musabaqah Al-Quran","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_PLKN","name":"CTR — Jurulatih PLKN","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_KHIDMAT","name":"CTR — Khidmat Masyarakat","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_ILMU","name":"CTR — Sumbangan Ilmu Antarabangsa","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_PERTUKARAN","name":"CTR — Program Pertukaran Antarabangsa","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_MBK","name":"CTR — Mesyuarat / Bengkel / Seminar MBK","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_UNDI","name":"CTR — Hari Mengundi","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_HEMODIALISIS","name":"CTR — Rawatan Hemodialisis","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR_PERAYAAN","name":"CTR — Perayaan","group":"CTR_KELOMPOK","reference":"SR.5.7.1","active":true,"rph":"REQUIRED"},{"code":"CTR","name":"Cuti Tanpa Rekod (rekod legasi)","group":"LEGASI","reference":"LEGASI","active":true,"rph":"REQUIRED"}]};
 let kb107WatchEpoch=0,kb107Stop=null,kb107Catalog=null,kb107Draft=null,kb107Base=null,kb107Dirty=false,kb107Conflict=false,kb107Busy=false,kb107Fresh=false;
-function kb107Allowed(){return realRoles.includes('ADMIN_SISTEM')||realRoles.includes('GB')||realRoles.includes('GPK')&&['GPK PENTADBIRAN','PENOLONG KANAN PENTADBIRAN'].includes(String(profile?.profile?.jawatan||'').trim().toUpperCase());}
+function kb107Allowed(){if(kb123Mode)return false;return realRoles.includes('ADMIN_SISTEM')||realRoles.includes('GB')||realRoles.includes('GPK')&&['GPK PENTADBIRAN','PENOLONG KANAN PENTADBIRAN'].includes(String(profile?.profile?.jawatan||'').trim().toUpperCase());}
 function kb107Close(){++kb107WatchEpoch;if(kb107Stop)kb107Stop();kb107Stop=null;kb107Catalog=kb107Draft=kb107Base=null;kb107Dirty=kb107Conflict=kb107Busy=kb107Fresh=false;const el=$('kb107-items');if(el)el.replaceChildren();$('kb107-metrics').textContent='';$('kb107-status').textContent='';$('kb107-save').disabled=$('kb107-add').disabled=$('kb107-effective').disabled=$('kb107-migrate').disabled=true;}
 function kb107Tomorrow(){return new Date(Date.parse(localDay()+'T00:00:00Z')+86400000).toISOString().slice(0,10);}
 function kb107Msg(s){$('kb107-status').textContent=s;}
@@ -289,8 +294,8 @@ function setRoleUI(){
  $('role-label').textContent=personal.join(' / ')||'Guru';$('kb106-refresh').hidden=!isAdmin();
  $('tabs').querySelector('[data-tab=tindakan]').hidden=!isReliefViewer();
  $('relief-box').hidden=!isReliefViewer();
- $('tabs').querySelector('[data-tab=makmal]').hidden=!has('ADMIN_SISTEM')||!kb107Desktop();
- $('kb107-aux').querySelector('[data-tab=daftar]').hidden=!has('GPK');
+ $('tabs').querySelector('[data-tab=makmal]').hidden=kb123Mode||!has('ADMIN_SISTEM')||!kb107Desktop();
+ $('kb107-aux').querySelector('[data-tab=daftar]').hidden=kb123Mode||!has('GPK');
  if(tab==='makmal'&&(!has('ADMIN_SISTEM')||!kb107Desktop())||tab==='daftar'&&!has('GPK'))tab='borang';
  if(tab==='tindakan'&&!isReliefViewer())tab='borang';if(tab==='peringatan')tab='borang';
 }
@@ -308,6 +313,7 @@ function renderUnread(){
 }
 let kb107PublicStop=null;
 function kb107PublicScope(){
+ if(kb123Mode)return;
  const want=!!user&&!!db&&!!fns&&kb107Desktop()&&isAdmin()&&tab==='tindakan';
  if(!want){if(kb107PublicStop){kb107PublicStop();kb107PublicStop=null;}todayReliefRows=null;return;}
  if(kb107PublicStop)return;
@@ -466,6 +472,7 @@ function kb82Cards(a){
 }
 function kb82Draw(){if(tab==='tindakan'){renderActions(false);renderStats();}}
 function kb82Watch(){
+ if(kb123Mode)return;
  if(!isAdmin()||!user||!db||!fns){kb82Clear();return;}
  const date=localDay(),uid=user.uid,scope=uid+'|'+date;
  if(scope===kb82Scope)return;
@@ -753,6 +760,13 @@ function fileBase64(file){return new Promise((resolve,reject)=>{
 });}
 function trustedKbOrigin(origin){try{const u=new URL(origin),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com'));}catch{return false;}}
 async function transportDoc(action,id,file,extra={}){
+ if(kb123Mode){
+  const op=action==='fiRecovery106'?extra.operation:({upload:'kbProof',reviewProof:'kbReviewProof',cancelRequest:'kbCancel',cancelMyRelief:'kbStopRelief'})[action];
+  if(!op)throw Error('Tindakan tiada dalam adapter simulasi. Tiada panggilan LIVE.');
+  if(action==='upload'){const result=await kb123Api(op,{requestId:id,name:file.name});await kb123Reload();return {...result,fileName:file.name};}
+  const {operation:ignored,...clean}=extra;const result=await kb123Api(op,{...clean,requestId:id});if(op!=='kbActionWindow')await kb123Reload();return result;
+ }
+
  if(!user)throw Error('Sesi MOE tidak tersedia.');
  const url=docEndpoint();
  const app=(await import('https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js')).getApps().find(a=>a.name==='semakmur-fi-dashboard');
@@ -786,6 +800,7 @@ async function uploadProof(id,file){
  return result;
 }
 async function showDocument(id){
+ if(kb123Mode){toast('DOKUMEN UJIAN: hanya metadata lampiran disimpan, bukan fail rasmi.');return;}
  const result=await transportDoc('view',id,null);
  if(!result.base64||!result.mimeType)throw Error('Dokumen tidak dapat dibuka.');
  const binary=atob(result.base64),bytes=new Uint8Array(binary.length);
@@ -828,7 +843,8 @@ function handlers(){document.addEventListener('click',ev=>{
  $('apply-form').addEventListener('submit',submit);$('start').addEventListener('change',kb107Types);['type','scope','period','start','end'].forEach(id=>$(id).addEventListener('change',syncForm));$('list-status-filter').addEventListener('change',e=>{if(tab!=='borang'){listFilterValue[tab]=e.target.value;draw();}});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))closeDialog()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').hidden)closeDialog();});
 
 }
-async function init(){handlers();$('kb106-refresh').addEventListener('click',()=>kb106Refresh());$('start').min=localDay();$('end').min=localDay();$('start').value=localDay();$('end').value=localDay();kb107Types();syncForm();
+async function init(){handlers();if(kb123Mode){try{kb123Ctx();}catch(e){tellDashboard('semakmur-fi-kb-error',e.message);return;}}$('kb106-refresh').addEventListener('click',()=>kb106Refresh());$('start').min=localDay();$('end').min=localDay();$('start').value=localDay();$('end').value=localDay();kb107Types();syncForm();
+ if(kb123Mode){try{await kb123Reload();tellDashboard('semakmur-fi-kb-ready');}catch(e){showMessage(e.message,'error');tellDashboard('semakmur-fi-kb-error',e.message);}return;}
  try{const cfg=window.SeMAKMURFirebasePilotConfig;if(!cfg?.projectId)throw Error('Konfigurasi Firebase tidak tersedia.');const [app,authlib,dbLib]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js')]);
  const fb=app.getApps().find(a=>a.name==='semakmur-fi-dashboard')||app.initializeApp(cfg,'semakmur-fi-dashboard');const auth=authlib.getAuth(fb);db=dbLib.getFirestore(fb);fns={...dbLib};
  authlib.onAuthStateChanged(auth,async u=>{const next=u?.uid||'';if(kbR5Uid!==undefined&&kbR5Uid!==next){kbR5Clear();document.body.hidden=true;location.reload();return;}kbR5Uid=next;kb107Close();kb107Reset();const started=performance.now();const epoch=++kb106Epoch;++kb106ListSeq;kb106PendingId='';kbR5PendingBody='';kbR5ListTask=null;kbR5OwnReady=kbR5ReliefReady=false;kb106AdminReady=false;kb82Clear();unsubs.forEach(fn=>fn());unsubs=[];user=null;roles=[];realRoles=[];window.KB61?.clear();records=[];myRecords=[];myRelief=[];reliefQueue=[];todayReliefRows=null;statsLoaded=false;renderStats();if(!u){$('user-label').textContent='Belum log masuk';showMessage('Sila log masuk melalui Fi-LoginSession.html.','error');tellDashboard('semakmur-fi-kb-error','Sesi log masuk tidak tersedia.');return;}try{const [staff,roleSnap]=await Promise.all([dbLib.getDocFromServer(dbLib.doc(db,'semakmur_dashboard_fi',u.uid)),dbLib.getDocFromServer(dbLib.doc(db,'semakmur_fi_keberadaan_roles',u.uid)).catch(()=>null)]);if(epoch!==kb106Epoch)return;const raw=staff.data();if(!staff.exists()||raw?.active!==true||str(raw.ownerEmail).toLowerCase()!==str(u.email).toLowerCase()||raw.profile?.email?.toLowerCase()!==u.email.toLowerCase())throw Error('Akaun guru tidak sah atau belum aktif.');user={uid:u.uid,email:u.email,name:str(raw.profile?.namaPenuh)||u.displayName||'Guru'};profile=raw;$('user-label').textContent=user.name;

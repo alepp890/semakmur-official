@@ -486,7 +486,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title" data-state="ready"><div class="jq-head"><div><span class="jq-kicker">Smart e-Jejak · Rasmi</span><h2 id="jq-title">Imbas QR PdPc</h2></div><button id="jq-close" type="button" aria-label="Tutup kamera">×</button></div><div class="jq-state" role="status" aria-live="polite"><span id="jq-symbol" class="jq-symbol" aria-hidden="true">⌖</span><div><strong id="jq-outcome">Imbas kad lokasi</strong><p id="jq-status">Membuka kamera…</p></div></div><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden></div><div class="jq-actions"><button id="jq-done" type="button">Tutup</button><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
 <script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=bb0083"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083-bb0108-r4.3.1-bb0111-r5-bb0112-koku-r51-bb0113-r3-bb0114-r2-bb0115-bb0116-r2-bb0117-bb0118-bb0117r2-bb0119-bb0121-r9-bb0122-r7-bb0123-pilot"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083-bb0108-r4.3.1-bb0111-r5-bb0112-koku-r51-bb0113-r3-bb0114-r2-bb0115-bb0116-r2-bb0117-bb0118-bb0117r2-bb0119-bb0121-r9-bb0122-r7-bb0123-r2"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->
@@ -517,7 +517,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
  <div class="fi123-fields"><label>Tarikh<input id="fi123-date" type="date"></label><label>Masa (MYT)<input id="fi123-time" type="time"></label></div>
  <div id="fi123-progress" hidden role="status">Sila tunggu…</div><p id="fi123-feedback" role="status"></p>
  <div class="fi123-actions"><button id="fi123-apply" type="button" class="fi123-primary">Terapkan Simulasi</button><button id="fi123-new" type="button">Mulakan ujian baharu</button><button id="fi123-exit" type="button">Keluar Mod Ujian</button></div>
- <div class="fi123-actions"><button id="fi123-erph" type="button" hidden>Buka Smart e-RPH</button><button id="fi123-att" type="button" hidden>Buka Kehadiran Murid</button></div>
+ <div class="fi123-actions"><button id="fi123-erph" type="button" hidden>Buka Smart e-RPH</button><button id="fi123-att" type="button" hidden>Buka Kehadiran Murid</button><button id="fi123-kb" type="button" hidden>Buka Keberadaan Guru</button><button id="fi123-relief" type="button" hidden>Buka e-Relief</button><button id="fi123-tm" type="button" hidden>Buka Tugasan Mingguan</button><button id="fi123-hem" type="button" hidden>Buka Pengurusan Murid</button><button id="fi123-km" type="button" hidden>Buka Keahlian Kokurikulum</button><button id="fi123-schedule" type="button" hidden>Buka Jadual Persendirian</button><button id="fi123-koku" type="button" hidden>Buka Smart e-KOKU</button></div>
  <div class="fi123-actions"><button id="fi123-retry" type="button">Muat semula</button><button id="fi123-cancel" type="button">Tutup</button></div>
  </dialog>
  <style>
@@ -533,6 +533,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
  .fi123-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fi123-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
  #fi123-dialog button{padding:9px 12px;border:1px solid #c8d1d6;border-radius:8px;background:var(--fi-surface,#fff);color:inherit;font-weight:600;font-size:13px}
  #fi123-dialog button.fi123-primary{background:#173850;color:#fff}#fi123-dialog button:disabled{opacity:.5}
+ .fi123-active #fi-v6-schedule-screen:not([hidden]){display:block!important;padding:18px}.fi123-active #fi-v6-schedule-screen:not([hidden])~#fi-v7-desktop-content{display:none!important}.fi123-active #fi-v6-schedule-screen .fi-v6-day-picker{margin:12px 0}.fi123-active #fi-v6-schedule-screen .slot-item{padding:12px;margin:6px 0;border:1px solid #d8dedf;border-radius:8px;background:var(--fi-surface,#fff)}
  .fi123-advice{color:#526478}.fi123-active .fi123-toggle{box-shadow:0 0 0 2px #91b4a6}
  </style>
 </body>

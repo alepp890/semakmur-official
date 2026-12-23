@@ -1117,7 +1117,19 @@ body { margin:0; background:#e8eeec; font-family:'Aptos','Segoe UI',Arial,sans-s
 const tm$=id=>document.getElementById(id);
 const tmEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tmFmt=d=>{if(!/^\d{4}-\d\d-\d\d$/.test(String(d||'')))return String(d||'—');const [y,m,dd]=d.split('-');return `${dd}/${m}/${y}`;};
-const tmToday=()=>{const q=window.SeMAKMUR_TM5_UI?.sandboxInfo?.();if(q?.clock)return q.clock.slice(0,10);const v=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const parts=Object.fromEntries(v.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${parts.year}-${parts.month}-${parts.day}`;};
+const tm123Mode=new URLSearchParams(location.search).get('sim123')==='1';
+const tm123Context=()=>{if(!tm123Mode)return null;const c=parent.FiSimulation123?.context?.();if(!c)throw Error('Konteks ujian tidak aktif.');return c;};
+async function tm123API(op,extra){
+ const context=tm123Context(),report=['tm5Load','tm5SaveDay','tm5Reopen','tm5RequestEdit','tm5SaveWeek','tm5GpkReview','tm5GBReview'];
+ const reads=['detail','calendarView','tm4Schedule','tm4Members','tm47Audit','tm5Directory','tm5OverviewMeta'];
+ const route=op==='bootstrap'?'tmBoot':op==='tm4Generate'?'tmGenerate':op==='tm4Repair'?'tmRepair':op==='tm4Publish'?'tmPublish':report.includes(op)?'tmReport':reads.includes(op)?'tmRead':'';
+ if(!route)throw Error('Operasi tidak tersedia dalam ujian bersepadu.');
+ const {mode,asOf,...args}=extra||{};
+ const data=await parent.FiDashboard.sim123TM(route,{...args,op},window);
+ const after=tm123Context();if(context.revision!==after.revision||context.runId!==after.runId)throw Error('Konteks ujian berubah.');
+ return data;
+}
+const tmToday=()=>{if(tm123Mode)return tm123Context().date;const q=window.SeMAKMUR_TM5_UI?.sandboxInfo?.();if(q?.clock)return q.clock.slice(0,10);const v=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const parts=Object.fromEntries(v.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${parts.year}-${parts.month}-${parts.day}`;};
 const tmState={overviewMeta:{},auth:null,user:null,data:null,detail:null,calendar:null,year:'2026',weekId:'',tab:'overview',busy:false,audit:null};
 const tm51={db:null,fns:null,overviewStop:null,weekStops:[],schedule:null,audit:null,overview:null,year:'',weekKey:'',tab:'schedule',initStarted:false};
 /* V6.6: verified memory cache + shared document listeners, never a client write.
@@ -1204,6 +1216,7 @@ function tmSignal(type){if(new URLSearchParams(location.search).get('embed')==='
 function tmTrusted(origin){try{const u=new URL(origin);if(u.protocol!=='https:'||u.port||u.username||u.password)return false;const host=u.hostname.toLowerCase();return host==='script.google.com'||host==='script.googleusercontent.com'||host.endsWith('.script.googleusercontent.com')||host.endsWith('-script.googleusercontent.com');}catch{return false;}}
 let tm61Inflight=0;
 async function tmAPI(op,extra={}){
+ if(tm123Mode)return tm123API(op,extra);
   const ui=window.SeMAKMUR_TM5_UI;
   if(ui?.sandboxActive?.()){
     if(!ui.localDispatch)throw Error('Sesi ujian tidak tersedia.');
@@ -1213,6 +1226,7 @@ async function tmAPI(op,extra={}){
   try{return await tmAPIOnce_(op,extra);}finally{tm61Inflight--;}
 }
 async function tmAPIOnce_(op,extra={}){
+ if(tm123Mode)return tm123API(op,extra);
   if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())throw Error('Panggilan backend disekat ketika UAT setempat.');
   const user=tmState.auth?.currentUser;
   if(!user)throw Error('Sila log masuk melalui Dashboard Guru terlebih dahulu.');
@@ -1389,6 +1403,7 @@ function tmTab(name){
 }
 
 async function tm52BootstrapFast(){
+ if(tm123Mode)return null;
   if(!tmState.user)return null;
   try{
     if(!tm51.db){
@@ -1416,7 +1431,7 @@ async function tmBootstrap(forceBackend=false){
   if(!tm66Current(context))return;
   if(!result)result=await tmRun(()=>tmAPI('bootstrap',{year:tmState.year}));
   if(!result||!tm66Current(context))return;
-  if(!(result.weeks||[]).length && tmState.year===tmToday().slice(0,4)){
+  if(!tm123Mode&&!(result.weeks||[]).length && tmState.year===tmToday().slice(0,4)){
     const next=String(Number(tmState.year)+1);
     const alternate=await tmRun(()=>tmAPI('bootstrap',{year:next}));
     if(!tm66Current(context))return;
@@ -1424,7 +1439,7 @@ async function tmBootstrap(forceBackend=false){
   }
   // V5.2.1: Clear startup notice only after successful authentication/bootstrap.
   tmNotice('');
-  tmState.data=result;tm$('tm-user').textContent=result.actor?.name||tmState.user?.email||'Guru';tm$('tm-tab-settings').hidden=!result.actor?.isAdmin;tm$('tm-preflight').hidden=!result.actor?.isAdmin;tm$('tm-sim-area').hidden=!result.actor?.isAdmin;tm$('tm4-tab').hidden=!result.actor?.isAdmin;
+  tmState.data=result;tm$('tm-user').textContent=result.actor?.name||tmState.user?.email||'Guru';tm$('tm-tab-settings').hidden=!result.actor?.isAdmin;tm$('tm-preflight').hidden=!result.actor?.isAdmin;tm$('tm-sim-area').hidden=tm123Mode||!result.actor?.isAdmin;tm$('tm4-tab').hidden=!result.actor?.isAdmin;
   const weeks=result.weeks||[];
   if(!weeks.some(x=>x.ID_Minggu===tmState.weekId)){
     tmState.weekId=tm67DefaultWeek(weeks);
@@ -1441,6 +1456,7 @@ async function tmBootstrap(forceBackend=false){
   document.dispatchEvent(new Event('semakmur-tm-auth-ready'));
 }
 function tm66WatchConfiguration(){
+ if(tm123Mode)return;
  const context=tm66Context(),year=tmState.year,uid=String(tmState.user?.uid||'');
  if(tm66.configWatch===context)return;tm66.configWatch=context;
  const boot=tm66Doc('semakmur_fi_tm52_bootstrap',year,d=>d.active===true&&d.year===year);
@@ -1896,11 +1912,11 @@ async function tm4LoadWeeks(loadSchedule=true){
   sel.innerHTML='<option value="">Pilih minggu…</option>'+weeks.map(w=>`<option value="${tmEsc(w.id)}">${tmEsc(w.label)} · ${tmFmt(w.from)} · Kumpulan ${tmEsc(w.group)}</option>`).join('');
   if(weeks.some(w=>w.id===old))sel.value=old;
   else if(weeks.length)sel.value=(weeks.find(w=>w.id===tmState.weekId)||weeks.find(w=>w.from<=tmToday()&&tmToday()<=w.to)||weeks[0]).id;
-  sel.disabled=false;tm$('tm61-clock-go').hidden=true;tm$('tm4-asof').disabled=mode!=='SIMULASI';
+  sel.disabled=tm123Mode;tm$('tm61-clock-go').hidden=true;tm$('tm4-asof').disabled=mode!=='SIMULASI';
   tm$('tm4-absence-form').querySelectorAll('input,select,button').forEach(x=>x.disabled=mode!=='SIMULASI');
   tm$('tm47-sim-section').hidden=mode!=='SIMULASI';
-  tm$('tm4-mode-badge').textContent=mode==='SIMULASI'?'UJIAN TERASING':'DATA RASMI';
-  tm4Message(mode==='SIMULASI'?'Simulasi aktif. Rekod rasmi tidak berubah.':'Mod rasmi menggunakan masa pelayan semasa. Pastikan takwim, hari sekolah dan penyegerakan keberadaan disahkan.');
+  tm$('tm4-mode-badge').textContent=tm123Mode?'UJIAN BERSEPADU':mode==='SIMULASI'?'UJIAN TERASING':'DATA RASMI';
+  tm4Message(tm123Mode?'Mod Ujian bersepadu. Rekod tidak dihantar ke LIVE.':mode==='SIMULASI'?'Simulasi aktif. Rekod rasmi tidak berubah.':'Mod rasmi menggunakan masa pelayan semasa. Pastikan takwim, hari sekolah dan penyegerakan keberadaan disahkan.');
   // Keahlian simulasi sahaja memerlukan semakan backend, jangan lakukan
   // bacaan berat setiap kali tab Smart Auto Agihan dibuka dalam mod RASMI.
   if(mode==='SIMULASI')await tm48LoadMembers();
@@ -2012,7 +2028,7 @@ async function tm4LoadSchedule(force=false){
 async function tm4Generate(){
   if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())return window.SeMAKMUR_TM5_UI.runUAT('tm60Generate');
   const args=tm4Input();if(!args.weekId)return tm4Message('Pilih minggu dahulu.',true);
-  if(!await tm5318Confirm(args.mode==='SIMULASI'?'Jana jadual ujian untuk minggu ini? Tetapan jenis dan waktu tugasan mesti sudah diisi.':'Jana jadual RASMI? Hanya waktu akan datang disediakan, dan hari sekolah mesti disahkan.'))return;
+  if(!await tm5318Confirm(tm123Mode||args.mode==='SIMULASI'?'Jana jadual ujian untuk minggu ini? Tetapan jenis dan waktu tugasan mesti sudah diisi.':'Jana jadual RASMI? Hanya waktu akan datang disediakan, dan hari sekolah mesti disahkan.'))return;
   tm66.smartPending.delete(args.year+'_'+args.weekId);
   const r=await tmRun(()=>tmAPI('tm4Generate',args));if(!r)return;
   tm4Render(r.schedule);
@@ -2047,7 +2063,7 @@ async function tm46Rebalance(){
 }
 async function tm4Publish(){
   const args=tm4Input();if(!args.weekId)return tm4Message('Pilih minggu dahulu.',true);
-  if(!await tm5318Confirm(args.mode==='SIMULASI'?'Terbitkan jadual SIMULASI sahaja? Tidak akan dihantar kepada GB.':'Terbitkan jadual RASMI? Pastikan semua tugasan telah disemak.'))return;
+  if(!await tm5318Confirm(tm123Mode||args.mode==='SIMULASI'?'Terbitkan jadual SIMULASI sahaja? Tidak akan dihantar kepada GB.':'Terbitkan jadual RASMI? Pastikan semua tugasan telah disemak.'))return;
   tm66.smartPending.delete(args.year+'_'+args.weekId);
   const r=await tmRun(()=>tmAPI('tm4Publish',args));if(r){tm4Render(r.schedule);tm4Message('Jadual berjaya diterbitkan: '+r.status);if(window.SeMAKMUR_TM5_UI?.sandboxActive?.())await window.SeMAKMUR_TM5_UI.refreshUAT();}
 }
@@ -2126,6 +2142,7 @@ function tm51StopListening(){
 }
 function tm51SetStatus(status){const el=tm$('tm51-sync-status');if(el)el.textContent=status;}
 async function tm51InitFirestore(){
+ if(tm123Mode){tm51SetStatus('UJIAN BERSEPADU');return;}
   if(tm51.initStarted&&tm51.db){tm51ListenOverview();tm51ListenWeek();return;}
   tm51.initStarted=true;
   try{
@@ -2178,6 +2195,7 @@ function tm51ApplyOverview(data){
   window.SeMAKMUR_TM5_UI?.prewarm?.(data);
 }
 function tm51ListenOverview(){
+ if(tm123Mode)return;
  if(window.SeMAKMUR_TM5_UI?.sandboxActive?.()||!tmState.user||!tmState.data)return;
  const year=tmState.year,context=tm66Context();
  if(tm51.year===year&&tm51.overviewStop){tm51ApplyOverview(tm51.overview);return;}
@@ -2190,6 +2208,7 @@ function tm51ListenOverview(){
  });
 }
 function tm51ListenWeek(){
+ if(tm123Mode){tm51bFallbackDetail();return;}
  if(window.SeMAKMUR_TM5_UI?.sandboxActive?.()||!tmState.user)return;
  const year=tmState.year,weekId=String(tmState.weekId||''),context=tm66Context(),key=year+'_'+weekId;
  if(tm51.weekKey===key&&tm51.weekStops.length)return;
@@ -2336,6 +2355,11 @@ function tmListeners(){
   tm$('tm-time-effective').value=tmState.year+'-01-01';tm43SyncTimeForm();tm49Install();
 }
 async function tmInit(){tmListeners();tmTab('overview');
+ if(tm123Mode){
+  try{const c=tm123Context();tmState.user={uid:'sim123-'+c.runId+'-'+c.staffId};tmState.year=c.date.slice(0,4);if(new Date(c.date+'T12:00Z').getUTCDay()===0)tmState.year=new Date(Date.parse(c.date)+86400000).toISOString().slice(0,4);tm$('tm-year').value=tmState.year;await tmBootstrap(true);tm$('tm-year').disabled=true;}
+  catch(e){tmNotice('Mod Ujian: '+e.message,true);tmSignal('semakmur-tm-error');}
+  finally{tmProcess('startup',false);}return;
+ }
   setInterval(()=>{if(tmState.data)tmPwaRenderWeeks();},60000);tmNotice('Menyemak akaun Google MOE dan peranan…');
   try{
     const cfg=window.SeMAKMURFirebasePilotConfig;if(!cfg?.projectId)throw Error('Konfigurasi Firebase belum tersedia.');
@@ -3507,7 +3531,7 @@ function tm533BindClear(root){
       if(data.makmur_teacher)data.makmur_teacher_name=resolveName(data.makmur_teacher);
       return {...d,reporter:resolveName(d.teacher,d.teacherName||d.recordedByName||''),data};
     });
-    return {status:String(w.status||''),simulation:SB.active,year:String(w.year||tmState.year),
+    return {status:String(w.status||''),simulation:tm123Mode||SB.active,year:String(w.year||tmState.year),
       week:String(w.label||''),group:String(w.group||''),from:w.from,to:w.to,
       leader:resolveName(w.leader,w.leaderName||''),gpk:resolveName(w.gpk,w.gpkName||''),
       summary:w.summary||'',followup:w.followup||'',gpkNote:w.gpkNote||'',gbNote:w.gbNote||'',
@@ -3590,16 +3614,16 @@ function tm533BindClear(root){
     const active=admin&&demoActive();
     document.documentElement.classList.toggle('tm5311-demo-on',active&&pwa);document.documentElement.classList.toggle('tm61-uat',active);
     const desktop=document.getElementById('tm61-global-toggle');
-    if(desktop){desktop.hidden=!admin||pwa;desktop.textContent='Mod Ujian Pentadbir: '+(active?'ON':'OFF');desktop.setAttribute('aria-pressed',String(active));}
+    if(desktop){desktop.hidden=tm123Mode||!!parent.FiSimulation123||!admin||pwa;desktop.textContent='Mod Ujian Pentadbir: '+(active?'ON':'OFF');desktop.setAttribute('aria-pressed',String(active));}
     const rolebar=document.getElementById('tm5311-demo-rolebar');
     if(rolebar)rolebar.hidden=true;
     const globalRole=document.getElementById('tm61-rolebar');if(globalRole)globalRole.hidden=!active;
     if(tm$('tm-preflight'))tm$('tm-preflight').hidden=active||!admin;if(tm$('tm-seed'))tm$('tm-seed').hidden=active||!admin;
-    const banner=document.getElementById('tm-mode');if(banner)banner.textContent=active?'MOD UJIAN — BUKAN RASMI':'OPERASI RASMI';
-    document.getElementById('tm-year').disabled=active;
-    if(admin&&pwa)mountParentSwitch();else unmountParentSwitch();
+    const banner=document.getElementById('tm-mode');if(banner)banner.textContent=tm123Mode||active?'MOD UJIAN — BUKAN RASMI':'OPERASI RASMI';
+    document.getElementById('tm-year').disabled=tm123Mode||active;
+    if(!tm123Mode&&!parent.FiSimulation123&&admin&&pwa)mountParentSwitch();else unmountParentSwitch();
     const local=document.getElementById('tm5311-pwa-local-toggle');
-    if(local)local.hidden=!(admin&&pwa&&!parentDemoSwitch);
+    if(local)local.hidden=tm123Mode||!!parent.FiSimulation123||!(admin&&pwa&&!parentDemoSwitch);
     for(const el of [parentDemoSwitch,document.getElementById('tm5311-local-demo-switch')]){
       if(!el)continue;el.setAttribute('aria-checked',String(active));el.setAttribute('aria-label',(active?'Matikan':'Hidupkan')+' Mod Ujian Pentadbir');
     }
@@ -3691,6 +3715,7 @@ function tm533BindClear(root){
     S.weeks=[SB.info.week];S.chosen=SB.info.week.weekId;return loadWeek(SB.info.week,false);
   }
   async function toggleDemo(){
+ if(tm123Mode)return;
     if(!tmManager()||SB.busy||tmState.busy||tm61Inflight){tmNotice('Tunggu operasi semasa selesai sebelum menukar mod.',true);return;}
     if(S.dirty&&!await tm5318Confirm('Borang belum disimpan. Tukar Mod Ujian?'))return;
     S.dirty=false;S.request++;S.reportStop?.();S.reportStop=null;S.reportListenKey='';clearReportCache();

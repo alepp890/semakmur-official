@@ -1,6 +1,7 @@
 /* BB0117: independent scoped panel inside HEM / KM, existing dashboard bridge. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if(new URLSearchParams(location.search).get('sim123')==='1'){const b=$('p117-open');if(b)b.hidden=true;return;}
 const panel=$('p117-panel'),isKo=panel?.dataset.kind==='ko';if(!panel)return;
 let model=null,busy=false,uid='',generation=0,timer,filter='PENDING',search='',classSelected='',selectedLinks=new Set();
 const labels={PENDING:'Menunggu',APPROVED:'Disahkan',REJECTED:'Ditolak',REVOKED:'Akses ditarik',SUBMITTED:'Dihantar',REVIEWED:'Disemak',RETURNED:'Dikembalikan'};
