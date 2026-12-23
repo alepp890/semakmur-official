@@ -7,6 +7,115 @@
  */
 window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=resolve;window.fiBridgeReject=reject;});
 
+// BB0123 pilot: central control, active in this dashboard tab only.
+// No tokens or personnel cache in sessionStorage. Server holds context.
+const fi123Marker='semakmur-bb0123-resume';
+let fi123State=null,fi123Info=null,fi123Pending=false,fi123Busy=false,fi123Restoring=false,fi123Owner='',fi123Module='';
+function fi123Marked(){try{return sessionStorage.getItem(fi123Marker)||'';}catch(_){return '';}}
+function fi123Mark(uid){try{uid?sessionStorage.setItem(fi123Marker,uid):sessionStorage.removeItem(fi123Marker);}catch(_){}}
+function fi123Locked(){return !!(fi123State?.active||fi123Pending||fi123Marked()&&(!window.FiAuthenticatedUser?.uid||fi123Marked()===window.FiAuthenticatedUser.uid));}
+function fi123Admin(){return fiJejakCanOpen()&&fiJejakAdminAllowed===true;}
+function fi123GuardNav_(kind){
+ if(!fi123Locked())return false;
+ if(!fi123Pending&&fi123State?.active&&kind===fi123Module&&['erph','kehadiran'].includes(kind))return false;
+ if(fi123Admin())void fi123DialogOpen();
+ return true;
+}
+function fi123Buttons(){
+ const a=fi123Admin(),active=fi123Locked();
+ for(const id of ['fi123-desktop','fi123-mobile']){const b=document.getElementById(id);if(b){b.hidden=!a;b.setAttribute('aria-checked',String(active));b.textContent=active?'Ujian: ON':'Mod Ujian';b.title=active&&fi123State?fi123State.date+' '+fi123State.time+' MYT — '+fi123State.role.toUpperCase():'Mod Ujian';}}
+ document.body.classList.toggle('fi123-active',active);
+}
+function fi123DiscardFrames(){
+ closeOprWorkspace(true,true);closeJejakWorkspace(true);closeErphWorkspace(true);closeKehadiranWorkspace(true);closeKeberadaanWorkspace(true);closeReliefWorkspace(true);closeTugasanWorkspace(true);closeFiJadualWorkspace(true);closePengurusanMuridWorkspace(true);
+ if(fiV6ScheduleOpen)fiV6CloseSchedule();
+ for(const id of ['kehadiran-workspace-frame','keberadaan-workspace-frame','relief-workspace-frame','tugasan-workspace-frame','fi-jadual-workspace-frame','pengurusan-murid-workspace-frame','jejak-workspace-frame','erph-workspace-frame','opr-workspace-frame','opr-erph-keepalive-frame']){
+  const f=document.getElementById(id);if(f){f.removeAttribute('src');delete f.dataset.fiReady;delete f.dataset.fiDomLoaded;}
+ }
+ fiP03BDrop_();fiP03Drop_();
+}
+function fi123Launch(kind){
+ if(!fi123State?.active||fi123Pending||!fi123Admin()||!['erph','kehadiran'].includes(kind))return;
+ fi123DiscardFrames();fi123Module=kind;document.getElementById('fi123-dialog').close();
+ if(kind==='erph')openOprWorkspace('erph');else openKehadiranWorkspace();
+}
+function fi123Context(){
+ return fi123Admin()&&!fi123Pending&&fi123State?.active&&fi123Owner===window.FiAuthenticatedUser?.uid?{...fi123State}:null;
+}
+window.FiSimulation123={context:fi123Context,locked:fi123Locked};
+function fi123Render(){
+ const g=id=>document.getElementById(id),d=g('fi123-dialog'),s=fi123Info?.context,staff=fi123Info?.staff||[];
+ if(!d)return;
+ g('fi123-staff').replaceChildren(...staff.map(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name+' · '+t.category;return o;}));
+ if(s&&staff.some(t=>t.id===s.staffId))g('fi123-staff').value=s.staffId;
+ g('fi123-date').value=s?.date||fi123Info?.clock?.date||'';
+ g('fi123-time').value=s?.time||fi123Info?.clock?.time||'';
+ g('fi123-context').textContent=s?.active?'Sesi aktif · '+s.date+' '+s.time+' MYT':s?'Sesi tersimpan · sambung tanpa reset':'Belum ada sesi ujian';
+ g('fi123-exit').hidden=!s?.active&&!fi123Locked();g('fi123-new').hidden=!s;
+ g('fi123-erph').hidden=!fi123Context();g('fi123-att').hidden=!fi123Context();
+ g('fi123-apply').textContent=s?.active?'Terapkan Simulasi':s?'Sambung / Terapkan Simulasi':'Terapkan Simulasi';
+}
+function fi123Loading(on,msg=''){
+ fi123Busy=on;const d=document.getElementById('fi123-dialog');if(!d)return;
+ for(const e of d.querySelectorAll('button,select,input'))e.disabled=on;
+ document.getElementById('fi123-feedback').textContent=msg;
+ document.getElementById('fi123-progress').hidden=!on;
+}
+async function fi123DialogOpen(){
+ if(!fi123Admin()||fi123Busy)return;
+ const d=document.getElementById('fi123-dialog');if(!d)return;
+ if(!d.open)d.showModal();
+ fi123Loading(true,'Memeriksa konteks ujian…');
+ try{
+  const uid=window.FiAuthenticatedUser.uid,r=await window.FiDashboard.sim123Request('status',{});
+  if(uid!==window.FiAuthenticatedUser?.uid||!fi123Admin())throw Error('Sesi berubah.');
+  fi123Info=r;fi123Owner=uid;
+  if(fi123Locked()&&r.context?.active){fi123State=r.context;fi123Pending=false;fi123Mark(uid);}
+  else if(fi123Locked()&&!r.context?.active){fi123State=null;fi123Pending=false;fi123Mark('');}
+  fi123Render();fi123Loading(false);fi123Buttons();
+ }catch(e){fi123Loading(false,'Konteks tidak dapat disahkan. '+e.message);document.getElementById('fi123-apply').disabled=true;document.getElementById('fi123-new').disabled=true;document.getElementById('fi123-erph').hidden=true;document.getElementById('fi123-att').hidden=true;}
+}
+async function fi123Action(op){
+ if(!fi123Admin()||fi123Busy||!fi123Info)return;
+ const g=id=>document.getElementById(id),uid=window.FiAuthenticatedUser.uid;
+ if(op==='new'&&!confirm('Mulakan sesi baharu? Rekod ujian terdahulu kekal tetapi tidak muncul dalam sesi baharu.'))return;
+ if(op!=='exit'&&(!g('fi123-date').value||!g('fi123-time').value||!g('fi123-staff').value))return fi123Loading(false,'Lengkapkan pengguna, tarikh dan masa.');
+ // Disconnect existing workspaces before switching; never reuse an official iframe.
+ fi123Pending=true;fi123Mark(uid);fi123Buttons();fi123DiscardFrames();
+ fi123Loading(true,op==='exit'?'Menutup konteks ujian…':'Menerapkan simulasi…');
+ try{
+  const r=await window.FiDashboard.sim123Request(op,{expectedRevision:fi123Info.context?.revision||0,staffId:g('fi123-staff').value,date:g('fi123-date').value,time:g('fi123-time').value,confirm:op==='new'});
+  if(uid!==window.FiAuthenticatedUser?.uid||!fi123Admin())throw Error('Sesi berubah.');
+  fi123State=r.context;fi123Info.context=r.context;fi123Owner=uid;fi123Pending=false;
+  if(op==='exit'){fi123State=null;fi123Module='';fi123Mark('');fi123Buttons();location.replace(location.pathname+location.search);return;}
+  fi123Mark(uid);fi123Buttons();fi123Render();fi123Loading(false,'Sesi disahkan. Pilih modul untuk diuji.');
+ }catch(e){fi123Loading(false,'Konteks belum dapat disahkan. Tiada fallback ke LIVE. '+e.message);g('fi123-apply').disabled=true;g('fi123-new').disabled=true;g('fi123-erph').hidden=true;g('fi123-att').hidden=true;}
+}
+function fi123AccessChanged(){
+ fi123Buttons();
+ const uid=window.FiAuthenticatedUser?.uid||'';
+ if(fi123Owner&&fi123Owner!==uid){fi123State=null;fi123Info=null;fi123Owner='';fi123Pending=false;fi123Module='';}
+ if(uid&&fi123Marked()&&fi123Marked()!==uid)fi123Mark('');
+ if(!fi123Admin()){if(fi123State?.active||fi123Pending){fi123State=null;fi123Pending=true;fi123DiscardFrames();}return;}
+ if(fi123Marked()===uid&&!fi123State&&!fi123Restoring){fi123Restoring=true;fi123Pending=true;fi123DiscardFrames();window.FiBridgeReady.then(()=>fi123DialogOpen()).finally(()=>{fi123Restoring=false;});}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ for(const id of ['fi123-desktop','fi123-mobile','fi123-retry'])document.getElementById(id)?.addEventListener('click',fi123DialogOpen);
+ for(const [id,op] of [['fi123-apply','apply'],['fi123-new','new'],['fi123-exit','exit']])document.getElementById(id)?.addEventListener('click',()=>void fi123Action(op));
+ document.getElementById('fi123-erph')?.addEventListener('click',()=>fi123Launch('erph'));
+ document.getElementById('fi123-att')?.addEventListener('click',()=>fi123Launch('kehadiran'));
+ document.getElementById('fi123-cancel')?.addEventListener('click',()=>document.getElementById('fi123-dialog').close());
+ fi123Buttons();
+});
+ // Block ordinary portal navigation while the pilot is active. Only dedicated
+ // server routes accept simulation transactions; ordinary LIVE tabs remain separate.
+document.addEventListener('click',e=>{
+ if(!fi123Locked())return;
+ if(e.target.closest('#fi123-dialog,#fi123-desktop,#fi123-mobile,#opr-workspace,#kehadiran-workspace'))return;
+ e.preventDefault();e.stopImmediatePropagation();if(fi123Admin())void fi123DialogOpen();
+},true);
+
+
   'use strict';
   const DAY_NAMES=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
   const DAYS=['Isnin','Selasa','Rabu','Khamis','Jumaat'];
@@ -22,7 +131,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0117'},
     koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0117R2'},
     koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116-R2'},
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0122-R6&pfm=BB0116-R2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0123-PILOT&pfm=BB0116-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html?v=BB0116'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0122-R5&pfm=BB0116-R2'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html?pfm=BB0116-R2'},
@@ -177,6 +286,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const nextProfileKey=fiProfileCacheSync_();
     if(previousProfileKey&&previousProfileKey!==nextProfileKey&&oprWorkspaceMode==='profil')closeOprWorkspace(true);
     fiJejakRefreshNav();
+    fi123AccessChanged();
     if(changed&&document.getElementById('home-modules')){renderShortcuts(activePage);if(activePage!=='laman_utama')renderCategories(activePage);}
   }
   // The role and dashboard listeners can arrive in either order. Require both
@@ -261,7 +371,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
       <span class="module-icon ${escapeHtml(m.tone)}">${qIcon(({erph:'book',manual:'settings',jadual:'calendar',ssdm:'attendance',splkpm:'graduation',pajsk:'chart',hrmis:'settings',eminit:'mail',eprogram:'calendar',eopr:'report',bertugas:'report',relief:'calendar',epbd:'chart',tmk:'book',kehadiran:'attendance',pengurusan_murid:'attendance',apdm:'attendance',spbt:'book',rmt:'attendance',beruniform:'attendance',kelab:'attendance',sukan:'chart',bilik:'settings',dokumen:'report'})[id]||'book')}</span>
       <span class="text-slate-700">${escapeHtml(m.title)}</span></button>`;
   }
-  function openErphWorkspace(){
+  function openErphWorkspace(){if(fi123GuardNav_('other'))return;
     showInfo('e-RPH masih menggunakan platform lama dan belum dimasukkan ke Fi V4.');
   }
   function closeErphWorkspace(keepHash) {
@@ -324,11 +434,11 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     }
     fiKehadiranStatus('Memaparkan Smart Kehadiran…','Senarai kelas akan tersedia sebaik halaman dimulakan.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=bb0106-r7&pfm=BB0116-R2');
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=BB0123-PILOT&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
-  function openKehadiranWorkspace(){
+  function openKehadiranWorkspace(){if(fi123GuardNav_('kehadiran'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
     if(!dashboardAuthenticated || !window.FiAuthenticatedUser){
@@ -390,7 +500,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(!$('keberadaan-workspace').hidden)openKeberadaanWorkspace();
     else openKehadiranWorkspace();
   }
-  function openKeberadaanWorkspace(){
+  function openKeberadaanWorkspace(){if(fi123GuardNav_('other'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(!dashboardAuthenticated||!window.FiAuthenticatedUser){
       showInfo('Akses Dashboard sedang disahkan. Sila cuba sebentar lagi.');return;
@@ -437,7 +547,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     frame.src='modulaplikasi/Fi-eReliefGuru.html?embed=1&pfm=BB0116-R2&retry='+Date.now();
   }
   window.retryReliefWorkspace=retryReliefWorkspace;
-  function openReliefWorkspace(){
+  function openReliefWorkspace(){if(fi123GuardNav_('other'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(!dashboardAuthenticated||!window.FiAuthenticatedUser){showInfo('Akses Dashboard belum disahkan.');return;}
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
@@ -466,7 +576,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('fi-tugasan-loading-message').textContent=message;
     $('fi-tugasan-retry').hidden=!isError;
   }
-  function openTugasanWorkspace(){
+  function openTugasanWorkspace(){if(fi123GuardNav_('other'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(!dashboardAuthenticated||!window.FiAuthenticatedUser){showInfo('Akses Dashboard belum disahkan.');return;}
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
@@ -514,7 +624,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     $('fi-jadual-loading-message').textContent=msg;
     $('fi-jadual-retry').hidden=!isError;
   }
-  function openFiJadualWorkspace(){
+  function openFiJadualWorkspace(){if(fi123GuardNav_('other'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(!dashboardAuthenticated||!window.FiAuthenticatedUser){showInfo('Akses Fi belum disahkan.');return;}
     if(!bolehUrusJadual()){showInfo('Akses pengurusan atau Jadual Tambahan belum disahkan.');return;}
@@ -548,7 +658,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
   // HEM V2: iframe same-origin dalam Dashboard, tidak membuka tab baharu.
-  function openPengurusanMuridWorkspace(){
+  function openPengurusanMuridWorkspace(){if(fi123GuardNav_('other'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     const pane=$('pengurusan-murid-workspace'),frame=$('pengurusan-murid-workspace-frame');
     if(!pane||!frame){showInfo('Ruang Pengurusan Murid belum dipasang dalam HTML Dashboard.');return;}
@@ -669,7 +779,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     fiJejakHeaderMode();
   }
   window.retryJejakWorkspace=()=>fiJejakStartFrame(true);
-  function openJejakWorkspace(view='monitor'){
+  function openJejakWorkspace(view='monitor'){if(fi123GuardNav_('other'))return;
     if(!fiJejakCanOpen()){showInfo('Akses Smart e-Jejak memerlukan akaun guru aktif yang telah disahkan.');return;}
     closeOprWorkspace(true);fiJejakCloseQuick();
     fiJejakView=view==='scan'?'scan':'monitor';
@@ -793,7 +903,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const p=$('opr-workspace'),f=oprActiveFrame_();
     if(f&&p&&!p.hidden&&!fiP03BPending)f.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:fiOprCanOpen()&&(oprWorkspaceMode!=='permission'||fiJejakAdminAllowed)},location.origin);
   }
-  function openOprWorkspace(mode='eopr'){
+  function openOprWorkspace(mode='eopr'){if(fi123GuardNav_(mode))return;
     if(!['eopr','efail','profil','erph','koku','koku_murid','permission'].includes(mode))return;
     if(!fiOprCanOpen()||mode==='permission'&&!fiJejakAdminAllowed){showInfo('Modul memerlukan akses yang sah.');return;}
     const pane=$('opr-workspace');if(!pane)return;
@@ -802,11 +912,11 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
     fiJejakCloseQuick();closeJejakWorkspace(true);closeErphWorkspace(true);closeKehadiranWorkspace(true);closeKeberadaanWorkspace(true);closeReliefWorkspace(true);closeTugasanWorkspace(true);closeFiJadualWorkspace(true);closePengurusanMuridWorkspace(true);closeMobileMenu();
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
-    pane.dataset.workspaceMode=mode;r43ShellSync();pane.setAttribute('aria-label','Ruang kerja '+oprWorkspaceTitle());frame.title=oprWorkspaceTitle();$('opr-workspace-frame').style.display=mode==='erph'?'none':'block';$('opr-erph-keepalive-frame').style.display='none';$('opr-erph-resume-status').hidden=true;if(mode==='erph')void fiP03BOpen_(frame);else frame.src=MODULES[mode].url;fiV6Header();
+    pane.dataset.workspaceMode=mode;r43ShellSync();pane.setAttribute('aria-label','Ruang kerja '+oprWorkspaceTitle());frame.title=oprWorkspaceTitle();$('opr-workspace-frame').style.display=mode==='erph'?'none':'block';$('opr-erph-keepalive-frame').style.display='none';$('opr-erph-resume-status').hidden=true;if(mode==='erph'&&fi123Locked()){fiP03BDrop_();frame.style.display='block';frame.src=MODULES.erph.url+'&sim123=1';}else if(mode==='erph')void fiP03BOpen_(frame);else frame.src=MODULES[mode].url;fiV6Header();
   }
   function closeOprWorkspace(keepHash,forceDiscard=false){
     const pane=$('opr-workspace'),frame=oprActiveFrame_();if(!pane||pane.hidden)return;
-    const parked=!forceDiscard&&oprWorkspaceMode==='erph'&&!fiP03BPending&&fiP03BPark_(frame);
+    const parked=!fi123Locked()&&!forceDiscard&&oprWorkspaceMode==='erph'&&!fiP03BPending&&fiP03BPark_(frame);
     if(oprWorkspaceMode==='erph')r42ErphDisarm();oprWorkspaceEpoch++;pane.hidden=true;pane.classList.remove('is-open');delete pane.dataset.workspaceMode;r43ShellSync();$('opr-erph-resume-status').hidden=true;
     if(!parked){if(oprWorkspaceMode==='erph')fiP03BDrop_();frame?.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:false},location.origin);if(frame)frame.src='about:blank';}
     if(frame)frame.style.display='none';$('page-scroll').classList.remove('hidden');fiV6Header();
@@ -816,7 +926,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const f=oprActiveFrame_();if(e.origin!==location.origin||!f||e.source!==f.contentWindow)return;
     if(e.data?.type===(oprAccessChannel()+'_REQUEST'))oprSendAccess();
   });
-  async function openModule(id){const m=MODULES[id];if(!m)return;
+  async function openModule(id){if(fi123GuardNav_(id))return;const m=MODULES[id];if(!m)return;
     if(id==='jejak'){openJejakWorkspace();return;}
     if(id==='permission'){openOprWorkspace(id);return;}
     if(id==='eopr'||id==='efail'||id==='profil'||id==='erph'||(id==='koku'||id==='koku_murid')){openOprWorkspace(id);return;}
@@ -1013,7 +1123,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     const active=opr?'.fi-v5-bottom-attendance':jejak?'.fi-v5-bottom-jejak':attendance||keberadaan||relief||tugasan||hemMurid?'.fi-v5-bottom-attendance':'.fi-v5-bottom-home';
     $("mobile-bottom-nav").querySelector(active)?.classList.add('active');
   }
-  function fiV6OpenSchedule(){
+  function fiV6OpenSchedule(){if(fi123GuardNav_('other'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     if(!dashboardAuthenticated){showInfo('Dashboard sedang menyediakan data.');return;}
     fiV6ScheduleOpen=true;
@@ -1230,7 +1340,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
     if(key!=='hem')$('category-overview').insertAdjacentHTML('beforeend','<div class="fi-v8-hem-header" style="margin-top:16px">Statistik Kehadiran Sekolah</div>'+fiV8SchoolSummaryHTML());
     // Pautan modul bidang telah dipindahkan ke bahagian atas, tanpa pendua di bawah.
   }
-  function switchMainMenu(key){if(!MENUS[key])return;fiJejakCloseQuick();closeOprWorkspace(true);closeJejakWorkspace(true);activePage=key;
+  function switchMainMenu(key){if(fi123GuardNav_('other'))return;if(!MENUS[key])return;fiJejakCloseQuick();closeOprWorkspace(true);closeJejakWorkspace(true);activePage=key;
     $('breadcrumb-text').textContent=MENUS[key].title;
     renderShortcuts(key);
     $('right-my-roles-panel').classList.toggle('hidden',key==='laman_utama');
@@ -1245,7 +1355,7 @@ window.FiBridgeReady = new Promise((resolve,reject)=>{window.fiBridgeResolve=res
   function toggleMobileMenu(){const side=$('sidebar-container');const open=side.classList.contains('-translate-x-full');
     side.classList.toggle('-translate-x-full',!open);$('sidebar-backdrop').classList.toggle('active',open);$('mobile-action-menu').setAttribute('aria-expanded',String(open));}
   function closeMobileMenu(){if(window.innerWidth>=768)return; $('sidebar-container').classList.add('-translate-x-full');$('sidebar-backdrop').classList.remove('active');$('mobile-action-menu').setAttribute('aria-expanded','false');}
-  function openProfile(){
+  function openProfile(){if(fi123GuardNav_('other'))return;
     openOprWorkspace('profil');
   }
   window.openProfile=openProfile;
@@ -1724,6 +1834,12 @@ function fiOPRScope_(uid,source){
 }
 // Cache layer is only for own profile + authorised roster; other modules use the original transport.
 async function fiOPRRequest_(query,uid,source){
+ if(fi123Locked()){
+  if(oprWorkspaceMode!=='erph'||!fiOPRScope_(uid,source))throw Error('Modul belum disepadukan.');
+  const {operation,test,action,year,transport,...p}=query;
+  return fi123ModuleRequest_(operation,{...p,...(action?{rphAction:action}:{})});
+ }
+
  if(oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&['erphSave','erphReview','erphBankSave','erphConfigSave','erphArchive','erphTestAttendanceSave'].includes(query?.operation))fiP03Drop_();
  if(oprWorkspaceMode!=='profil')return fiOPRNetworkRequest_(query,uid,source);
  if(!fiOPRScope_(uid,source)||!query||!['efailProfileGet','efailProfileSave','efailProfileRoster'].includes(query.operation))throw Error('Akses modul tidak sah.');
@@ -1893,11 +2009,12 @@ function fiOPRWatch_(year,uid,source,callback){
 }
 // BB0105-P02: existing authenticated e-RPH iframe can reuse the same Firebase session.
 async function fiP02ErphReadToken_(uid,source){
+ if(fi123Locked())throw Error('Bacaan langsung LIVE disekat dalam Mod Ujian.');
  const generation=oprWorkspaceEpoch,scope=()=>oprWorkspaceMode==='erph'&&generation===oprWorkspaceEpoch&&fiOPRScope_(uid,source)&&window.FiAuthenticatedUser?.uid===uid&&auth?.currentUser?.emailVerified===true&&String(auth.currentUser.email||'').toLowerCase()===String(window.FiAuthenticatedUser?.email||'').toLowerCase();
  if(!scope())throw Error('Sesi bacaan e-RPH tidak sah.');const token=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');return token;
 }
 // P03A: only the current own e-RPH iframe can use session memory; no new backend operation.
-function fiP03Scope_(uid,source){return oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&auth?.currentUser?.emailVerified===true&&window.FiAuthenticatedUser?.uid===uid&&String(auth.currentUser.email||'').trim().toLowerCase()===String(window.FiAuthenticatedUser?.email||'').trim().toLowerCase();}
+function fiP03Scope_(uid,source){return !fi123Locked()&&oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&auth?.currentUser?.emailVerified===true&&window.FiAuthenticatedUser?.uid===uid&&String(auth.currentUser.email||'').trim().toLowerCase()===String(window.FiAuthenticatedUser?.email||'').trim().toLowerCase();}
 function fiP03Ticket_(uid,source){return fiP03Scope_(uid,source)?fiP03BootEpoch:null;}
 function fiP03SaveBoot_(uid,source,b,ticket){return fiP03Scope_(uid,source)&&fiP03Remember_(b,fiProfileCacheIdentity_(),ticket);}
 async function fiP03ReadBoot_(uid,source){
@@ -1943,7 +2060,45 @@ async function fiER110PolicyWatch_(uid,source,changed){
  function stop(){if(closed)return;closed=true;clearInterval(timer);off();}
  return stop;
 }
+
+async function fi123Wire_(operation,params){
+ const u=auth?.currentUser;
+ if(!fi123Admin()||!u||u.uid!==window.FiAuthenticatedUser?.uid||u.emailVerified!==true)throw Error('Sesi Admin tidak sah.');
+ const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'');
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Konfigurasi API tidak sah.');
+ const idToken=await u.getIdToken(),nonce='sim123-'+crypto.randomUUID();
+ if(auth.currentUser?.uid!==u.uid||!fi123Admin())throw Error('Sesi berubah.');
+ return new Promise((resolve,reject)=>{
+  const f=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
+  f.name=nonce;f.hidden=true;f.setAttribute('sandbox','allow-scripts allow-forms allow-same-origin');
+  form.hidden=true;form.method='POST';form.action=url;form.target=f.name;
+  field.type='hidden';field.name='payload';field.value=JSON.stringify({...params,operation,action:'fiSimulation123',nonce,idToken});form.append(field);
+  let timer,done=false;
+  function finish(err,value){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);field.value='';form.remove();f.remove();err?reject(err):resolve(value);}
+  function receive(e){
+   if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,f)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
+   if(auth.currentUser?.uid!==u.uid||!fi123Admin())return finish(Error('Sesi berubah.'));
+   if(e.data.ok!==true)return finish(Error(String(e.data.error||'Permintaan ujian ditolak.').slice(0,260)));
+   const r=e.data.simulation;if(r?.build!=='BB0123-PILOT')return finish(Error('Backend BB0123 belum disahkan.'));
+   finish(null,r);
+  }
+  timer=setTimeout(()=>finish(Error('Tiada respons. Semak sesi ujian sebelum mengulang.')),120000);
+  window.addEventListener('message',receive);document.body.append(f,form);try{form.submit();}catch(e){finish(e);}
+ });
+}
+async function fi123ModuleRequest_(operation,request){
+ const c=fi123Context();if(!c)throw Error('Konteks ujian tidak aktif.');
+ const result=await fi123Wire_(operation,{runId:c.runId,contextRevision:c.revision,request});
+ const now=fi123Context();if(!now||now.runId!==c.runId||now.revision!==c.revision||result.contextRevision!==c.revision||result.operation!==operation)throw Error('Konteks ujian berubah.');
+ return result.result;
+}
 window.FiDashboard={
+ sim123Request:fi123Wire_,
+ sim123Attendance:(op,params,uid,source)=>{
+  if(!fi123Locked()||fi123Module!=='kehadiran'||!fi123Context()||uid!==auth.currentUser?.uid||source!==$('kehadiran-workspace-frame')?.contentWindow||$('kehadiran-workspace')?.hidden||!['attList','attRead','attSave'].includes(op))throw Error('Akses kehadiran ujian ditolak.');
+  return fi123ModuleRequest_(op,params);
+ },
+
  erphWorkspaceProof:fiP03BProofRead_,
  erphWorkspaceProjection:(uid,source,b)=>fiP03Scope_(uid,source)?fiP03SafeBoot_(b):null,
  erphSessionTicket:fiP03Ticket_,

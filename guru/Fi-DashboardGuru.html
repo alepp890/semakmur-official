@@ -180,7 +180,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <input aria-label="Cari modul pada halaman ini" autocomplete="off" id="bestari-search" placeholder="Cari modul..." type="search"/>
 <kbd>Ctrl K</kbd>
 </div>
-<div class="header-tools">
+<div class="header-tools"><button id="fi123-desktop" class="fi123-toggle" role="switch" aria-checked="false" type="button" hidden>Mod Ujian</button>
 <button aria-label="Notifikasi" class="header-icon-button" id="top-notifications" onclick="showInfo('Notifikasi peribadi akan dipaparkan apabila modul berkaitan disambungkan.')"><svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button>
 <div class="header-divider"></div>
 <div class="header-clock"><button aria-label="Buka Takwim Sekolah" class="bestari-calendar-trigger" id="bestari-calendar-trigger" title="Buka Takwim Sekolah" type="button"><svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><rect height="16" rx="2" width="18" x="3" y="5"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></button><div><span id="header-date">Tarikh hari ini</span><strong id="header-time">—</strong></div></div>
@@ -193,7 +193,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <button aria-label="Kembali" class="v4-back" hidden="" id="v4-back" type="button"><i aria-hidden="true" class="fa-solid fa-arrow-left"></i></button>
 <strong id="v4-header-title">SeMAKMUR I-System</strong>
 <button type="button" id="fi-jejak-header-toggle" class="fi-jejak-header-toggle" role="switch" aria-checked="false" aria-label="Hidupkan Mod Ujian Pentadbir" hidden><span aria-hidden="true"></span></button>
-<div class="v4-head-actions">
+<div class="v4-head-actions"><button id="fi123-mobile" class="fi123-toggle" role="switch" aria-checked="false" type="button" hidden>Mod Ujian</button>
 <button id="fi-display-mobile" data-fi-display-open type="button" title="Keutamaan Paparan" aria-label="Keutamaan Paparan" aria-haspopup="dialog"><svg aria-hidden="true" class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h4m4 0h8M4 12h10m4 0h2M4 17h2m4 0h10"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 <button aria-label="Notifikasi" id="v4-bell" type="button"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button>
 <button id="r42-erph-refresh" aria-label="Muat semula e-RPH" title="Muat semula" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg></button><button aria-label="Profil guru" id="v4-profile" type="button"><span id="v4-initial">G</span></button>
@@ -486,7 +486,7 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
 <dialog id="fi-jejak-quick-dialog" aria-labelledby="jq-title" data-state="ready"><div class="jq-head"><div><span class="jq-kicker">Smart e-Jejak · Rasmi</span><h2 id="jq-title">Imbas QR PdPc</h2></div><button id="jq-close" type="button" aria-label="Tutup kamera">×</button></div><div class="jq-state" role="status" aria-live="polite"><span id="jq-symbol" class="jq-symbol" aria-hidden="true">⌖</span><div><strong id="jq-outcome">Imbas kad lokasi</strong><p id="jq-status">Membuka kamera…</p></div></div><video id="jq-video" playsinline autoplay muted hidden></video><canvas id="jq-canvas" hidden></canvas><div id="jq-detail" hidden></div><div class="jq-actions"><button id="jq-done" type="button">Tutup</button><button id="jq-retry" type="button">Imbas semula</button></div></dialog>
 <script defer src="modulaplikasi/vendor/jsQR-1.4.0.js"></script>
 <script defer src="modulaplikasi/Fi-SmartEJejak-Camera.js?v=bb0083"></script>
-<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083-bb0108-r4.3.1-bb0111-r5-bb0112-koku-r51-bb0113-r3-bb0114-r2-bb0115-bb0116-r2-bb0117-bb0118-bb0117r2-bb0119-bb0121-r9-bb0122-r7"></script>
+<script defer src="Fi-DashboardGuru.js?v=takwim-core-v71-jejak-v17-jw31d-opr-v21-design-v20-bb0033-opr22-efail31-bb0083-bb0108-r4.3.1-bb0111-r5-bb0112-koku-r51-bb0113-r3-bb0114-r2-bb0115-bb0116-r2-bb0117-bb0118-bb0117r2-bb0119-bb0121-r9-bb0122-r7-bb0123-pilot"></script>
 
 
 <!-- Tema dan susun atur admin desktop dikendalikan berasingan. -->
@@ -509,5 +509,31 @@ body.fi-v6-on-jejak #jejak-workspace .fi-keberadaan-frame-wrap{min-height:0;flex
  },true);
 })();
 </script>
+<dialog id="fi123-dialog" aria-labelledby="fi123-title">
+ <h2 id="fi123-title">Mod Ujian</h2>
+ <p id="fi123-context"></p>
+ <p class="fi123-advice">Pilot terkawal: e-RPH dan Kehadiran Murid. Modul lain belum disepadukan dan disekat. Simpan kerja sebelum menukar konteks.</p>
+ <label>Pengguna diuji<select id="fi123-staff"></select></label>
+ <div class="fi123-fields"><label>Tarikh<input id="fi123-date" type="date"></label><label>Masa (MYT)<input id="fi123-time" type="time"></label></div>
+ <div id="fi123-progress" hidden role="status">Sila tunggu…</div><p id="fi123-feedback" role="status"></p>
+ <div class="fi123-actions"><button id="fi123-apply" type="button" class="fi123-primary">Terapkan Simulasi</button><button id="fi123-new" type="button">Mulakan ujian baharu</button><button id="fi123-exit" type="button">Keluar Mod Ujian</button></div>
+ <div class="fi123-actions"><button id="fi123-erph" type="button" hidden>Buka Smart e-RPH</button><button id="fi123-att" type="button" hidden>Buka Kehadiran Murid</button></div>
+ <div class="fi123-actions"><button id="fi123-retry" type="button">Muat semula</button><button id="fi123-cancel" type="button">Tutup</button></div>
+ </dialog>
+ <style>
+ .fi123-toggle{border:1px solid #779686;border-radius:8px;background:#fff;color:#214a3c;padding:7px 10px;font:inherit;font-weight:650;white-space:nowrap}
+ .fi123-toggle[hidden],#fi123-dialog [hidden]{display:none!important}
+ .fi123-toggle[aria-checked=true]{background:#386756;color:white;border-color:#386756}
+ .v4-head-actions .fi123-toggle{font-size:11px;width:auto;min-width:64px;height:32px}
+ #fi123-dialog{width:min(480px,calc(100% - 28px));max-height:90dvh;overflow:auto;padding:22px;border:1px solid #d4dadc;border-radius:14px;background:var(--fi-surface,#fff);color:var(--fi-text,#142b3c);box-shadow:0 20px 60px #071e3240}
+ #fi123-dialog::backdrop{background:#132b4266}
+ #fi123-dialog h2{margin:0 0 10px;font-size:21px;font-weight:700}#fi123-dialog p{margin:8px 0;font-size:13px}
+ #fi123-dialog label{display:block;font-size:13px;font-weight:600;margin:10px 0}
+ #fi123-dialog select,#fi123-dialog input{display:block;width:100%;min-width:0;padding:10px;margin-top:5px;border:1px solid #c8d1d6;border-radius:8px;background:var(--fi-surface,#fff);color:inherit}
+ .fi123-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fi123-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+ #fi123-dialog button{padding:9px 12px;border:1px solid #c8d1d6;border-radius:8px;background:var(--fi-surface,#fff);color:inherit;font-weight:600;font-size:13px}
+ #fi123-dialog button.fi123-primary{background:#173850;color:#fff}#fi123-dialog button:disabled{opacity:.5}
+ .fi123-advice{color:#526478}.fi123-active .fi123-toggle{box-shadow:0 0 0 2px #91b4a6}
+ </style>
 </body>
 </html>
