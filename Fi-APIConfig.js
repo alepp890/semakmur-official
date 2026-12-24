@@ -6,6 +6,6 @@
  * Update only this file if the active deployment URL is different.
  */
 window.SeMAKMURFiAPIConfig = Object.freeze({
-  webAppExecUrl: 'https://script.google.com/macros/s/AKfycbziZDUw-NNzgXXaw1r5vqdRCM9ozv5OXWVPs9bjXjXp96gJSSa3zRFy0skHItLtSKWqqA/exec',
+  webAppExecUrl: 'https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbwhOEP4scSE-PD-kWnCU_upUjdjTl5BH55-GirD8agdeym6TcSsJFLBJNtvd_Wyehi2tg/exec',
   clientRelease: 'V5.1.3'
 });
