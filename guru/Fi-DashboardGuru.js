@@ -1772,6 +1772,45 @@ function login(){location.replace('../Fi-LoginSession.html');}
 // The Firebase ID token stays in the Dashboard-to-backend form, not the Jejak iframe.
 function fiJejak15Trusted_(origin){try{const u=new URL(origin),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.port&&(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com'));}catch(e){return false;}}
 function fiJejak15FromFrame_(source,frame){try{let w=source;for(let i=0;i<8&&w;i++){if(w===frame.contentWindow)return true;const p=w.parent;if(p===w)break;w=p;}}catch(e){}return false;}
+// V5 shared POST bridge. Existing caller scopes and validators remain authoritative.
+// One listener for pending requests; nonce + Google origin + exact frame ancestry.
+const fiV5Pending_=new Map();
+function fiV5Receive_(e){
+ if(!fiJejak15Trusted_(e.origin)||e.data?.channel!=='semakmur-fi-doc-v1')return;
+ const entry=fiV5Pending_.get(e.data.nonce);
+ if(!entry||!fiJejak15FromFrame_(e.source,entry.frame))return;
+ entry.receive(e.data);
+}
+function fiV5Bridge_({url,nonce,payload,prefix,aria=true,timeout=120000,scope,signal,
+ timeoutMessage,closedMessage,submitMessage,abortMessage,onFinish,validate}){
+ return new Promise((resolve,reject)=>{
+  const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
+  iframe.name=prefix+nonce;iframe.hidden=true;if(aria)iframe.setAttribute('aria-hidden','true');
+  iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
+  form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;field.type='hidden';field.name='payload';field.value=payload;form.appendChild(field);
+  let done=false,timer,scopeTimer;
+  const abort=()=>finish(Error(abortMessage||'Semakan dibatalkan.'));
+  function finish(error,result){
+   if(done)return;done=true;clearTimeout(timer);clearInterval(scopeTimer);
+   fiV5Pending_.delete(nonce);if(!fiV5Pending_.size)window.removeEventListener('message',fiV5Receive_);
+   signal?.removeEventListener('abort',abort);field.value='';form.remove();iframe.remove();
+   try{onFinish?.(error);}catch(_){}
+   error?reject(error):resolve(result);
+  }
+  function receive(d){
+   if(done)return;
+   try{finish(null,validate(d));}catch(error){finish(error instanceof Error?error:Error('Respons Fi-Sync tidak sah.'));}
+  }
+  if(fiV5Pending_.has(nonce)){field.value='';reject(Error('Permintaan bertindih.'));return;}
+  if(!fiV5Pending_.size)window.addEventListener('message',fiV5Receive_);
+  fiV5Pending_.set(nonce,{frame:iframe,receive});
+  timer=setTimeout(()=>finish(Error(timeoutMessage)),timeout);
+  if(scope)scopeTimer=setInterval(()=>{if(!scope())finish(Error(closedMessage));},1000);
+  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
+  try{document.body.append(iframe,form);form.submit();}catch(_){finish(Error(submitMessage));}
+ });
+}
+
 async function fiJejak15Transport_(query,signal,uid){
  if(signal?.aborted)throw Error('Semakan dibatalkan.');
  const current=auth?.currentUser;if(!current||current.uid!==uid)throw Error('Sesi berubah. Buka semula Dashboard.');
@@ -1782,26 +1821,19 @@ async function fiJejak15Transport_(query,signal,uid){
  const idToken=await current.getIdToken();
  if(signal?.aborted||auth.currentUser?.uid!==uid)throw Error('Sesi berubah. Buka semula Dashboard.');
  const nonce='jejak-'+crypto.randomUUID();
- return new Promise((resolve,reject)=>{
-  const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
-  iframe.name='fi-jejak-'+nonce;iframe.hidden=true;iframe.setAttribute('aria-hidden','true');iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
-  form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;field.type='hidden';field.name='payload';field.value=JSON.stringify({action:'fiJejakLiveCheck',...query,idToken,nonce});form.appendChild(field);
-  let done=false,watchdog;
-  function settle(error,data){if(done)return;done=true;clearTimeout(watchdog);window.removeEventListener('message',onMessage);signal?.removeEventListener('abort',abort);field.value='';iframe.remove();form.remove();error?reject(error):resolve(data);}
-  function abort(){settle(Error('Semakan dibatalkan.'));}
-  function onMessage(e){if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe))return;const d=e.data;if(d?.channel!=='semakmur-fi-doc-v1'||d.nonce!==nonce)return;
-   if(d.ok!==true){const code=String(d.error||'');settle(Error(/^JEJAK_[A-Z_]+$/.test(code)?code:'Backend menolak semakan. Semak akses atau deployment terbaru.'));return;}
+ return fiV5Bridge_({url,nonce,prefix:'fi-jejak-',payload:JSON.stringify({action:'fiJejakLiveCheck',...query,idToken,nonce}),signal,timeout:90000,
+  timeoutMessage:query.operation==='scan'?'Simpanan belum dapat disahkan. Semak Monitor/Rekod atau imbas semula dalam blok sama.':'Fi-Sync belum memberi respons. Semak deployment dan Executions.',
+  submitMessage:'Permintaan tidak dapat dihantar.',abortMessage:'Semakan dibatalkan.',
+  validate:d=>{
+   if(d.ok!==true){const code=String(d.error||'');throw Error(/^JEJAK_[A-Z_]+$/.test(code)?code:'Backend menolak semakan. Semak akses atau deployment terbaru.');}
    const j=d.jejak;
    const recorded=j?.attendanceRecorded===true;
    const valid=j?.build==='JEJAK-V1.7-OFFICIAL'&&j.officialEnabled===true&&typeof j.attendanceRecorded==='boolean'&&
      (recorded?(query.operation==='scan'&&j.matched===true&&['DIREKOD','SUDAH DIREKOD'].includes(j.status)&&[0,2].includes(j.firestoreWrites)):
      (j.matched!==true&&(j.firestoreWrites===0||j.status==='SIMPANAN BELUM DISAHKAN'&&j.firestoreWrites===null)));
-   if(!valid){settle(Error('Respons Fi-Sync bukan versi rasmi V1.7. Semak deployment.'));return;}
-   if(auth.currentUser?.uid!==uid){settle(Error('Sesi berubah.'));return;}settle(null,d.jejak);
+   if(!valid)throw Error('Respons Fi-Sync bukan versi rasmi V1.7. Semak deployment.');
+   if(auth.currentUser?.uid!==uid)throw Error('Sesi berubah.');return d.jejak;
   }
-  watchdog=setTimeout(()=>settle(Error(query.operation==='scan'?'Simpanan belum dapat disahkan. Semak Monitor/Rekod atau imbas semula dalam blok sama.':'Fi-Sync belum memberi respons. Semak deployment dan Executions.')),90000);
-  window.addEventListener('message',onMessage);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
-  document.body.append(iframe,form);try{form.submit();}catch(e){settle(Error('Permintaan tidak dapat dihantar.'));}
  });
 }
 // Use the existing Firebase user and read the date-scoped teacher projection.
@@ -1986,23 +2018,17 @@ async function fiOPRNetworkRequest_(query,uid,source){
  const {transport:ignoredTransport,...legacyQuery}=query;
  const nonce='opr-'+crypto.randomUUID(),payload=fiOPRPayload_(legacyQuery,mode,idToken,nonce);
  if(payload.length>3500000)throw Error('Muatan OPR terlalu besar.');
- return new Promise((resolve,reject)=>{
-  const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
-  iframe.name='fi-opr-'+nonce;iframe.hidden=true;iframe.setAttribute('aria-hidden','true');iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
-  form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;field.type='hidden';field.name='payload';field.value=payload;form.appendChild(field);
-  let done=false,timer,scopeTimer;const wireAt=Date.now();
-  function finish(error,result){if(done)return;done=true;if(mode==='erph')console.info('[ERPH-PERF-R4]',JSON.stringify({op:query.operation,transport:'IFRAME',ok:!error,tokenMs,wireMs:Date.now()-wireAt}));clearTimeout(timer);clearInterval(scopeTimer);window.removeEventListener('message',receive);field.value='';form.remove();iframe.remove();error?reject(error):resolve(result);}
-  function receive(e){
-   if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
-   if(!scope()){finish(Error('Sesi berubah.'));return;}
-   if(e.data.ok!==true){finish(Error(String(e.data.error||'Akses OPR ditolak.').slice(0,260)));return;}
-   const d=e.data.opr;if(!(mode==='permission'?d?.build==='BB0116-RBAC':mode==='koku_murid'?d?.build===(query.operation.startsWith('p117Ko')?'BB0117-PARENT':'BB0115-KM'):mode==='koku'?d?.build==='BB0111-KOKU':['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build))||d.operation!==query.operation){finish(Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.'));return;}
-   fiP06Perf_(mode,query.operation,e.data);
-   finish(null,d.result);
+ const wireAt=Date.now();
+ return fiV5Bridge_({url,nonce,payload,prefix:'fi-opr-',scope,
+  timeoutMessage:'Fi-Sync belum memberi respons. Jika menyimpan, semak Rekod Saya dahulu sebelum cuba lagi.',
+  closedMessage:'Ruang kerja OPR ditutup.',submitMessage:'Permintaan OPR gagal dihantar.',
+  onFinish:error=>{if(mode==='erph')console.info('[ERPH-PERF-R4]',JSON.stringify({op:query.operation,transport:'IFRAME',ok:!error,tokenMs,wireMs:Date.now()-wireAt}));},
+  validate:data=>{
+   if(!scope())throw Error('Sesi berubah.');
+   if(data.ok!==true)throw Error(String(data.error||'Akses OPR ditolak.').slice(0,260));
+   const d=data.opr;if(!(mode==='permission'?d?.build==='BB0116-RBAC':mode==='koku_murid'?d?.build===(query.operation.startsWith('p117Ko')?'BB0117-PARENT':'BB0115-KM'):mode==='koku'?d?.build==='BB0111-KOKU':['OPR-V2.0-RASMI','OPR-V2.1-RASMI','OPR-V2.2-RASMI'].includes(d?.build))||d.operation!==query.operation)throw Error('Respons bukan Smart e-OPR V2.x. Semak deployment Fi-Sync.');
+   fiP06Perf_(mode,query.operation,data);return d.result;
   }
-  timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Jika menyimpan, semak Rekod Saya dahulu sebelum cuba lagi.')),120000);
-  scopeTimer=setInterval(()=>{if(!scope())finish(Error('Ruang kerja OPR ditutup.'));},1000);
-  window.addEventListener('message',receive);document.body.append(iframe,form);try{form.submit();}catch(e){finish(Error('Permintaan OPR gagal dihantar.'));}
  });
 }
 // BB0113: same-origin authenticated bridge; token remains in Dashboard.
@@ -2016,20 +2042,15 @@ async function fiHem113Request_(query,uid,source){
  const idToken=await auth.currentUser.getIdToken();if(!scope())throw Error('Sesi berubah.');
  const nonce='hem-'+crypto.randomUUID(),payload=JSON.stringify({...query,action:'fiOPR',idToken,nonce});
  if(payload.length>250000)throw Error('Permintaan terlalu besar.');
- return new Promise((resolve,reject)=>{
-  const iframe=document.createElement('iframe'),form=document.createElement('form'),field=document.createElement('input');
-  iframe.name='fi-hem-'+nonce;iframe.hidden=true;iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
-  form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;field.type='hidden';field.name='payload';field.value=payload;form.appendChild(field);
-  let done=false,timer,scopeTimer;
-  function finish(error,result){if(done)return;done=true;clearTimeout(timer);clearInterval(scopeTimer);window.removeEventListener('message',receive);field.value='';form.remove();iframe.remove();error?reject(error):resolve(result);}
-  function receive(e){if(!fiJejak15Trusted_(e.origin)||!fiJejak15FromFrame_(e.source,iframe)||e.data?.channel!=='semakmur-fi-doc-v1'||e.data.nonce!==nonce)return;
-   if(!scope())return finish(Error('Sesi berubah.'));if(e.data.ok!==true)return finish(Error(String(e.data.error||'Akses HEM ditolak.').slice(0,260)));
-   const r=e.data.opr;if(r?.build!==(query.operation.startsWith('p117Staff')?'BB0117-PARENT':'BB0113-HEM')||r.operation!==query.operation)return finish(Error('Backend BB0113 belum aktif.'));
-   finish(null,r.result);
+ return fiV5Bridge_({url,nonce,payload,prefix:'fi-hem-',aria:false,scope,
+  timeoutMessage:'Fi-Sync belum memberi respons. Muat semula sebelum mengulang tindakan simpan.',
+  closedMessage:'Ruang kerja HEM ditutup.',submitMessage:'Permintaan gagal dihantar.',
+  validate:data=>{
+   if(!scope())throw Error('Sesi berubah.');
+   if(data.ok!==true)throw Error(String(data.error||'Akses HEM ditolak.').slice(0,260));
+   const r=data.opr;if(r?.build!==(query.operation.startsWith('p117Staff')?'BB0117-PARENT':'BB0113-HEM')||r.operation!==query.operation)throw Error('Backend BB0113 belum aktif.');
+   return r.result;
   }
-  timer=setTimeout(()=>finish(Error('Fi-Sync belum memberi respons. Muat semula sebelum mengulang tindakan simpan.')),120000);
-  scopeTimer=setInterval(()=>{if(!scope())finish(Error('Ruang kerja HEM ditutup.'));},1000);
-  window.addEventListener('message',receive);document.body.append(iframe,form);try{form.submit();}catch(_){finish(Error('Permintaan gagal dihantar.'));}
  });
 }
 function fiOPRWatch_(year,uid,source,callback){
