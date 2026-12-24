@@ -138,7 +138,7 @@ document.addEventListener('click',e=>{
     permission:{title:'Peranan & Hak Akses',icon:'fa-shield-halved',tone:'green',url:'modulaplikasi/Fi-Permission.html?v=BB0117'},
     koku_murid:{title:'Pengurusan Kokurikulum Murid',icon:'fa-users',tone:'green',url:'modulaplikasi/Fi-KokuMurid.html?v=BB0123-R2'},
     koku:{title:'Smart e-KOKU',icon:'fa-trophy',tone:'green',url:'modulaplikasi/Fi-SmartKoku.html?v=BB0115&pfm=BB0116-R2'},
-    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=BB0124-R2.10&pfm=BB0116-R2'},
+    erph:{title:'Smart e-RPH',icon:'fa-book-open',tone:'green',url:'modulaplikasi/Fi-SmartERPH.html?v=V4.0-RC1&pfm=BB0116-R2'},
     manual:{title:'e-Manual Pengurusan',icon:'fa-book-bookmark',tone:'blue',url:'modulaplikasi/e-ManualPengurusan.html?v=BB0116'},
     jadual:{title:'Fi-JadualWaktu',icon:'fa-calendar-days',tone:'green',url:'modulaplikasi/Fi-JadualWaktu.html?v=BB0122-R5&pfm=BB0116-R2'},
     jejak:{title:'Smart e-Jejak PdPc',icon:'fa-qrcode',tone:'blue',url:'modulaplikasi/Fi-SmartEJejak.html?pfm=BB0116-R2'},
@@ -151,11 +151,11 @@ document.addEventListener('click',e=>{
     profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064&pfm=BB0116-R2'},
     efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063&pfm=BB0116-R2'},
     eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2&pfm=BB0116-R2'},
-    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?pfm=BB0116-R2'},
+    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC1'},
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0122-R5&pfm=BB0116-R2'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
-    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=BB0124-R2.10&pfm=BB0116-R2'},
+    kehadiran:{title:'Kehadiran Murid',icon:'fa-user-check',tone:'green',url:'modulaplikasi/Fi-KehadiranMurid.html?v=V4.0-RC1&pfm=BB0116-R2'},
     pengurusan_murid:{title:'Pengurusan Murid',icon:'fa-users-gear',tone:'green',url:'modulaplikasi/Fi-PendaftaranMurid.html?v=BB0117R2&pfm=BB0116-R2'},
     keberadaan:{title:'e-Keberadaan',icon:'fa-clipboard-user',tone:'blue',url:'modulaplikasi/Fi-KeberadaanGuru.html?pfm=BB0116-R2'},
     apdm:{title:'APDM',icon:'fa-users',tone:'blue',url:'https://apdm.moe.gov.my'},
@@ -442,7 +442,7 @@ document.addEventListener('click',e=>{
     }
     fiKehadiranStatus('Memaparkan Smart Kehadiran…','Senarai kelas akan tersedia sebaik halaman dimulakan.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=BB0124-R2.10&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=V4.0-RC1&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
@@ -596,7 +596,7 @@ document.addEventListener('click',e=>{
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#bertugas');
     if(frame.dataset.fiReady==='1')$('fi-tugasan-loading').hidden=true;
     else tugasanWorkspaceStatus('Membuka e-Tugasan Mingguan…','Mengesahkan akaun MOE dan memuatkan minggu bertugas.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=BB0123-R2&pfm=BB0116-R2'+(fi123Context()?'&sim123=1':'');
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC1'+(fi123Context()?'&sim123=1':'');
     fiV6Header();
   }
   function closeTugasanWorkspace(keepHash){
@@ -609,7 +609,7 @@ document.addEventListener('click',e=>{
   function retryTugasanWorkspace(){
     const frame=$('tugasan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';tugasanWorkspaceStatus('Memuat semula e-Tugasan Mingguan…','Mengesahkan sesi semula.');
-    frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=5.3.4&pfm=BB0116-R2&retry='+Date.now();
+    frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC1&refresh='+Date.now();
   }
   window.closeTugasanWorkspace=closeTugasanWorkspace;
   window.retryTugasanWorkspace=retryTugasanWorkspace;

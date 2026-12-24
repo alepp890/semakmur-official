@@ -1213,6 +1213,7 @@ function tmBusy(flag){tmState.busy=!!flag;tm$('tm-loading').hidden=!flag;
   tmProcess('api',!!flag,'Memuatkan Data Tugasan Mingguan','Menyemak rekod rasmi, minggu dan kumpulan bertugas…');
   document.querySelectorAll('button,select,input,textarea').forEach(el=>{if(el.id==='tm-year'||el.id==='tm-refresh')el.disabled=flag;});}
 function tmSignal(type){if(new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window)window.parent.postMessage({type},location.origin);}
+function tmV4FromFrame(source,frame){try{let w=source;for(let i=0;i<8&&w;i++){if(w===frame.contentWindow)return true;const p=w.parent;if(p===w)break;w=p;}}catch(_){}return false;}
 function tmTrusted(origin){try{const u=new URL(origin);if(u.protocol!=='https:'||u.port||u.username||u.password)return false;const host=u.hostname.toLowerCase();return host==='script.google.com'||host==='script.googleusercontent.com'||host.endsWith('.script.googleusercontent.com')||host.endsWith('-script.googleusercontent.com');}catch{return false;}}
 let tm61Inflight=0;
 async function tmAPI(op,extra={}){
@@ -1238,14 +1239,14 @@ async function tmAPIOnce_(op,extra={}){
     const iframe=document.createElement('iframe');iframe.hidden=true;iframe.name='tm3-'+nonce;
     iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
     const form=document.createElement('form');form.method='POST';form.action=url;form.target=iframe.name;form.hidden=true;
-    const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify({action:'fiTM',nonce,idToken,op,...extra});form.appendChild(input);
+    const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify({...extra,action:'fiTM',nonce,idToken,op});form.appendChild(input);
     let finished=false;
-    function cleanup(){clearTimeout(timer);window.removeEventListener('message',onMessage);form.remove();iframe.remove();}
-    function onMessage(e){if(e.data?.channel!=='semakmur-fi-doc-v1'||!tmTrusted(e.origin)||e.data?.nonce!==nonce||finished)return;
-      finished=true;cleanup();e.data.ok?resolve(e.data):reject(Error(e.data.error||'Backend menolak permintaan.'));
+    function cleanup(){clearTimeout(timer);window.removeEventListener('message',onMessage);input.value='';form.remove();iframe.remove();}
+    function onMessage(e){if(e.data?.channel!=='semakmur-fi-doc-v1'||!tmTrusted(e.origin)||!tmV4FromFrame(e.source,iframe)||e.data?.nonce!==nonce||finished)return;
+      finished=true;cleanup();if(tmState.auth?.currentUser?.uid!==user.uid){reject(Error('Sesi berubah.'));return;}e.data.ok?resolve(e.data):reject(Error(e.data.error||'Backend menolak permintaan.'));
     }
     const timer=setTimeout(()=>{if(!finished){finished=true;cleanup();reject(Error('Tiada respons backend. Simpanan mungkin masih diproses; semak Apps Script → Executions dahulu sebelum tekan Simpan lagi.'));}},90000);
-    window.addEventListener('message',onMessage);document.body.append(iframe,form);form.submit();
+    window.addEventListener('message',onMessage);document.body.append(iframe,form);try{form.submit();}catch(e){finished=true;cleanup();reject(e);}
   });
 }
 async function tmRun(action,after){if(window.SeMAKMUR_TM5_UI?.sandboxActive?.()){try{return await action();}catch(e){tmNotice(e.message||String(e),true);return null;}finally{if(after)after();}}if(tmState.busy)return;tmBusy(true);tmNotice('');try{return await action();}catch(e){console.error('[Smart Tugasan Mingguan]',e);tmNotice(e.message||String(e),true);tmSignal('semakmur-tm-error');return null;}finally{tmBusy(false);if(after)after();}}
@@ -2723,17 +2724,17 @@ function tm533BindClear(root){
   [...panel.children].forEach(el=>el.hidden=true);
   const root=document.createElement('div');root.id='tm5-root';panel.append(root);
   const S={weeks:[],week:null,days:[],actor:null,teachers:[],corrections:[],current:null,reportStop:null,reportListenKey:'',forceBackendOnce:false,
-    chosen:'',screen:'fill',mobileDetail:false,loaded:false,request:0,previewOrigin:'directory',directoryAt:0,
+    chosen:'',directoryChosen:'',screen:'fill',mobileDetail:false,loaded:false,request:0,previewOrigin:'directory',directoryAt:0,
     directoryPending:null,reportCache:new Map(),reportPending:new Map(),reportAt:0,activeYear:'',dirty:false,modalRoot:null,editingDate:'',editReason:'',editRevision:''};
   const SB={active:false,info:null,role:'ADMIN',busy:false};
   const reportMe=()=>SB.active?String(S.actor?.id||SB.role):tmMe();
   const TM51B_TTL=120000;
   const reporterKey=(w,year)=>String(tmState.user?.uid||'')+'|'+String(year)+'|'+String(w);
   function clearReportCache(){S.request++;S.reportStop?.();S.reportStop=null;S.reportListenKey='';S.directoryAt=0;S.loaded=false;S.directoryPending=null;
-    S.reportCache.clear();S.reportPending.clear();S.activeYear='';S.forceBackendOnce=false;S.reportFence=new Map();S.reportHash='';}
+    S.reportCache.clear();S.reportPending.clear();S.activeYear='';S.chosen='';S.directoryChosen='';S.forceBackendOnce=false;S.reportFence=new Map();S.reportHash='';}
 
   function resetAccount(){if(SB.cacheUid){try{sessionStorage.removeItem('semakmur-tm62-uat:'+SB.cacheUid);}catch(e){}}SB.local=null;SB.cacheUid='';SB.active=false;SB.info=null;SB.boot=null;SB.role="ADMIN";const controls=tm$('tm62-local-controls');if(controls)controls.hidden=true;S.request++;S.modalRoot?.remove();S.modalRoot=null;if(S.returnRoot?.tm64Close)S.returnRoot.tm64Close();else S.returnRoot?.remove();S.returnRoot=null;S.reportStop?.();S.reportStop=null;S.reportListenKey='';clearReportCache();S.week=null;S.days=[];S.actor=null;
-    S.teachers=[];S.corrections=[];S.chosen='';S.screen='fill';S.mobileDetail=false;S.returnPage=false;S.gpkDraftNote='';S.dirty=false;S.editingDate='';S.editReason='';S.editRevision='';
+    S.teachers=[];S.corrections=[];S.chosen='';S.directoryChosen='';S.screen='fill';S.mobileDetail=false;S.returnPage=false;S.gpkDraftNote='';S.dirty=false;S.editingDate='';S.editReason='';S.editRevision='';
     chrome();}
   const reportWrites=new Set(['tm5SaveDay','tm5Reopen','tm5RequestEdit','tm5SaveWeek','tm5GpkReview','tm5GBReview']);
   const esc=v=>tmEsc(v);
@@ -2771,12 +2772,15 @@ function tm533BindClear(root){
   function chrome(){root.innerHTML=`<div class="tm5-toolbar-card tm538-nav-shell"><div class="tm5-report-actions tm538-attached-tabs" role="group" aria-label="Menu laporan">
     <button type="button" id="tm5-fill-tab" class="tm5-action current" aria-pressed="true">Isi Laporan</button>
     <button type="button" id="tm5-directory-tab" class="tm5-action" aria-pressed="false">Direktori Program</button>
-  </div><div class="tm5311-desktop-demo-control"><button type="button" id="tm52-demo-toggle" aria-pressed="false" hidden style="display:none">Mod Ujian Pentadbir: OFF</button></div><div id="tm5-message" role="status" aria-live="polite"></div></div><section id="tm60-tools" class="tm5-card" hidden></section><div id="tm5-content"></div>`;
+  </div><label id="tm5-week-label" class="tm-v4-week-picker" hidden>Minggu <select id="tm5-week-select" aria-label="Minggu laporan"></select></label><div class="tm5311-desktop-demo-control"><button type="button" id="tm52-demo-toggle" aria-pressed="false" hidden style="display:none">Mod Ujian Pentadbir: OFF</button></div><div id="tm5-message" role="status" aria-live="polite"></div></div><section id="tm60-tools" class="tm5-card" hidden></section><div id="tm5-content"></div>`;
     root.querySelector('#tm5-fill-tab').onclick=guard(async()=>{
+      if(S.writePending)return;
       if(SB.active)return tm60ReloadReport();
       if(S.mobileDetail&&!tm53Desktop()){if(S.dirty&&!await tm5318Confirm('Borang belum disimpan. Kembali ke senarai dan buang perubahan?'))return;S.dirty=false;clearDayEdit();S.mobileDetail=false;S.returnPage=false;renderEditorLegacyMobile();return;}
-      return openPrimary();});
+      return openPrimary(S.screen!=='fill');});
+    root.querySelector('#tm5-week-select').onchange=guard(async e=>{const target=e.target.value,prior=S.chosen;if(S.writePending){e.target.value=prior;return;}if(S.dirty&&!await tm5318Confirm('Borang belum disimpan. Tukar minggu dan buang perubahan?')){e.target.value=prior;return;}const w=S.weeks.find(x=>weekId(x)===target&&planned(x));if(!w){e.target.value=prior;return;}S.dirty=false;clearDayEdit();S.chosen=target;await loadWeek(w,false);});
     root.querySelector('#tm5-directory-tab').onclick=guard(async()=>{
+      if(S.writePending)return;
       if((S.dirty)&&!await tm5318Confirm('Perubahan borang belum disimpan. Buka direktori dan buang perubahan?'))return;
       S.dirty=false;S.mobileDetail=false;return directory(false);
     });
@@ -2789,6 +2793,7 @@ function tm533BindClear(root){
     const fill=root.querySelector('#tm5-fill-tab'),dir=root.querySelector('#tm5-directory-tab');
     fill?.classList.toggle('current',name==='fill');dir?.classList.toggle('current',name==='directory'||name==='preview');
     fill?.setAttribute('aria-pressed',name==='fill'?'true':'false');dir?.setAttribute('aria-pressed',name==='directory'||name==='preview'?'true':'false');
+    renderWeekPicker();
   };
   const metaReady=(m,id)=>typeof m?.[id]?.planStatus==='string';
   async function fetchWeeks(force=false){
@@ -2821,23 +2826,35 @@ function tm533BindClear(root){
   }
   const planned=w=>!!w?.ready;
   const containsNow=w=>String(w.from||'')<=today()&&today()<=String(w.to||'');
-  async function openPrimary(){
+  function renderWeekPicker(){
+    const label=root.querySelector('#tm5-week-label'),select=root.querySelector('#tm5-week-select');
+    if(!label||!select)return;
+    label.hidden=SB.active||S.screen!=='fill';if(label.hidden)return;
+    const weeks=S.weeks.filter(w=>planned(w)&&String(w.from||'')<=today());
+    select.innerHTML='<option value="">Pilih minggu</option>'+weeks.map(w=>'<option value="'+esc(weekId(w))+'">Minggu '+esc(w.label)+' · '+esc(showDate(w.from))+'</option>').join('');
+    select.value=weeks.some(w=>weekId(w)===S.chosen)?S.chosen:'';
+    select.disabled=!!S.writePending||!weeks.length;
+  }
+  async function openPrimary(resetWeek=false){
     if(SB.active)return tm60ReloadReport();
     if(S.dirty&&S.week){setTab('fill');return;}
-    setTab('fill');await fetchWeeks();
-    let w=S.weeks.find(w=>weekId(w)===S.chosen&&planned(w));
-    if(!w)w=S.weeks.find(w=>containsNow(w)&&planned(w))||S.weeks.find(planned);
-    if(!w){slot().innerHTML='<div class="tm5-card tm5-empty">Belum ada jadual rasmi untuk diisi.</div>';return;}
+    if(S.writePending)return;
+    if(resetWeek){S.chosen='';detachReport();}
+    setTab('fill');const seq=++S.request;await fetchWeeks();if(seq!==S.request||S.screen!=='fill')return;
+    let w=S.weeks.find(w=>weekId(w)===S.chosen&&planned(w)&&String(w.from||'')<=today());
+    if(!w)w=S.weeks.find(w=>containsNow(w)&&planned(w));
+    S.chosen=w?weekId(w):'';renderWeekPicker();
+    if(!w){detachReport();slot().innerHTML='<div class="tm5-card tm5-empty">Tiada jadual rasmi minggu semasa. Pilih minggu yang tersedia.</div>';return;}
     await loadWeek(w,false);
   }
-  async function openFromOverview(id){if(!SB.active&&S.dirty&&String(S.week?.id)!==String(id)&&!await tm5318Confirm('Borang belum disimpan. Tukar minggu dan buang perubahan?'))return;if(SB.active){tmTab('report-studio');return tm60ReloadReport();}S.chosen=String(id||'');tmTab('report-studio');if(!S.loaded)await fetchWeeks();
+  async function openFromOverview(id){if(S.writePending)return;if(!SB.active&&S.dirty&&String(S.week?.id)!==String(id)&&!await tm5318Confirm('Borang belum disimpan. Tukar minggu dan buang perubahan?'))return;if(SB.active){tmTab('report-studio');return tm60ReloadReport();}S.dirty=false;S.chosen=String(id||'');tmTab('report-studio');if(!S.loaded)await fetchWeeks();
     const w=S.weeks.find(x=>weekId(x)===S.chosen);
     if(!w){setTab('fill');slot().innerHTML='<div class="tm5-card tm5-empty">Minggu belum tersedia.</div>';return;}
     await loadWeek(w,false);
   }
   async function directory(reload=false){
-    S.request++;setTab('directory');
-    await fetchWeeks(reload);
+    const seq=++S.request;setTab('directory');
+    await fetchWeeks(reload);if(seq!==S.request||S.screen!=='directory')return;
     const visible=S.weeks.filter(w=>String(w.from||'')<=today()).sort((a,b)=>String(b.from).localeCompare(String(a.from)));
     const rows=visible.map((w,i)=>{const complete=w.status==='DISAHKAN'&&planned(w);
       const label=statusName(w.status),cls=w.status==='DISAHKAN'?'approved':w.status==='MENUNGGU_GPK'?'tm525-gpk':w.status==='MENUNGGU_GB'?'tm525-gb':'pending';
@@ -2898,7 +2915,14 @@ function tm533BindClear(root){
       if(mobile&&!preview&&!tm53Desktop()){S.mobileDetail=true;renderEditor();}
     });
   }
+  function detachReport(){
+    S.reportStop?.();S.reportStop=null;S.reportListenKey='';S.reportVerified=false;S.reportHash='';
+    S.week=null;S.days=[];S.current=null;S.actor=null;S.teachers=[];S.corrections=[];
+    slot().innerHTML='<section class="tm5-card tm5-empty">Memuatkan laporan minggu pilihan…</section>';
+  }
   async function loadWeek(w,preview=false,selectedDate=''){
+    if(S.writePending)return;
+    if(S.week?.id!==weekId(w)||String(S.week?.year)!==String(w.year||tmState.year)||preview!==(S.screen==='preview'))detachReport();
     const seq=++S.request,year=String(w.year||tmState.year),id=weekId(w),key=reporterKey(id,year),context=tm66Context();
     let data,record=null,verifiedMirror=false;const current=()=>seq===S.request&&(SB.active||tm66Current(context)&&String(tmState.year)===year);
     try{
@@ -2941,7 +2965,7 @@ function tm533BindClear(root){
   function applyReportData(data,year,preview=false,selectedDate=''){
     S.week={...data.week,year,from:tmPwaISO(data.week?.from)||data.week?.from,to:tmPwaISO(data.week?.to)||data.week?.to};
     S.actor=data.actor||{};S.days=(data.days||[]).map(d=>{const day={...d,date:tmPwaISO(d.date)||d.date};if(SB.active)return day;day.available=day.holiday||day.date<=today();return {...day,...tm64ReportPolicy_(day,data.week.status,S.actor,data.corrections||[])};});S.teachers=data.teachers||[];
-    S.corrections=data.corrections||[];S.chosen=S.week.id;
+    S.corrections=data.corrections||[];if(preview)S.directoryChosen=S.week.id;else S.chosen=S.week.id;
     const currentIndex=S.weeks.find(x=>weekId(x)===S.week.id);
     if(currentIndex)currentIndex.status=String(S.week.status||'BELUM_DIHANTAR');
     if(SB.active&&SB.info?.week){SB.info.week.status=String(S.week.status||'BELUM_DIHANTAR');const m=tmState.overviewMeta[SB.info.week.weekId];if(m)m.reportStatus=SB.info.week.status;tmRenderOverview();}
@@ -3517,7 +3541,7 @@ function tm533BindClear(root){
        <span>${showDate(S.week.from)} – ${showDate(S.week.to)}</span></div><div class="tm5-banner-right">
        <button id="tm5-preview-back">← Direktori</button>${isApproved()?'<button id="tm525-download-preview" type="button">Muat Turun Dokumen</button><button id="tm5-print-preview" class="primary">Cetak Laporan Ini</button>':'<span class="tm52-not-approved">Pratonton sahaja · Belum disahkan GB</span>'}</div></section>
        ${documentHTML()}`;
-    slot().querySelector('#tm5-preview-back').onclick=guard(directory);
+    slot().querySelector('#tm5-preview-back').onclick=guard(()=>directory(false));
     const pbtn=slot().querySelector('#tm5-print-preview');if(pbtn)pbtn.onclick=printDocument;
     const download=slot().querySelector('#tm525-download-preview');if(download)download.onclick=downloadDocument;
   }
