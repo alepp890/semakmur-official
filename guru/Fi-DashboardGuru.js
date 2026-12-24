@@ -151,7 +151,7 @@ document.addEventListener('click',e=>{
     profil:{title:'Profil Saya',icon:'fa-id-card',tone:'blue',url:'modulaplikasi/Fi-ProfilGuru.html?embed=1&v=3.2-bb0064&pfm=BB0116-R2'},
     efail:{title:'Smart e-Fail',icon:'fa-folder-open',tone:'blue',url:'modulaplikasi/Fi-SmartEFail.html?embed=1&v=3.1-bb0063&pfm=BB0116-R2'},
     eopr:{title:'Smart e-OPR',icon:'fa-file-lines',tone:'purple',url:'modulaplikasi/Fi-SmartEOPR.html?embed=1&v=2.2&pfm=BB0116-R2'},
-    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC1'},
+    bertugas:{title:'Smart Tugasan Mingguan',icon:'fa-clipboard-check',tone:'green',url:'modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC2-TM-H1'},
     relief:{title:'e-Relief',icon:'fa-person-circle-check',tone:'green',url:'modulaplikasi/Fi-eReliefGuru.html?v=BB0122-R5&pfm=BB0116-R2'},
     epbd:{title:'e-PBD',icon:'fa-chart-column',tone:'blue',url:null},
     tmk:{title:'PdPc Modul TMK',icon:'fa-computer',tone:'purple',url:null},
@@ -577,6 +577,9 @@ document.addEventListener('click',e=>{
   }
   window.closeReliefWorkspace=closeReliefWorkspace;
   // V5.3.4: e-Tugasan Mingguan menggunakan iframe Dashboard seperti e-Relief.
+  let tmH1Watchdog=null;
+  function tmH1Stop(){clearTimeout(tmH1Watchdog);tmH1Watchdog=null;}
+  function tmH1Watch(){tmH1Stop();tmH1Watchdog=setTimeout(()=>{const pane=$('tugasan-workspace'),frame=$('tugasan-workspace-frame');if(pane?.hidden||frame?.dataset.fiReady==='1')return;console.warn('[TM-RC2-H1] workspace-timeout');tugasanWorkspaceStatus('Tugasan Mingguan belum bersedia','Modul belum menghantar pengesahan siap. Cuba muat semula atau semak Console TM-RC2-H1.',true);},35000);}
   function tugasanWorkspaceStatus(title,message,isError=false){
     const overlay=$('fi-tugasan-loading');if(!overlay)return;
     overlay.hidden=false;overlay.classList.toggle('is-error',isError);
@@ -596,10 +599,11 @@ document.addEventListener('click',e=>{
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#bertugas');
     if(frame.dataset.fiReady==='1')$('fi-tugasan-loading').hidden=true;
     else tugasanWorkspaceStatus('Membuka e-Tugasan Mingguan…','Mengesahkan akaun MOE dan memuatkan minggu bertugas.');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC1'+(fi123Context()?'&sim123=1':'');
+    if(frame.dataset.fiReady!=='1')tmH1Watch();
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC2-TM-H1'+(fi123Context()?'&sim123=1':'');
     fiV6Header();
   }
-  function closeTugasanWorkspace(keepHash){
+  function closeTugasanWorkspace(keepHash){tmH1Stop();
     const pane=$('tugasan-workspace');if(!pane||pane.hidden)return;
     pane.hidden=true;pane.classList.remove('is-open');$('page-scroll').classList.remove('hidden');
     if(!keepHash){rememberWorkspace('laman_utama');
@@ -609,7 +613,7 @@ document.addEventListener('click',e=>{
   function retryTugasanWorkspace(){
     const frame=$('tugasan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';tugasanWorkspaceStatus('Memuat semula e-Tugasan Mingguan…','Mengesahkan sesi semula.');
-    frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC1&refresh='+Date.now();
+    tmH1Watch();frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC2-TM-H1&refresh='+Date.now()+(fi123Context()?'&sim123=1':'');
   }
   window.closeTugasanWorkspace=closeTugasanWorkspace;
   window.retryTugasanWorkspace=retryTugasanWorkspace;
@@ -1523,10 +1527,10 @@ document.addEventListener('click',e=>{
     });
     window.addEventListener('message',e=>{
       if(e.origin!==location.origin||e.source!==$('tugasan-workspace-frame')?.contentWindow)return;
-      if(e.data?.type==='semakmur-tm-ready'){
+      if(e.data?.type==='semakmur-tm-ready'){tmH1Stop();
         $('tugasan-workspace-frame').dataset.fiReady='1';
         $('fi-tugasan-loading').hidden=true;
-      }else if(e.data?.type==='semakmur-tm-error'){
+      }else if(e.data?.type==='semakmur-tm-error'){tmH1Stop();
         tugasanWorkspaceStatus('e-Tugasan Mingguan belum dapat dibuka','Semak sesi dan sambungan Firebase.',true);
       }
     });

@@ -1153,7 +1153,7 @@ function tm66Doc(collection,id,valid){
  e={context,ready,resolve,state:'pending',data:null,subs:new Set(),stop:null,timer:null};
  tm66.docs.set(key,e);
  const emit=(state,data=null)=>{
-  if(!tm66Current(context)||tm66.docs.get(key)!==e)return;
+  if(!tm66Current(context)||tm66.docs.get(key)!==e){clearTimeout(e.timer);resolve({state:'cancelled'});return;}
   if(e.state===state&&e.data?.sourceHash===data?.sourceHash&&state==='ready')return;
   e.state=state;e.data=data;
   if(state!=='pending'){clearTimeout(e.timer);resolve({state,data});}
@@ -1212,7 +1212,8 @@ function tmProcess(key,on,title='',message=''){
 function tmBusy(flag){tmState.busy=!!flag;tm$('tm-loading').hidden=!flag;
   tmProcess('api',!!flag,'Memuatkan Data Tugasan Mingguan','Menyemak rekod rasmi, minggu dan kumpulan bertugas…');
   document.querySelectorAll('button,select,input,textarea').forEach(el=>{if(el.id==='tm-year'||el.id==='tm-refresh')el.disabled=flag;});}
-function tmSignal(type){if(new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window)window.parent.postMessage({type},location.origin);}
+function tmDiag(stage,detail=''){console.info('[TM-RC2-H1]',stage,detail);}
+function tmSignal(type){tmDiag(type);if(new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window)window.parent.postMessage({type},location.origin);}
 function tmV4FromFrame(source,frame){try{let w=source;for(let i=0;i<8&&w;i++){if(w===frame.contentWindow)return true;const p=w.parent;if(p===w)break;w=p;}}catch(_){}return false;}
 function tmTrusted(origin){try{const u=new URL(origin);if(u.protocol!=='https:'||u.port||u.username||u.password)return false;const host=u.hostname.toLowerCase();return host==='script.google.com'||host==='script.googleusercontent.com'||host.endsWith('.script.googleusercontent.com')||host.endsWith('-script.googleusercontent.com');}catch{return false;}}
 let tm61Inflight=0;
@@ -1234,7 +1235,7 @@ async function tmAPIOnce_(op,extra={}){
   const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('Fi-APIConfig.js tiada URL Web App Fi yang sah.');
   const nonce=(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
-  const idToken=await user.getIdToken();
+  tmDiag('api-start',op==='bootstrap'?'bootstrap':'operation');const idToken=await user.getIdToken();
   return new Promise((resolve,reject)=>{
     const iframe=document.createElement('iframe');iframe.hidden=true;iframe.name='tm3-'+nonce;
     iframe.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
@@ -1242,7 +1243,7 @@ async function tmAPIOnce_(op,extra={}){
     const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify({...extra,action:'fiTM',nonce,idToken,op});form.appendChild(input);
     let finished=false;
     function cleanup(){clearTimeout(timer);window.removeEventListener('message',onMessage);input.value='';form.remove();iframe.remove();}
-    function onMessage(e){if(e.data?.channel!=='semakmur-fi-doc-v1'||!tmTrusted(e.origin)||!tmV4FromFrame(e.source,iframe)||e.data?.nonce!==nonce||finished)return;
+    function onMessage(e){if(e.data?.channel!=='semakmur-fi-doc-v1'||e.data?.nonce!==nonce||finished)return;if(!tmTrusted(e.origin)||!tmV4FromFrame(e.source,iframe)){tmDiag('response-rejected','origin-or-source');return;}tmDiag('response',e.data.ok?'OK':'ERROR');
       finished=true;cleanup();if(tmState.auth?.currentUser?.uid!==user.uid){reject(Error('Sesi berubah.'));return;}e.data.ok?resolve(e.data):reject(Error(e.data.error||'Backend menolak permintaan.'));
     }
     const timer=setTimeout(()=>{if(!finished){finished=true;cleanup();reject(Error('Tiada respons backend. Simpanan mungkin masih diproses; semak Apps Script → Executions dahulu sebelum tekan Simpan lagi.'));}},90000);
@@ -1417,7 +1418,7 @@ async function tm52BootstrapFast(){
     const context=tm66Context(),year=String(tmState.year),uid=String(tmState.user.uid);
     const b=tm66Doc('semakmur_fi_tm52_bootstrap',year,d=>d.active===true&&d.year===year);
     const u=tm66Doc('semakmur_fi_tm52_staff',uid,d=>d.active===true&&String(d.email||'').toLowerCase()===String(tmState.user?.email||'').toLowerCase());
-    await Promise.all([b.ready,u.ready]);
+    await Promise.all([b.ready,u.ready]);tmDiag('snapshot',b.state+'/'+u.state);
     if(!tm66Current(context)||b.state!=='ready'||u.state!=='ready')return null;
     const boot=b.data,staff=u.data;
     return {status:'SEDIA',sesi:boot.year,actor:{id:staff.id,name:staff.name,
@@ -1430,7 +1431,7 @@ async function tmBootstrap(forceBackend=false){
   const context=tm66Context();
   let result=forceBackend?null:await tm52BootstrapFast();
   if(!tm66Current(context))return;
-  if(!result)result=await tmRun(()=>tmAPI('bootstrap',{year:tmState.year}));
+  if(!result){tmDiag('bootstrap-backend');result=await tmRun(()=>tmAPI('bootstrap',{year:tmState.year}));}
   if(!result||!tm66Current(context))return;
   if(!tm123Mode&&!(result.weeks||[]).length && tmState.year===tmToday().slice(0,4)){
     const next=String(Number(tmState.year)+1);
@@ -2368,6 +2369,8 @@ async function tmInit(){tmListeners();tmTab('overview');
     const fb=appMod.getApps().find(x=>x.name==='semakmur-fi-dashboard')||appMod.initializeApp(cfg,'semakmur-fi-dashboard');
     tmState.auth=authMod.getAuth(fb);
     authMod.onAuthStateChanged(tmState.auth,async user=>{
+      tmDiag('auth',user?'signed-in':'signed-out');
+      try{
       try{const key='semakmur-tm62-cache-owner',old=sessionStorage.getItem(key),current=String(user?.uid||'');if(old&&old!==current)sessionStorage.removeItem('semakmur-tm62-uat:'+old);if(current)sessionStorage.setItem(key,current);else sessionStorage.removeItem(key);}catch(e){}
       if(tm51b.authUid!==String(user?.uid||'')){
         tm51bReset();tm51StopListening();window.SeMAKMUR_TM5_UI?.resetAccount?.();
@@ -2383,6 +2386,7 @@ async function tmInit(){tmListeners();tmTab('overview');
         await tmBootstrap();
       }catch(e){console.error('[TM auth]',e);tmNotice('Gagal memuatkan modul: '+(e.message||String(e)),true);tmSignal('semakmur-tm-error');}
       finally{tmProcess('startup',false);}
+      }catch(_){tmDiag('auth-init-failed');tmProcess('startup',false);tmNotice('Gagal menyediakan sesi modul. Sila muat semula.',true);tmSignal('semakmur-tm-error');}
     },err=>{tmProcess('startup',false);tmNotice('Firebase Authentication gagal: '+(err.message||err),true);tmSignal('semakmur-tm-error');});
   }catch(e){tmProcess('startup',false);tmNotice('Sambungan modul gagal: '+(e.message||String(e)),true);tmSignal('semakmur-tm-error');}
 }
@@ -2613,7 +2617,9 @@ function tm49Install(){
 }
 
 // Existing authentication and page boot remain unchanged.
-tmInit();
+// Start only after all synchronous module declarations have executed.
+function tmStart(){tmDiag('startup');Promise.resolve().then(tmInit).catch(()=>{tmDiag('startup-failed');tmProcess('startup',false);tmNotice('Modul gagal dimulakan. Sila muat semula.',true);tmSignal('semakmur-tm-error');});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tmStart,{once:true});else queueMicrotask(tmStart);
 
 /* V5 auth bridge: uses the existing Fi token, nonce and validated Web App response. */
 window.SeMAKMUR_TM5_API = function(payload){return tmAPI(payload.op,payload);};
