@@ -600,7 +600,7 @@ document.addEventListener('click',e=>{
     if(frame.dataset.fiReady==='1')$('fi-tugasan-loading').hidden=true;
     else tugasanWorkspaceStatus('Membuka e-Tugasan Mingguan…','Mengesahkan akaun MOE dan memuatkan minggu bertugas.');
     if(frame.dataset.fiReady!=='1')tmH1Watch();
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC2-TM-H1'+(fi123Context()?'&sim123=1':'');
+    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=V4.0-RC2-TM-H1'+(fi123Context()?'&sim123=1':'');
     fiV6Header();
   }
   function closeTugasanWorkspace(keepHash){tmH1Stop();
@@ -613,7 +613,7 @@ document.addEventListener('click',e=>{
   function retryTugasanWorkspace(){
     const frame=$('tugasan-workspace-frame');if(!frame)return;
     frame.dataset.fiReady='0';tugasanWorkspaceStatus('Memuat semula e-Tugasan Mingguan…','Mengesahkan sesi semula.');
-    tmH1Watch();frame.src='modulaplikasi/Fi-TugasanMingguan.html?v=V4.0-RC2-TM-H1&refresh='+Date.now()+(fi123Context()?'&sim123=1':'');
+    tmH1Watch();frame.src='modulaplikasi/Fi-TugasanMingguan.html?embed=1&v=V4.0-RC2-TM-H1&refresh='+Date.now()+(fi123Context()?'&sim123=1':'');
   }
   window.closeTugasanWorkspace=closeTugasanWorkspace;
   window.retryTugasanWorkspace=retryTugasanWorkspace;
