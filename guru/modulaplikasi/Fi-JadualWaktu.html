@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 
-<html data-jw-ui-release="BB0122-R5" data-fi-layout-version="BB0116-R2" data-fi-pfm-module="jadual" class="h-full" lang="ms">
+<html data-fi-master-shared="05" data-jw-ui-release="BB0122-R5" data-fi-layout-version="BB0116-R2" data-fi-pfm-module="jadual" class="h-full" lang="ms">
 <head>
-<script src="../Fi-ThemeCore.js?v=BB0114"></script>
+<script src="../Fi-ThemeCore.js?v=BB0114&amp;smv5=cff1c9e3ae4238ef7286"></script>
 
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -31,9 +31,9 @@
       }
     }
   </script>
-<link href="Fi-JadualWaktu-Dekstop.css?v=BB0108-R4.1" rel="stylesheet"/>
-<link href="Fi-JadualWaktu-PWA.css?v=3.0-UAT2" rel="stylesheet"/>
-<link href="Fi-JadualWaktu-Analisis.css?v=BB0112" rel="stylesheet"/>
+<link href="Fi-JadualWaktu-Dekstop.css?v=BB0108-R4.1&amp;smv5=564df2b881d145bf6b00" rel="stylesheet"/>
+<link href="Fi-JadualWaktu-PWA.css?v=3.0-UAT2&amp;smv5=f5aa41cdb051f0397d8d" rel="stylesheet"/>
+<link href="Fi-JadualWaktu-Analisis.css?v=BB0112&amp;smv5=9a9107fba6b95b5603ab" rel="stylesheet"/>
 <style id="jw-r3-agihan-style">
 /* BB0101 R3 — only Agihan Guru quota workspace. */
 #viewAgihanTugas{overflow:visible;min-width:0}
@@ -140,9 +140,9 @@
 .jw15-preset{font-size:13px;color:#536b62;padding:0 4px}.jw15-preset summary{cursor:pointer;font-weight:600}.jw15-preset button{margin:6px 0 0}.jw15-toolbar .jw15-fields .jw15-field input{height:38px}
 </style><link rel="stylesheet" media="(min-width:768px)" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
 
-<link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
-<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2&amp;smv5=7a059210eca11cb734a2">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2&amp;smv5=6747aed3a901085944c2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2&amp;smv5=d77f938f68762400a86b">
 
 <style id="jw121r8-layout">
 .jw15-menubar:has(.jw121r8-json-group){display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important}
@@ -169,11 +169,13 @@
 .jw121r8-transisi-table tbody th span{display:block;font-size:12px;font-weight:500;margin-top:4px}
 .jw121r8-transisi-table td{font-weight:650;height:61px}
 .jw121r8-transisi-table thead th span{display:block}.jw121r9-duty{display:block;font-size:11px;font-weight:500;margin-top:4px;color:#435869}
+.jwkec-table .jwkec-cell{display:block;width:100%;min-height:28px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere;padding:4px}.jwkec-table .jwkec-cell:hover,.jwkec-table .jwkec-cell:focus-visible{outline:2px solid #376888;outline-offset:1px;border-radius:4px}.jwkec-grid .jw121r8-print-tools label{min-width:140px}.jwkec-grid .jw121r8-print-tools{justify-content:flex-start}
 .jw121r8-transisi-heading,.jw121r8-print-tools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .jw121r8-print-tools select{border:1px solid #cad9cf;border-radius:8px;min-height:38px;padding:6px 10px;background:white;font-size:13px}
 @media(max-width:760px){.jw15-menubar:has(.jw121r8-json-group) .jw15-head{margin-left:0!important}}
 </style>
-<link rel="stylesheet" href="Fi-JadualWaktu-Layout.css?v=BB0122-R5" id="jw122r3-layout">
+<link rel="stylesheet" href="Fi-JadualWaktu-Layout.css?v=BB0122-R5&amp;smv5=e7371167bc0a39c7845e" id="jw122r3-layout">
+<link rel="stylesheet" href="../Fi-UniversalPwaCore.css?v=P04-NEXT-R4&amp;smv5=369a78c86bd3c650bc5b"><link rel="stylesheet" href="../Fi-ModuleMasterShared.css?v=MASTER-UI-05&amp;smv5=84027d9aa8039c9a1ee5">
 </head>
 <body class="min-h-screen text-slate-800 bg-slate-100">
 <!-- Professional loading experience: visible immediately while the portal initializes -->
@@ -550,14 +552,14 @@
  <button id="jw122EditTab" type="button" class="jw-agihan-btn jw-agihan-btn-light is-active" aria-selected="true" onclick="jw122Switch('edit')">Pengurusan Jadual</button>
  <button id="jw122HistoryTab" type="button" class="jw-agihan-btn jw-agihan-btn-light" aria-selected="false" onclick="jw122Switch('history')">Sejarah &amp; Panggil Semula</button></div>
  <div class="jw15-head"><span class="jw15-pill" id="jw122Active">Aktif: menyemak…</span><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw108Load()"><i class="fa-solid fa-rotate"></i> Muat Semula</button></div></div>
- <div id="jw122Edit" class="space-y-3"><div class="jw15-toolbar jw122-actions" data-fi-layout-filter><div class="jw15-fields"><label class="jw-ui-name">Nama Versi Jadual<input id="jw122Name" maxlength="100" placeholder="Nama jadual"></label><label class="jw-ui-date">Tarikh kuat kuasa (Ahad)<input id="jw108Effective" type="date"></label></div>
+ <div id="jw122Edit" class="space-y-3"><div class="jw15-toolbar jw122-actions" data-fi-layout-filter><div class="jw15-fields"><label class="jw-ui-name">Nama Versi Jadual<input id="jw122Name" maxlength="100" placeholder="Nama jadual"></label><label class="jw-ui-date">Tarikh kuat kuasa<input id="jw108Effective" type="date"></label></div>
  <div class="jw15-actions"><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw122New()">Set Baharu</button><button class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="if(JW110_KIND==='KECERIAAN')jw109AddSpecial(JW110_KIND);else document.getElementById('jw108File').click()">Tambah Pelan</button><button class="jw-agihan-btn jw-agihan-btn-primary" type="button" onclick="jw108Save()">Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" type="button" onclick="jw108Activate()">Aktifkan Jadual</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" type="button" onclick="jw108Export()"><i class="fa-solid fa-file-arrow-down"></i> Eksport JSON</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" type="button" onclick="document.getElementById('jw108File').click()"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input id="jw108File" hidden type="file" accept=".json,application/json" onchange="jw108Import(this)"></div></div>
  <div id="jw122Summary" class="jw15-summary"></div><p id="jw108Status" class="jw-agihan-muted" role="status">Belum dimuatkan</p><div id="jw109Special"></div></div>
  <div id="jw122HistoryPane" hidden><div class="jw15-actions"><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw122Archive()">Muat arkib versi terdahulu</button><button type="button" class="jw-agihan-btn jw-agihan-btn-light" onclick="jw122Latest()">Buka versi terakhir</button></div><div id="jw122History"></div></div>
  <textarea id="jw108Plan" hidden aria-hidden="true"></textarea><div id="jw108Versions" hidden></div>
  </section>
 <section aria-labelledby="jw-tab-pra" class="hidden jw-pra11 space-y-3" id="viewPraCore"><div class="jw15-menubar jw122-flat jw-ui-category" data-fi-layout-filter><div class="jw15-tabs" data-fi-layout-tabs="sub"><button id="jw109PraTab" aria-selected="true" class="jw-agihan-btn jw-agihan-btn-light is-active" type="button" onclick="jw109AdditionalTab('pra')">Prasekolah</button><button id="jw109RemTab" aria-selected="false" class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw109AdditionalTab('remedial')">Pemulihan</button></div></div><div id="jw109PraPane"><div class="jw15-menubar" data-fi-layout-filter><div class="jw15-tabs" data-fi-layout-tabs="sub"><button aria-selected="true" class="jw-agihan-btn jw-agihan-btn-light is-active" id="jw15PraEditTab" onclick="jw15PraTab('edit')" type="button">Penetapan Jadual</button><button class="jw-agihan-btn jw-agihan-btn-light" id="jw15PraHistoryTab" aria-selected="false" onclick="jw15PraTab('history')" type="button">Sejarah &amp; Panggil Semula</button></div><div class="jw15-head"><span class="jw15-pill" id="jw15PraActive">Menyemak jadual Pra…</span><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jwPraLoad(true,jwPraScope(),false)" type="button"><i class="fa-solid fa-rotate"></i> Muat Semula</button></div></div>
-<div class="space-y-3" id="jw15PraEdit"><div class="jw15-toolbar" data-fi-layout-filter><div class="jw15-fields" data-fi-layout-filter><label class="jw-ui-name">Nama versi<input disabled="" id="pra11Name" maxlength="100" oninput="jwPraMarkDirty()" placeholder="Nama jadual"/></label><label class="jw-ui-class">Kelas<select disabled="" id="pra11Class" onchange="jwPraContextChange('class')"></select></label><input disabled="" id="pra11Year" type="hidden"/><label class="jw-ui-date">Tarikh rujukan / kuat kuasa<input disabled="" id="pra11Date" onchange="jwPraContextChange('date')" type="date"/></label></div><div class="jw15-actions" id="pra11Actions"><button class="jw-agihan-btn jw-agihan-btn-light" disabled="" onclick="jwPraNew()" type="button">Set Baharu</button><button class="jw-agihan-btn jw-agihan-btn-primary" disabled="" id="pra11Save" onclick="jwPraSave()" type="button"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" disabled="" id="pra11Activate" onclick="jwPraActivate()" type="button">Aktifkan Set</button><div class="jw121r8-json-group" id="jw121r8-json-pra"><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" disabled="" onclick="jwPraExport()" type="button"><i class="fa-solid fa-file-arrow-down"></i> Eksport JSON</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" disabled="" onclick="document.getElementById('pra11Import').click()" type="button"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input accept=".json,application/json" disabled="" hidden="" id="pra11Import" onchange="jwPraImport(this)" type="file"/></div></div></div><div aria-live="polite" class="jw15-summary" id="jw15PraSummary"></div><p aria-live="polite" class="pra11-status" id="pra11State" role="status">Memuatkan data…</p><div class="pra11-source"><div><b>Sumber PAI</b><p id="pra11Source">Belum tersedia</p></div><div hidden="" id="pra11CandidateBox"><button class="jw-grid-button jw-grid-button--soft" disabled="" onclick="document.getElementById('pra11Candidate').click()" type="button"><i class="fa-solid fa-file-arrow-up"></i> Paut Calon Jadual (JSON)</button><input accept=".json,application/json" disabled="" hidden="" id="pra11Candidate" onchange="jwPraLinkCandidate(this)" type="file"/></div></div><div class="pra11-scroll" id="pra11Table"></div><div class="pra11-totals" id="pra11Totals"></div><p class="pra11-help">PAI tidak dipilih secara manual. Aktiviti asas di belakang sel berkunci digunakan semula jika PAI berpindah. PAI tidak menambah waktu guru ke atas jadual rasmi. Jadual Pra berkuat kuasa mengikut versi aktif; integrasi mengikut tetapan operasi rasmi.</p></div>
+<div class="space-y-3" id="jw15PraEdit"><div class="jw15-toolbar" data-fi-layout-filter><div class="jw15-fields" data-fi-layout-filter><label class="jw-ui-name">Nama versi<input disabled="" id="pra11Name" maxlength="100" oninput="jwPraMarkDirty()" placeholder="Nama jadual"/></label><label class="jw-ui-class">Kelas<select disabled="" id="pra11Class" onchange="jwPraContextChange('class')"></select></label><input disabled="" id="pra11Year" type="hidden"/><label class="jw-ui-date">Tarikh rujukan / kuat kuasa<input disabled="" id="pra11Date" onchange="jwPraContextChange('date')" type="date"/></label></div><div class="jw15-actions" id="pra11Actions"><button class="jw-agihan-btn jw-agihan-btn-light" disabled="" onclick="jwPraNew()" type="button">Set Baharu</button><button class="jw-agihan-btn jw-agihan-btn-primary" disabled="" id="pra11Save" onclick="jwPraSave()" type="button"><i class="fa-solid fa-floppy-disk"></i> Simpan Versi</button><button class="jw-agihan-btn jw-agihan-btn-outline" disabled="" id="pra11Activate" onclick="jwPraActivate()" type="button">Aktifkan Set</button><button class="jw-agihan-btn jw-agihan-btn-light" disabled="" onclick="jwP05PraOutput('print')" type="button"><i class="fa-solid fa-print"></i> Pratonton Cetakan</button><button class="jw-agihan-btn jw-agihan-btn-light" disabled="" onclick="jwP05PraOutput('csv')" type="button">Muat Turun CSV</button><div class="jw121r8-json-group" id="jw121r8-json-pra"><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" disabled="" onclick="jwPraExport()" type="button"><i class="fa-solid fa-file-arrow-down"></i> Eksport JSON</button><button class="jw-agihan-btn jw-agihan-btn-light jw121r8-json-btn" disabled="" onclick="document.getElementById('pra11Import').click()" type="button"><i class="fa-solid fa-file-arrow-up"></i> Muat Naik JSON</button><input accept=".json,application/json" disabled="" hidden="" id="pra11Import" onchange="jwPraImport(this)" type="file"/></div></div></div><div aria-live="polite" class="jw15-summary" id="jw15PraSummary"></div><p aria-live="polite" class="pra11-status" id="pra11State" role="status">Memuatkan data…</p><div class="pra11-source"><div><b>Sumber PAI</b><p id="pra11Source">Belum tersedia</p></div><div hidden="" id="pra11CandidateBox"><button class="jw-grid-button jw-grid-button--soft" disabled="" onclick="document.getElementById('pra11Candidate').click()" type="button"><i class="fa-solid fa-file-arrow-up"></i> Paut Calon Jadual (JSON)</button><input accept=".json,application/json" disabled="" hidden="" id="pra11Candidate" onchange="jwPraLinkCandidate(this)" type="file"/></div></div><div class="pra11-scroll" id="pra11Table"></div><div class="pra11-totals" id="pra11Totals"></div><p class="pra11-help">PAI tidak dipilih secara manual. Aktiviti asas di belakang sel berkunci digunakan semula jika PAI berpindah. PAI tidak menambah waktu guru ke atas jadual rasmi. Jadual Pra berkuat kuasa mengikut versi aktif; integrasi mengikut tetapan operasi rasmi.</p></div>
 <section class="pra11-history hidden" id="jw15PraHistory"><h3>Sejarah &amp; Panggil Semula</h3><div class="pra11-actions"><select aria-label="Pilih versi jadual Pra" id="pra11History"></select><button class="jw-grid-button jw-grid-button--soft" onclick="jwPraRecall()" type="button">Panggil Semula</button><button class="jw-grid-button jw-grid-button--soft" onclick="jw14PraCancel()" type="button">Batal Kuat Kuasa</button><button class="jw-grid-button jw-grid-button--soft" onclick="jwPraDelete()" type="button"><i class="fa-solid fa-trash"></i> Padam Versi</button></div><div id="pra11HistoryList"></div></section>
 </div><div id="jw109RemPane" hidden class="space-y-3">
 <div class="jw15-menubar" data-fi-layout-filter><div class="jw15-tabs" data-fi-layout-tabs="sub"><button id="jw109RemEditTab" aria-selected="true" class="jw-agihan-btn jw-agihan-btn-light is-active" type="button" onclick="jw109RemTab('edit')">Penetapan Jadual</button><button id="jw109RemHistoryTab" aria-selected="false" class="jw-agihan-btn jw-agihan-btn-light" type="button" onclick="jw109RemTab('history')">Sejarah &amp; Panggil Semula</button></div><div class="jw15-head"><span id="jw109RemActive" class="jw15-pill">Aktif: menyemak…</span><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jw109RemLoad()">Muat Semula</button></div></div>
@@ -601,8 +603,8 @@
 <!-- Penyambung portal Fi: identiti/endpoint sahaja; UI asal dikekalkan. -->
 <script src="../../firebase-pilot-config.js"></script>
 <script src="../../Fi-APIConfig.js?v=fijw-1.0.3"></script>
-<script defer src="../Fi-DialogCore.js?v=BB0122-R5"></script>
-<script defer="" src="Fi-JadualWaktu.js?v=BB0122-R5-LIVE-ROSTER-R4"></script>
-<script defer src="Fi-JadualWaktu-Analisis.js?v=BB0112-LIVE-ROSTER-R4"></script>
+<script defer src="../Fi-DialogCore.js?v=BB0122-R5&amp;smv5=a7f36f1ae4ae20986074"></script>
+<script defer="" src="Fi-JadualWaktu.js?v=P05&amp;smv5=f022fa86dd3f3a0dc610"></script>
+<script defer src="Fi-JadualWaktu-Analisis.js?v=BB0112&amp;smv5=99869f4a862d902690da"></script>
 </body>
 </html>

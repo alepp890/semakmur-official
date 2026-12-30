@@ -18,3 +18,27 @@
 .er121-bank-panel td {vertical-align:middle}
 .er121-bank-panel .panel-head {gap:12px}
 @media(max-width:767px){.er121-bank-file{margin-left:0}}
+
+/* P05 desktop bank layout. Same 36px control, token palette, flat subnav,
+   separated toolbar and status card pattern as Fi-JadualWaktu-Layout.css. */
+@media screen and (min-width:768px){
+ #app #view>.p05-bank-workspace{min-width:0;display:grid;gap:12px;background:transparent;padding:0;margin:0}
+ .p05-bank-workspace .p05-bank-menubar,.p05-bank-workspace .p05-bank-submenu{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 0 8px;border-bottom:1px solid var(--pfm-line,#d8e0e8);background:transparent}
+ .p05-bank-workspace .p05-bank-menubar h2{margin:0;font-size:18px;color:var(--pfm-text,#18181b)}
+ .p05-bank-workspace .p05-bank-toolbar,.p05-bank-workspace .p05-bank-fields,.p05-bank-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap;min-width:0}
+ .p05-bank-workspace .p05-bank-toolbar{padding:0;background:transparent;align-items:end}
+ .p05-bank-workspace .p05-bank-fields>label{display:flex;flex-direction:column;gap:4px;color:var(--pfm-muted,#526175);font-size:13px;font-weight:650;min-width:136px}
+ .p05-bank-workspace .er121-bank-tools{margin:0;padding:0;align-items:end}
+ .p05-bank-workspace .er121-bank-tools>label{flex-direction:column;align-items:flex-start}
+ .p05-bank-workspace .p05-bank-status,.p05-bank-status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+ .p05-bank-status>div{flex:1 1 145px;min-width:0;display:grid;gap:4px;border:1px solid var(--pfm-line,#d8e0e8);border-radius:var(--pfm-radius,6px);background:var(--pfm-surface,#fff);padding:10px 12px}
+ .p05-bank-status small,.p05-import-preview td small{display:block;font-size:12px;color:var(--pfm-muted,#526175);overflow-wrap:anywhere}
+ .p05-bank-status strong{font-size:14px;color:var(--pfm-text,#18181b);overflow-wrap:anywhere}
+ .p05-bank-workspace button,.p05-bank-upload button,.p05-bank-actions button{min-height:36px;max-width:100%;font-size:13px;font-weight:650;padding:7px 11px;border-radius:var(--pfm-radius,6px)}
+ .p05-bank-workspace input:not([type=checkbox]),.p05-bank-workspace select{min-height:36px;max-width:100%;font-size:13px;border-radius:var(--pfm-radius,6px)}
+ .p05-bank-workspace .table{min-width:0;overflow-x:auto}
+ .p05-bank-workspace td{vertical-align:middle}
+ .p05-import-preview{max-height:360px;overflow:auto}
+ #p05BankCount{color:var(--pfm-muted,#526175);font-size:13px}
+ .p05-bank-workspace input[type=checkbox]{min-width:16px;width:16px;height:16px;accent-color:var(--pfm-primary,#315a85)}
+}

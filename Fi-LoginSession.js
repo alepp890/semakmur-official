@@ -17,7 +17,7 @@ function fiTrustedWebAppOrigin(origin){
   }catch(_){return false;}
 }
 async function fiProvisionFirstLogin(u){
-  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(FI_PROVISION_WEBAPP_URL))
+  if(!/^https:\/\/script\.google\.com\/(?:macros|a\/macros\/moe-dl\.edu\.my)\/s\/[\w-]+\/exec$/.test(FI_PROVISION_WEBAPP_URL))
     throw new Error('URL Fi Login Provision belum ditetapkan oleh pentadbir.');
   const nonce=crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
   const token=await u.getIdToken(true);
@@ -56,7 +56,7 @@ async function fiProvisionFirstLogin(u){
 window.P117_LOGIN_STARTED=true;
 let app,auth,db,user=null,verified=false,busy=true,choicesReady=false,portalMode=null,authFailed=false,navigating=false;
 const guest=$('parentGuest');
-guest.onclick=()=>{if(choicesReady&&!busy&&!guest.hidden)location.assign(portalMode===true?'parent/index.html?guest=1':'parent/index.html');};
+guest.onclick=()=>{if(choicesReady&&!busy&&!guest.hidden)location.assign('parent/index.html?guest=1');};
 function status(s,error=false){$('loginWaitTitle').textContent=s;$('status').textContent=s;$('status').classList.toggle('error',error);}
 function toggle(on){
  busy=on;
@@ -106,7 +106,7 @@ async function prepareChoices(){
  // A late response cannot alter the visible choice. Known OFF hides the shortcut;
  // unknown mode allows navigation only to the ordinary Google-authenticated portal.
  portalMode=mode;
- guest.hidden=mode===false;
+ guest.hidden=true;
  choicesReady=true;
  toggle(busy);
 }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ms" class="h-full">
-<head>
+<head><style>#dgGroupList .dg-compact-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;min-width:0}#dgGroupList .dg-compact-row.dg-selected{border-color:#0e7490}#dgGroupList .dg-compact-row input{width:16px;height:16px;flex:none}#dgGroupList .dg-compact-name{display:block;flex:1;min-width:0;text-align:left;font-size:12px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}#dgGroupList .dg-compact-name small{display:block;font-size:10px;font-weight:400;color:#64748b}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>e-Manual Pengurusan | SeMAKMUR I-System</title>
@@ -20,8 +20,9 @@
   <!-- V5.3: jadual takwim penuh tanpa tatal mendatar; komponen lain tidak disentuh -->
   
 
-  <link rel="stylesheet" href="e-ManualPengurusan-Desktop.css?v=8.0.3-bb0058">
-  <link rel="stylesheet" href="e-ManualPengurusan-PWA.css?v=7.2">
+  <link rel="stylesheet" href="e-ManualPengurusan-Desktop.css?v=8.0.3-bb0058&amp;smv5=3e4cffe81b5381bafff3">
+  <link rel="stylesheet" href="e-ManualPengurusan-PWA.css?v=7.2&amp;smv5=6414623096cc1e8b22a9">
+<link rel="stylesheet" href="../Fi-UniversalPwaCore.css?v=P04-NEXT-R4&amp;smv5=369a78c86bd3c650bc5b"><style>#v82PrintPreview .mp-print-section{margin:4px 0 7px 5px}#v82PrintPreview .mp-print-section h4{font-size:0.85rem;margin:3px 0;font-weight:700}#v82PrintPreview .mp-print-duty{padding:1px 0 1px 10px;font-size:0.85rem}</style>
 </head>
 <body class="v8-workspace min-h-screen flex text-slate-800 bg-slate-100">
 
@@ -76,6 +77,8 @@
     </header>
 
     <main class="p-4 lg:p-8 space-y-6">
+
+      <div class="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs" aria-label="Draf Jawatankuasa"><span class="font-extrabold text-slate-800">Draf Jawatankuasa</span><span id="mpDraftStatus" class="text-amber-700 font-semibold" role="status">Tiada draf JK</span><span class="text-slate-500 flex-1">Draf disimpan sementara dalam halaman ini. Rekod rasmi hanya berubah selepas Simpan Semua.</span><button type="button" id="mpDiscardAll" onclick="mpDiscardAll()" disabled class="border rounded-lg px-3 py-2 font-semibold disabled:opacity-40">Buang Draf</button><button type="button" id="mpSaveAll" onclick="mpSaveAll()" disabled class="bg-emerald-700 text-white rounded-lg px-4 py-2 font-bold disabled:opacity-40"><i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Semua</button></div>
 
       <!-- ================= 1. DASHBOARD UTAMA & WIDGET KEKOSONGAN ================= -->
       <div id="viewDashboard" class="space-y-5">
@@ -234,10 +237,10 @@
       <section id="viewV4Calendar" class="hidden">
         <div class="mk7-shell">
           <header class="mk7-header"><div><span class="mk7-kicker">SeMAKMUR · Takwim CORE</span><h2>Takwim Persekolahan & Aktiviti</h2><p>Rancang, susun dan simpan secara berperingkat. Perubahan draf terus dipaparkan tanpa memuatkan semula Manual Pengurusan.</p></div><span id="mk7-year" class="mk7-year">Sesi sekolah</span></header>
-          <div class="mk7-toolbar"><button class="mk7-button secondary" id="mk7-add" type="button">＋ Tambah Aktiviti</button><button class="mk7-button" id="mk7-addweek" type="button">＋ Minggu / Cuti</button><span class="mk7-spacer"></span><span class="mk7-pill" id="mk7-status" role="status">Menunggu data</span><button class="mk7-button" id="mk7-refresh" type="button">Muat semula</button><button class="mk7-button" id="mk7-discard" type="button" disabled>Buang draf</button><button class="mk7-button primary" id="mk7-save" type="button" disabled>Simpan Perubahan</button></div>
+          <div class="mk7-toolbar"><button class="mk7-button secondary" id="mk7-add" type="button">＋ Tambah Aktiviti</button><button class="mk7-button" id="mk7-import" type="button">Muat Naik JSON</button><input id="mk7-json-file" type="file" accept=".json,application/json" hidden><button class="mk7-button" id="mk7-export" type="button">Eksport JSON</button><button class="mk7-button" id="mk7-addweek" type="button">＋ Minggu / Cuti</button><span class="mk7-spacer"></span><span class="mk7-pill" id="mk7-status" role="status">Menunggu data</span><button class="mk7-button" id="mk7-refresh" type="button">Muat semula</button><button class="mk7-button" id="mk7-discard" type="button" disabled>Buang draf</button><button class="mk7-button primary" id="mk7-save" type="button" disabled>Simpan Perubahan</button></div>
           <div class="mk7-notice" role="status" id="mk7-notice" hidden></div>
           <nav class="mk7-tabs" id="v5CalendarTabs" aria-label="Tab takwim"><button data-tab="penuh" type="button" aria-pressed="true">Takwim Penuh</button><button data-tab="aktiviti" type="button">Pengurusan Aktiviti</button><button data-tab="minggu" type="button">Minggu & Cuti</button><button data-tab="cetakan" type="button">Borang Perancangan</button><button data-tab="sejarah" type="button">Sejarah Pindaan</button></nav>
-          <div class="mk7-filters" id="mk7-filters"><input id="v4CalendarSearch" type="search" placeholder="Cari aktiviti seluruh sesi…" aria-label="Cari aktiviti"><select id="v4CalendarTypeFilter" aria-label="Jenis aktiviti"><option value="">Semua jenis</option><option value="CUTI">Cuti sekolah</option><option value="MESYUARAT">Mesyuarat</option><option value="BENGKEL">Bengkel</option><option value="AKTIVITI">Aktiviti</option><option value="LADAP">LADAP</option><option value="PROGRAM">Program</option></select><select id="mk7-filter-unit" aria-label="Unit"><option value="">Semua unit</option><option>Pentadbiran</option><option>Kurikulum</option><option>Hal Ehwal Murid</option><option>Kokurikulum</option></select></div>
+          <div class="mk7-filters" id="mk7-filters"><input id="v4CalendarSearch" type="search" placeholder="Cari aktiviti seluruh sesi…" aria-label="Cari aktiviti"><select id="v4CalendarTypeFilter" aria-label="Jenis aktiviti"><option value="">Semua jenis</option><option value="CUTI">Cuti sekolah</option><option value="MESYUARAT">Mesyuarat</option><option value="BENGKEL">Bengkel</option><option value="AKTIVITI">Aktiviti</option><option value="LADAP">LADAP</option><option value="PROGRAM">Program</option></select><select id="mk7-filter-unit" aria-label="Unit"><option value="">Semua unit</option><option>Pentadbiran</option><option>Kurikulum</option><option>Hal Ehwal Murid</option><option>Kokurikulum</option><option>PIBG</option></select></div>
           <div id="v4CalendarItems"></div>
         </div>
       </section>
@@ -302,11 +305,11 @@
       <!-- BB-0057: cetakan individu, data rasmi prasedia sahaja. -->
       <div id="viewV82TeacherPrint" class="hidden space-y-4">
         <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm v82-print-panel">
-          <div class="v82-print-heading"><div><h2 class="font-display font-extrabold text-xl">Cetak Jawatan Guru</h2><p class="text-xs text-slate-500 mt-1">Senarai jawatan rasmi · Sesi <b class="lblTahunSpan">2027</b></p></div>
+          <div class="v82-print-heading"><div><h2 class="font-display font-extrabold text-xl">Cetak Pelantikan Individu</h2><p class="text-xs text-slate-500 mt-1">Senarai jawatan rasmi · Sesi <b class="lblTahunSpan">2027</b></p></div>
             <button id="v82PrintButton" type="button" class="v6-button-main" onclick="v82PrintTeacher()" disabled><i class="fa-solid fa-print" aria-hidden="true"></i> Cetak / Simpan PDF</button>
           </div>
-          <label class="v8-field v82-print-field" for="v82PrintTeacher">Nama guru<select id="v82PrintTeacher" onchange="v82SelectPrintTeacher()" disabled><option value="">— Pilih guru —</option></select></label>
-          <div id="v82PrintPreview" class="v82-print-preview" aria-live="polite"><p class="v81-empty">Pilih guru untuk melihat pratonton.</p></div>
+          <label class="v8-field v82-print-field" for="v82PrintTeacher">Nama staf<select id="v82PrintTeacher" onchange="v82SelectPrintTeacher()" disabled><option value="">— Pilih guru —</option></select></label>
+          <div id="v82PrintPreview" class="v82-print-preview" aria-live="polite"><p class="v81-empty">Pilih staf untuk melihat pratonton.</p></div>
         </section>
       </div>
 
@@ -395,9 +398,11 @@
           <section class="dg-panel">
             <div class="flex items-center justify-between gap-3 mb-3">
               <h3 class="font-bold text-sm">Senarai Kumpulan</h3>
+              <button id="dgBulkSubjectsBtn" onclick="dgBulkSubjects()" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Jana Semua Mata Pelajaran</button>
               <button onclick="dgNew()" class="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 text-xs font-bold">+ Kumpulan</button>
             </div>
-            <div id="dgGroupList" class="space-y-2"></div>
+            <div class="mb-2"><button type="button" id="dgBulkDeleteBtn" onclick="dgBulkDelete()" disabled class="rounded-lg border border-rose-300 text-rose-700 px-3 py-2 text-xs font-bold disabled:opacity-40">Padam Terpilih (0)</button></div>
+            <div id="dgGroupList" class="space-y-1"></div>
           </section>
           <section class="dg-panel">
             <h3 id="dgFormTitle" class="font-extrabold text-sm">Cipta / Kemas Kini Kumpulan</h3>
@@ -425,6 +430,16 @@
                 <datalist id="dgConditionHints"></datalist>
                 <span class="dg-help">Untuk beberapa pilihan, pisahkan dengan tanda |. Contoh: Guru Akademik | Guru BNK.</span>
               </label>
+              <div id="dgRoleFilter" class="dg-schedule-filter hidden" onchange="dgRoleChange(event)">
+                <div class="dg-source-badge"><span class="dg-dot"></span><strong>Pelantikan rasmi · Peranan_Staf</strong></div>
+                <label>Bahagian pengurusan <select id="dgRoleInduk" data-dg-role-filter="induk"></select></label>
+                <fieldset><legend>Pengurusan / jawatankuasa (pilihan)</legend><details class="dg-pick"><summary>Semua jika tiada pilihan</summary><div id="dgRoleCommitteeChoices" class="dg-checklist"></div></details></fieldset>
+                <fieldset><legend>Peranan (pilih satu atau lebih)</legend><input id="dgRoleSearch" type="search" placeholder="Cari peranan..." oninput="dgRoleRender()"/><div id="dgRoleChoices" class="dg-checklist"></div></fieldset>
+                <div id="dgRoleScope" class="hidden">
+                  <fieldset><legend>Tahap / tahun (pilihan)</legend><div class="flex flex-wrap gap-2 mb-2"><button type="button" class="border rounded-lg px-3 py-2 text-xs" onclick="dgRoleChange({target:{dataset:{dgRoleFilter:'stage'},value:'all'}})">Semua tahun</button><button type="button" class="border rounded-lg px-3 py-2 text-xs" onclick="dgRoleChange({target:{dataset:{dgRoleFilter:'stage'},value:'1'}})">Tahap 1</button><button type="button" class="border rounded-lg px-3 py-2 text-xs" onclick="dgRoleChange({target:{dataset:{dgRoleFilter:'stage'},value:'2'}})">Tahap 2</button></div><div id="dgRoleYearChoices" class="dg-year-grid"></div></fieldset>
+                  <fieldset><legend>Kelas (pilihan)</legend><button type="button" class="border rounded-lg px-3 py-2 text-xs" onclick="dgRoleChange({target:{dataset:{dgRoleFilter:'allClasses'}})">Semua kelas</button><details class="dg-pick"><summary>Pilih kelas khusus</summary><div id="dgRoleClassChoices" class="dg-checklist"></div></details></fieldset>
+                </div><p id="dgRoleNote" class="dg-help" aria-live="polite"></p>
+              </div>
               <div id="dgJkFilter" class="dg-schedule-filter hidden" onchange="dgJkChange(event)">
                 <div class="dg-source-badge"><span class="dg-dot"></span><strong>Pelantikan rasmi · Peranan_Staf</strong></div>
                 <p class="dg-help">Pilih beberapa JK dan beberapa jawatan. Guru mestilah memegang salah satu jawatan dipilih dalam salah satu JK dipilih pada rekod pelantikan yang sama. Nama guru berganda dikira sekali.</p>
@@ -457,11 +472,13 @@
                 <fieldset><legend>Mata pelajaran</legend>
                   <label class="dg-check dg-check-all"><input type="checkbox" id="dgAllSubjects" data-dg-filter="allSubjects"> Semua mata pelajaran</label>
                   <details class="dg-pick" id="dgSubjectPicker"><summary id="dgSubjectSummary">Pilih mata pelajaran</summary>
+                    <input id="dgSubjectSearch" type="search" placeholder="Cari mata pelajaran / kod..." oninput="dgScheduleRender()"/>
                     <div id="dgSubjectChoices" class="dg-checklist"></div>
                   </details>
                 </fieldset>
                 <fieldset><legend>Tahun / aliran</legend>
                   <label class="dg-check dg-check-all"><input type="checkbox" id="dgAllYears" data-dg-filter="allYears" checked> Semua tahun termasuk Prasekolah</label>
+                  <div class="flex flex-wrap gap-2 mb-2"><button type="button" class="border rounded-lg px-3 py-2 text-xs" onclick="dgScheduleChange({target:{dataset:{dgFilter:'stage'},value:'1'}})">Tahap 1 (Tahun 1–3)</button><button type="button" class="border rounded-lg px-3 py-2 text-xs" onclick="dgScheduleChange({target:{dataset:{dgFilter:'stage'},value:'2'}})">Tahap 2 (Tahun 4–6)</button></div>
                   <div id="dgYearChoices" class="dg-year-grid"></div>
                 </fieldset>
                 <fieldset><legend>Kelas</legend>
@@ -494,7 +511,7 @@
         </div>
         <section class="dg-panel">
           <div class="flex flex-wrap justify-between gap-3 items-end"><div><h3 class="font-extrabold text-sm">Pratonton Keahlian</h3>
-            <p class="text-xs text-slate-500">Mengikut sesi dan tarikh dipilih. Tidak menyimpan pelantikan baharu.</p></div>
+            <p class="text-xs text-slate-500">Semak kriteria semasa sebelum simpan. Mengikut sesi dan tarikh dipilih; tiada penulisan rekod.</p></div>
             <div class="flex gap-2 items-end"><label class="dg-date-label">Tarikh rujukan <input id="dgPreviewDate" type="date"/></label>
             <button onclick="dgPreview()" class="bg-slate-900 text-white rounded-xl px-4 py-2.5 text-xs font-bold">Semak Ahli</button></div></div>
           <div id="dgPreviewResult" class="mt-4 text-xs text-slate-600">Pilih kumpulan dan klik Semak Ahli.</div>
@@ -701,7 +718,7 @@
               <button id="v4EditIndukBtn" onclick="v4SetIndukEditMode(true)" class="px-4 py-2 bg-slate-200 text-slate-800 font-bold rounded-xl text-xs"><i class="fa-solid fa-pen mr-1"></i> Edit Jawatan</button>
               <button id="v5CancelIndukBtn" onclick="v5CancelInduk()" class="hidden border border-slate-200 bg-slate-100 rounded-xl px-4 py-2 text-xs font-bold">Batal</button>
               <button id="v4SaveIndukBtn" onclick="simpanSetiausahaInduk()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition flex gap-2 items-center">
-                <i class="fa-solid fa-floppy-disk"></i> Simpan Pimpinan JK Induk
+                <i class="fa-solid fa-floppy-disk"></i> Simpan Draf JK Induk
               </button>
             </div>
           </div>
@@ -761,7 +778,7 @@
               <button id="v5SubEditBtn" onclick="v5SetSubEditMode(true)" class="px-4 py-2 bg-slate-200 text-slate-800 font-bold rounded-xl text-xs"><i class="fa-solid fa-pen mr-1"></i> Edit Jawatan</button>
               <button id="v5SubCancelBtn" onclick="v5CancelSub()" class="hidden border border-slate-200 bg-slate-100 rounded-xl px-4 py-2 text-xs font-bold">Batal</button>
               <button onclick="simpanDetailSubJk()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition flex gap-2 items-center">
-                <i class="fa-solid fa-floppy-disk"></i> Simpan Jawatankuasa
+                <i class="fa-solid fa-floppy-disk"></i> Simpan Draf Jawatankuasa
               </button>
             </div>
           </div>
@@ -1059,6 +1076,6 @@
     <div class="v8-drawer-head"><div><small>MANUAL PENGURUSAN</small><h2 id="v8DrawerTitle">Analisis guru</h2></div><button type="button" class="v8-secondary" onclick="v8CloseDrawer()" aria-label="Tutup panel">Tutup ×</button></div>
     <div id="v8DrawerBody" class="v8-drawer-body"></div>
   </dialog>
-  <script src="e-ManualPengurusan.js?v=BB0116"></script>
+  <script src="e-ManualPengurusan.js?v=MP-DYNAMIC-R2-SAVE-HF1-AKP-POSTSAVE-BULK-TAKWIM-IMPORT-ROLE-EXCLUSION-FRESH-TAKWIM-UI2&amp;smv5=61d040dcc9288050200d"></script>
 </body>
 </html>

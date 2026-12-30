@@ -1,0 +1,119 @@
+/* SeMAKMUR UNIVERSAL PWA R4. Shared Guru/Parent controls.
+   Desktop and print are deliberately unaffected. Role-specific feature layouts remain. */
+@media screen and (max-width:767px){
+ :root{--fi-pwa-navy:#061b50;--fi-pwa-blue:#0864b0;--fi-pwa-tab-h:40px;--fi-pwa-field-h:38px;--fi-pwa-radius:11px;--fi-pwa-font:"Plus Jakarta Sans",Arial,sans-serif}
+ body.dashboard-v6 #v4-mobile-head,body.p04-modern #p04-header{min-height:58px!important;padding:0 13px!important;align-items:center!important}
+ body.dashboard-v6 #v4-mobile-head :is(.v4-head-actions button,.v4-back),body.p04-modern #p04-header .p04-icon-button{box-sizing:border-box!important;display:grid;place-items:center!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;border-radius:50%!important;line-height:1!important;flex:0 0 34px!important;position:relative}
+ body.dashboard-v6 #v4-mobile-head :is(.v4-head-actions button,.v4-back) svg,body.p04-modern #p04-header .p04-icon-button :is(i,svg){width:20px;height:20px;font-size:20px;display:grid;place-items:center;line-height:1;margin:0}
+ body.p04-modern #p04-title{font-size:15px!important}
+ body.p04-modern #p04-header :is([hidden],.hidden),body.dashboard-v6 #v4-mobile-head :is([hidden],.hidden){display:none!important}
+ body.p04-modern #p04-unread:not(:empty){top:-3px;right:-3px;transform:none}
+ body.p04-modern #p04-header .p04-tools{align-items:center!important;gap:7px}
+ body.p04-modern #p04-drawer-close,.p04n-poster .p04n-close{display:grid!important;place-items:center!important;padding:0!important;line-height:1!important;border-radius:50%!important;box-sizing:border-box}
+ .p04n-poster .p04n-close{top:-15px!important;right:-12px!important;width:38px!important;height:38px!important;min-height:38px!important;z-index:1}
+ body.dashboard-v6 .fi-v6-profile-text strong,body.p04-modern .fi-v6-profile-text strong{font-size:15px!important;line-height:1.25!important}
+ body.dashboard-v6 .fi-v6-profile-text small,body.p04-modern .fi-v6-profile-text small{font-size:12px!important}
+ body.dashboard-v6 .fi-v6-profile-text em,body.p04-modern .fi-v6-profile-text em{font-size:11px!important}
+ body.dashboard-v6 .fi-v6-profile-image,body.p04-modern .fi-v6-profile-image{width:72px!important;height:72px!important;flex:0 0 72px}
+ body.dashboard-v6 #fi-v6-app-grid .fi-v6-app-button,body.p04-modern .fi-v6-app-grid .fi-v6-app-button{height:81px;min-width:0!important;padding:10px!important}
+ body.dashboard-v6 #fi-v6-app-grid .fi-v6-app-button>span,body.p04-modern .fi-v6-app-grid .fi-v6-app-button>span{font-size:11px!important;line-height:1.25!important}
+ body.dashboard-v6 #fi-v6-app-grid .fi-v6-app-button>i,body.p04-modern .fi-v6-app-grid .fi-v6-app-button>i{font-size:20px!important;padding:7px}
+ body.dashboard-v6 .fi-v6-info-card,body.p04-modern .fi-v6-info-card{gap:10px;min-height:57px;font-size:12px!important}
+ body.dashboard-v6 .fi-v6-info-card strong,body.p04-modern .fi-v6-info-card strong{font-size:13px!important}
+ body.dashboard-v6 .fi-v6-slot,body.p04-modern .p03-slot{display:flex;align-items:center;gap:9px!important;min-height:51px!important;padding:8px 2px!important}
+ body.dashboard-v6 .fi-v6-slot-time,body.p04-modern .p03-time{font-size:11px!important;min-width:103px!important;max-width:107px!important;border-radius:9px!important;padding:8px 7px!important}
+ body.dashboard-v6 .fi-v6-slot strong,body.p04-modern .p03-slot strong{font-size:12px!important}
+ body.dashboard-v6 .fi-v6-slot small,body.p04-modern .p03-slot small{font-size:11px!important}
+ body.p04-modern .p01-bottom button{min-height:52px!important;font-size:12px!important;border-radius:13px!important}
+ body.p04-modern .p01-bottom button i{font-size:19px!important}
+ /* All main tab bars opt in with the existing layout contract; no JS reparenting of apps. */
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body :is([data-fi-layout-tabs],.p04-module-tabs):not([hidden]):not(.hidden):not(.is-hidden):not(.d-none){background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;gap:8px!important;margin:0 0 10px!important;padding:0!important;display:flex!important;flex-wrap:wrap!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body :is([data-fi-layout-tabs],.p04-module-tabs):not([hidden])>:is(button,a):not([hidden]):not(.hidden):not(.is-hidden):not(.d-none){flex:1 1 85px!important;display:inline-flex!important;box-sizing:border-box!important;min-height:var(--fi-pwa-tab-h)!important;height:auto!important;min-width:0!important;padding:8px 10px!important;border-radius:var(--fi-pwa-radius)!important;font:400 12px/1.35 var(--fi-pwa-font)!important;text-align:center!important;white-space:normal!important;align-items:center!important;justify-content:center!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body :is([data-fi-layout-tabs],.p04-module-tabs)>:is(button,a):is(.active,.on,.selected,.is-active,.is-current,.jw-grid-tab--active,.jw-module-tab--active,[aria-selected=true],[aria-current=page],[aria-pressed=true]):not([hidden]){background:linear-gradient(110deg,var(--fi-pwa-navy),var(--fi-pwa-blue))!important;color:white!important;border-color:#145699!important;box-shadow:0 3px 9px #225ca025!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body :is([data-fi-layout-filter],[data-fi-layout-tools],.p03-picker,.p01-select) select:not([hidden]){box-sizing:border-box!important;min-height:var(--fi-pwa-field-h)!important;height:auto!important;max-width:100%!important;border-radius:var(--fi-pwa-radius)!important;font:400 12px/1.35 var(--fi-pwa-font)!important;padding:6px 10px!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body :is([data-fi-layout-filter],.p03-picker,.p01-select) label,html body label:is([data-fi-layout-filter],.p01-select){font:400 12px/1.35 var(--fi-pwa-font)!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body :is([data-fi-layout-stack],.tm-tabs)>[data-fi-layout-tabs]{order:-2!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body [data-fi-layout-stack]>[data-fi-layout-filter]{order:-1!important}
+ html:is([data-fi-layout-version][data-fi-pfm-module],:root) body [data-fi-layout-head=stack]>[data-fi-layout-tabs]{grid-area:tabs!important}
+ body.p04-modern .p03-schedule{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,148px);gap:8px 10px;align-items:end}
+ body.p04-modern .p03-schedule .p03-picker{min-width:0;margin:0}
+ body.p04-modern .p03-schedule .p03-picker select{width:100%;margin:0}
+ body.p04-modern .p03-schedule :is(.p03-list,.p03-date){grid-column:1/-1}
+ body.p04-modern .p04-module-tabs{display:flex!important;flex-wrap:wrap;grid-auto-rows:auto!important}
+ body.p04-modern .p04-module-tabs button{flex:1 1 0;min-width:0}
+ body.p04-modern #p04-proof{background:transparent;border:0;box-shadow:none;margin:0;padding:16px}
+ body.p04-modern #p04-proof .p04-proof-card{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:22px;text-align:center}
+ /* Existing Dashboard-owned loaders and universal dialog, never fake percentages. */
+ .fi-kehadiran-loading:not([hidden]) .fi-kehadiran-spinner,.fi-jejak-frame-loading:not([hidden]) .fi-jejak-spinner,body .fi-dialog-progress .fi-dialog-spinner,body #loading .spinner,.fi-r4-loader-mark,.p117-load:not([hidden]) .p117-wheel,.jejak-full-loading:not([hidden]) i,.fi-v56-loading:not([hidden]) .fi-v56-spinner,.tm-process-spinner,.process-dialog .process-spinner,#gate:not([hidden]) .spinner,#global-loader:not([hidden]) .loader-ring,.fi-process-spinner{
+  width:80px!important;height:80px!important;flex:0 0 80px!important;border:0!important;border-radius:50%!important;animation:none!important;position:relative!important;
+  background:#fff url('../assets/branding/logo-semakmur.png?v=BB0118') center/70% auto no-repeat!important;box-shadow:0 4px 20px #173c6029!important;margin:0 auto 12px!important;box-sizing:border-box}
+ .fi-kehadiran-loading:not([hidden]) .fi-kehadiran-spinner:after,.fi-jejak-frame-loading:not([hidden]) .fi-jejak-spinner:after,body .fi-dialog-progress .fi-dialog-spinner:after,body #loading .spinner:after,.fi-r4-loader-mark:after,.p117-load:not([hidden]) .p117-wheel:after,.jejak-full-loading:not([hidden]) i:after,.fi-v56-loading:not([hidden]) .fi-v56-spinner:after,.tm-process-spinner:after,.process-dialog .process-spinner:after,#gate:not([hidden]) .spinner:after,#global-loader:not([hidden]) .loader-ring:after,.fi-process-spinner:after{content:"";position:absolute;inset:-6px;border:3px solid #c1dbf7;border-top-color:#0864b0;border-right-color:#34cee7;border-radius:50%;animation:fi-r4-orbit 1.15s linear infinite}
+ body #loading .fi-parent-splash-logo{display:none!important}
+ .fi-dialog-progress{inset:50% auto auto 50%!important;transform:translate(-50%,-50%)!important;width:min(320px,calc(100vw - 32px))!important;display:flex!important;flex-direction:column;align-items:center!important;text-align:center;padding:24px!important;border-radius:20px!important;box-shadow:0 18px 60px #173c6055!important}
+ .fi-dialog-progress{box-shadow:0 18px 60px #173c6055,0 0 0 150vmax #071b2b50!important}
+ #tm-loading:not([hidden]),#kb61-loading:not([hidden]){position:fixed!important;inset:50% auto auto 50%!important;transform:translate(-50%,-50%);z-index:1001!important;display:grid!important;justify-items:center;gap:12px;width:min(300px,calc(100vw - 32px));padding:22px!important;border:1px solid #c4d1e1!important;background:#fff;color:#173c60;text-align:center;border-radius:18px!important;box-shadow:0 0 0 150vmax #071b2b50}
+ #tm-loading:not([hidden]):before,#kb61-loading:not([hidden]):before{content:"";width:72px;height:72px;border-radius:50%;background:#fff url('../assets/branding/logo-semakmur.png?v=BB0118') center/70% auto no-repeat;border:3px solid #c1dbf7;border-top-color:#0864b0}
+ .p04a-children{display:grid;gap:8px;margin:12px 0}
+ .p04a-children .child{display:block;min-width:0;border-radius:var(--fi-pwa-radius);padding:12px}
+ .p04a-children .child input{width:auto;margin-right:8px}
+ .p04a-children p{margin:5px 0;font-size:12px}
+ @keyframes fi-r4-orbit{to{transform:rotate(360deg)}}
+ @media(prefers-reduced-motion:reduce){.fi-kehadiran-spinner:after,.fi-jejak-spinner:after,.fi-dialog-spinner:after,#loading .spinner:after,.fi-r4-loader-mark:after,.p117-wheel:after,.jejak-full-loading i:after,.fi-v56-spinner:after,.tm-process-spinner:after,.process-spinner:after,#gate .spinner:after,.loader-ring:after,.fi-process-spinner:after{animation:none!important}}
+ @media(max-width:365px){body.dashboard-v6 #fi-v6-app-grid .fi-v6-app-button,body.p04-modern .fi-v6-app-grid .fi-v6-app-button{height:74px}body.p04-modern .p03-time{min-width:95px!important}}
+ html[data-theme=dark] body.p04-modern .p03-time{background:#243e59;color:#e1f2ff}
+}
+
+/* R4 Loading H01: mobile only; preserve existing lifecycle and error controls. */
+@media screen and (max-width:767px){
+ :is(.fi-kehadiran-loading,.fi-jejak-frame-loading,.fi-dialog-progress,#loading,#loginWait,#tm-loading,#kb61-loading,.fi-v56-loading,.jejak-full-loading,#global-loader,.process-dialog[data-state="loading"]){background:#061b50!important;color:#fff!important;text-align:center!important;box-sizing:border-box!important;font-family:"Plus Jakarta Sans",Arial,sans-serif!important}
+ :is(.fi-dialog-progress,#tm-loading,#kb61-loading,.process-dialog[data-state="loading"]){position:fixed!important;inset:0!important;margin:0!important;transform:none!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:24px!important;overflow:auto!important}
+ .fi-dialog-progress,#tm-loading:not([hidden]),#kb61-loading:not([hidden]),.process-dialog[data-state="loading"][open]{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:13px!important}
+ .process-dialog[data-state="loading"]::backdrop{background:#061b50!important;backdrop-filter:none!important}
+ .process-dialog[data-state="loading"]:focus{outline:none!important}
+ :is(#loading .loading-card,#loginWait>div,.fi-v56-loading-inner,.process-dialog[data-state="loading"] .process-inner){background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;padding:24px!important;width:min(100%,400px)!important;box-sizing:border-box!important;text-align:center!important}
+ .process-dialog[data-state="loading"] .process-symbol{background:transparent!important;width:80px!important;height:92px!important}
+ :is(.fi-kehadiran-loading,.fi-jejak-frame-loading,.fi-dialog-progress,#loading,#loginWait,#tm-loading,#kb61-loading,.fi-v56-loading,.jejak-full-loading,#global-loader,.process-dialog[data-state="loading"]) :is(h1,h2,strong){color:#fff!important;font-size:17px!important;font-weight:800!important;line-height:1.4!important;margin:0!important}
+ :is(.fi-kehadiran-loading,.fi-jejak-frame-loading,.fi-dialog-progress,#loading,#loginWait,#tm-loading,#kb61-loading,.fi-v56-loading,.jejak-full-loading,#global-loader,.process-dialog[data-state="loading"]) :is(p,small){color:#d4e5fa!important;font-size:13px!important;font-weight:400!important;line-height:1.65!important;margin:0!important;max-width:350px!important}
+ #loginWheel:not([hidden]){width:80px!important;height:80px!important;border:0!important;border-radius:50%!important;animation:none!important;position:relative!important;background:#fff url('../assets/branding/logo-semakmur.png?v=BB0118') center/70% auto no-repeat!important;margin:0 auto 25px!important}
+ #loginWheel:not([hidden])::after{content:"";position:absolute;inset:-6px;border:3px solid #c1dbf7;border-top-color:#0864b0;border-right-color:#34cee7;border-radius:50%;animation:fi-r4-orbit 1.15s linear infinite}
+ @media(prefers-reduced-motion:reduce){#loginWheel::after{animation:none!important}}
+}
+
+/* R4 Loading H02 — Dashboard launch only; no lifecycle changes. */
+@media screen and (max-width:767px){
+ body #v4-launch.v4-launch{background:#061b50!important;color:#fff!important;gap:13px!important}
+ body #v4-launch .fi-load-art{position:relative!important;width:80px!important;height:80px!important;min-width:80px!important;min-height:80px!important;flex:none!important;border:0!important;border-radius:50%!important;background:#fff url('../assets/branding/logo-semakmur.png?v=BB0118') center/70% auto no-repeat!important;animation:none!important;box-shadow:none!important;margin:0 0 12px!important;transform:none!important}
+ body #v4-launch .fi-load-art span,body #v4-launch .fi-load-art::before{display:none!important}
+ body #v4-launch .fi-load-art::after{content:"";display:block!important;position:absolute!important;inset:-6px!important;width:auto!important;height:auto!important;border:3px solid #c1dbf7!important;border-top-color:#0864b0!important;border-right-color:#34cee7!important;border-radius:50%!important;background:none!important;animation:fi-r4-orbit 1.15s linear infinite!important}
+ body #v4-launch>strong{font-size:17px!important;font-weight:800!important;color:#fff!important;line-height:1.4!important}
+ body #v4-launch>span,body #v4-launch>small{font-size:13px!important;font-weight:400!important;color:#d4e5fa!important;line-height:1.65!important;margin:0!important}
+ @media(prefers-reduced-motion:reduce){body #v4-launch .fi-load-art::after{animation:none!important}}
+}
+
+/* H03: scoped launch palette; override legacy gradient and descendant colors. */
+@media screen and (max-width:767px){
+ html body #v4-launch#v4-launch.v4-launch{background:#061b50!important;background-image:none!important;color:#fff!important}
+ html body #v4-launch#v4-launch.v4-launch :is(strong,span,small){color:#fff!important}
+ html body #v4-launch#v4-launch.v4-launch :is(span,small){font-size:13px!important;font-weight:400!important;line-height:1.65!important}
+}
+
+/* H05: shared mobile tab/filter typography and floating navigation.
+   Preserve existing visibility gates, desktop, loading H01-H03. */
+@media screen and (max-width:767px){
+ html body :is([data-fi-layout-tabs],.p04-module-tabs)>:is(button,a):not([hidden]):not(.hidden):not(.is-hidden):not(.d-none){font:400 12px/1.35 var(--fi-pwa-font)!important;height:auto!important;min-height:40px!important;border-radius:11px!important;padding:8px 10px!important;}
+ html body :is([data-fi-layout-tabs],.p04-module-tabs)>:is(button,a):is(.active,.on,.selected,.is-active,.is-current,.jw-grid-tab--active,.jw-module-tab--active,[aria-selected=true],[aria-current=page],[aria-pressed=true]):not([hidden]){background:var(--fi-pwa-navy)!important;color:#fff!important;}
+ html body [data-fi-layout-tabs]>[data-fi-layout-filter]:not([hidden]){flex:0 0 100%!important;order:10!important;min-width:0;}
+ html body [data-fi-layout-stack]:has(>[data-fi-layout-tabs]){background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;}
+ html[data-fi-pfm-module=tugasan] body #tm-app{display:flex!important;flex-direction:column!important;}
+ html[data-fi-pfm-module=tugasan] body #tm-app>.tm-hero{order:-3!important;}
+ html[data-fi-pfm-module=tugasan] body #tm-app>.tm-tabs{order:-2!important;margin:12px 12px 0!important;padding:0!important;}
+ html[data-fi-pfm-module=tugasan] body #tm-app>.tm-tabs>.tm-tab-links{margin:0!important;gap:8px!important;}
+ html[data-fi-pfm-module=tugasan] body #tm-app>.tm-tabs>.tm-tab-links>button:not([hidden]){flex:1 1 calc((100% - 16px)/3)!important;}
+ html[data-fi-pfm-module=tugasan] body #tm-app>.tm536-top-filter:not([hidden]){margin:10px 12px 0!important;}
+ html[data-fi-pfm-module=tugasan] body :is(.tm536-filter-label span,.tm537-overview-week-picker span,.tm-pwa-day-picker label,.tm51-week-filter),
+ html[data-fi-pfm-module=tugasan] body #tm-panel-tasks .tm-duty-schedule>.tm-section-title h2{font:400 12px/1.35 var(--fi-pwa-font)!important;}
+ html[data-fi-pfm-module=tugasan] body :is(.tm536-filter-label,.tm537-overview-week-picker,.tm-pwa-day-picker,.tm51-week-filter) select{font:400 12px/1.35 var(--fi-pwa-font)!important;min-height:38px!important;height:38px!important;border-radius:11px!important;}
+ html body #app.relief-app{display:flex!important;flex-direction:column!important;}
+ html body #app.relief-app>.app-head{order:-3!important;}
+ html body #app.relief-app>nav[data-fi-layout-tabs]{order:-2!important;}
+}

@@ -9,7 +9,7 @@ function fiJWTrustedOrigin(origin) {
 }
 function fiJWApiUrl(){
   const value=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'').trim();
-  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(value))
+  if(!/^https:\/\/script\.google\.com\/(?:macros|a\/macros\/moe-dl\.edu\.my)\/s\/[\w-]+\/exec$/.test(value))
     throw Error('URL Fi-Sync belum ditetapkan dalam Fi-APIConfig.js.');
   return value;
 }
@@ -57,8 +57,9 @@ let fiJWServerStatus=null;
 async function fiJWRequest(request,routeAction='fiJW'){
   if(!fiJWAuthContext)throw Error('Sesi Fi belum disahkan.');
   const user=fiJWAuthContext.auth.currentUser;
-  if(!user||user.uid!==fiJWAuthContext.uid)throw Error('Sesi Fi berubah. Buka semula modul.');
-  const idToken=await user.getIdToken();
+  const ctx=fiJWAuthContext,scope=()=>fiJWAuthContext===ctx&&ctx.auth.currentUser?.uid===ctx.uid&&String(ctx.auth.currentUser.email||'').toLowerCase()===ctx.email&&ctx.auth.currentUser.emailVerified===true;
+  if(!user||!scope())throw Error('Sesi Fi berubah. Buka semula modul.');
+  const idToken=await user.getIdToken();if(!scope())throw Error('Sesi Fi berubah. Buka semula modul.');
   const nonce='fijw-'+(window.crypto?.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2));
   const data={action:routeAction,jwAction:String(request.action||''),request,idToken,nonce};
   return new Promise((resolve,reject)=>{
@@ -66,6 +67,7 @@ async function fiJWRequest(request,routeAction='fiJW'){
     frame.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
     const form=document.createElement('form');form.method='POST';form.action=fiJWApiUrl();form.target=frame.name;form.hidden=true;
     const field=document.createElement('input');field.type='hidden';field.name='payload';field.value=JSON.stringify(data);form.appendChild(field);
+    if(location.origin==='http://localhost:5500'||location.origin==='http://127.0.0.1:5500'){const h01=document.createElement('input');h01.type='hidden';h01.name='fiV5H01ReplyOrigin';h01.value=location.origin;form.appendChild(h01);}
     // Status/permulaan mesti gagal dengan mesej jelas; Jana/Shuffle boleh mengambil masa lebih lama.
     const timeoutMs = ['fiJWStatus','fiBackendHealth','getManualV2Data','getJWConstraints','getJadualWaktuHasil','fiJW11PraGet'].includes(String(request.action||'')) ? 60000 : 360000;
     let done=false;const timeout=setTimeout(()=>settle(Error('Tiada respons Fi-Sync bagi tindakan '+String(request.action||'')+'. Semak URL deployment dan Apps Script Executions.')),timeoutMs);
@@ -73,8 +75,10 @@ async function fiJWRequest(request,routeAction='fiJW'){
     function settle(err,result){if(done)return;done=true;cleanup();err?reject(err):resolve(result);}
     function onMessage(event){
       if(!fiJWTrustedOrigin(event.origin))return;
+      try{let w=event.source,matched=false;for(let i=0;w&&i<8;i++){if(w===frame.contentWindow){matched=true;break;}const p=w.parent;if(p===w)break;w=p;}if(!matched)return;}catch(_){return;}
       const msg=event.data;
       if(msg?.channel!=='semakmur-fi-doc-v1'||msg.nonce!==nonce)return;
+      if(!scope())return settle(Error('Sesi Fi berubah. Buka semula modul.'));
       if(msg.ok!==true){
         const raw=String(msg.error||'Permintaan Fi ditolak.');
         // Kod ralat ini datang daripada router Fi-Sync sebelum fiJWHandle_ dipanggil.
@@ -219,17 +223,17 @@ function fiJWMessageParent(type,message){
     // staf dan tetapan jadual diperoleh secara selari, tetapi digabung
     // hanya setelah kedua-duanya selesai.
     // V3.1B: initial read uses only active CORE and official LIVE endpoints.
-    let JW_BOOT_BUSY=false, JW_BOOT_READY=false, JW_SUBJECT_READY=false;
+    let JW_BOOT_BUSY=false, JW_BOOT_READY=false, JW_SUBJECT_READY=false,JW_EDITOR_READY=false;
     let JW_LIVE_ACTIVE=null, JW_LIVE_ACTIVE_ID='', JW_LIVE_TODAY='';
     function jwBootInert(on){const main=document.querySelector('.jw-module-main');if(main)main.inert=on;document.querySelectorAll('.jw-module-tab').forEach(b=>b.disabled=on);}
     async function jwLiveReadActive(){
-      const status=await jwAgihanRequest('fiJWLiveStatus',{},false);
+      const status=await jwAgihanRequest('fiJWLiveStatus',{includeActiveSnapshot:true},false);
       if(!Array.isArray(status.versions)||!Object.prototype.hasOwnProperty.call(status,'active'))throw Error('Respons status LIVE tidak sah.');
       if(!status.active)return {status,out:null};
-      const out=await jwAgihanRequest('fiJWLiveGet',{id:status.active},false);
-      if(out.version?.Jadual_ID!==status.active||out.version.Status!=='DITERBITKAN'||!out.result?.printGrid?.length)throw Error('Versi LIVE aktif tidak sepadan.');
+      const out=Object.prototype.hasOwnProperty.call(status,'activeSnapshot')?status.activeSnapshot:await jwAgihanRequest('fiJWLiveGet',{id:status.active},false);
+      if(out?.version?.Jadual_ID!==status.active||out.version.Status!=='DITERBITKAN'||!out.result?.printGrid?.length)throw Error('Versi LIVE aktif tidak sepadan.');
       jw3SlotRows(out.result);
-      return {status,out};
+      const {activeSnapshot,...meta}=status;return {status:meta,out};
     }
     function jwLiveSetActive(info){
       JW_LIVE_ACTIVE_ID=info.status.active||'';JW_LIVE_TODAY=info.status.today||'';
@@ -238,28 +242,34 @@ function fiJWMessageParent(type,message){
       if(JW_LIVE_VIEW)jw3RenderResult();else document.getElementById('jw3Output')?.replaceChildren();
       jwLiveUpdateStatus();renderJadualHasilView();jw3RunButton();jw14RenderState(info.status);
     }
+    const JW_EDITOR_VIEWS=['viewGridMasa','viewMasterSubjek','viewAgihanTugas','viewGuruConstraints'];
+    async function jwEditorLoad(){
+      if(JW_EDITOR_READY&&JW_GRID_LOADED&&JW_SUBJECT_READY&&JW_AGIHAN_CORE.loaded&&JW_CON_F1.loaded)return;
+      const tasks=[['Grid Masa',()=>jwGridStudioLoad(true)],['Tetapan Subjek',()=>jwSubjectStudioLoad(true)],['Agihan Guru',()=>jwAgihanReload(true,true)],['Had & Pelepasan',()=>jwConLoad(true,true)]];
+      const results=await Promise.allSettled(tasks.map(([,run])=>Promise.resolve().then(run)));
+      const failed=results.map((r,i)=>r.status==='rejected'?tasks[i][0]+': '+String(r.reason?.message||r.reason):'').filter(Boolean);
+      if(failed.length)throw Error(failed.join(' | '));
+      if(!JW_GRID_LOADED||!JW_SUBJECT_READY||!JW_AGIHAN_CORE.loaded||!JW_CON_F1.loaded)throw Error('Sebahagian CORE belum sedia.');
+      JW_EDITOR_READY=true;
+    }
     async function initialiseJWPortal(mode='startup') {
       if(JW_BOOT_BUSY||JW3_BUSY||JW_LIVE_BUSY)return;
-      JW_BOOT_BUSY=true;JW_BOOT_READY=false;jwBootInert(true);showLoader('',mode);
+      JW_BOOT_BUSY=true;JW_BOOT_READY=false;JW_EDITOR_READY=false;jwBootInert(true);showLoader('',mode);
       try {
-        const staff=await postToBackend({action:'getManualV2Data'});
+        // LIVE and the small master directory are independent; editor CORE is
+        // loaded only when editing, with its original all-ready fence.
+        const results=await Promise.allSettled([postToBackend({action:'getManualV2Data'}),jwLiveReadActive()]);
+        for(const result of results)if(result.status==='rejected')throw result.reason;
+        const staff=results[0].value,info=results[1].value;
         if(!staff?.success||!Array.isArray(staff.staf))throw Error('Direktori staf tidak dapat dibaca.');
         ALL_STAF=staff.staf;ALL_LOKASI=staff.lokasi||[];ALL_MASTER_SUBJEK_LIST=staff.subjek||[];
-        const progress=document.getElementById('loader-footnote');
-        if(progress)progress.textContent='Memuatkan Grid, Subjek, Agihan, Kekangan dan jadual rasmi…';
         JW_GRID_LOADED=false;JW_SUBJECT_READY=false;JW_AGIHAN_CORE.loaded=false;JW_CON_F1.loaded=false;
-        // No nested loader; wait for all requests (even failures) before releasing the overlay.
-        const tasks=[['Grid Masa',()=>jwGridStudioLoad(true)],['Tetapan Subjek',()=>jwSubjectStudioLoad(true)],['Agihan Guru',()=>jwAgihanReload(true,true)],['Had & Pelepasan',()=>jwConLoad(true,true)],['Jadual LIVE',()=>jwLiveReadActive()]];
-        const results=await Promise.allSettled(tasks.map(([,run])=>Promise.resolve().then(run)));
-        const failed=results.map((r,i)=>r.status==='rejected'?tasks[i][0]+': '+String(r.reason?.message||r.reason):'').filter(Boolean);
-        if(failed.length)throw Error(failed.join(' | '));
-        if(!JW_GRID_LOADED||!JW_SUBJECT_READY||!JW_AGIHAN_CORE.loaded||!JW_CON_F1.loaded)throw Error('Sebahagian CORE belum sedia.');
-        const info=results[4].value;
+        if(JW_EDITOR_VIEWS.some(id=>document.querySelector('.jw-module-tab[data-jw-view="'+id+'"]')?.getAttribute('aria-selected')==='true'))await jwEditorLoad();
         JW3_RESULT=null;JW3_IMPORTED_PRINT=null;
         JW_BOOT_READY=true;JW15_PRA_STALE=true;jwLiveSetActive(info);JW_HASIL_VIEW_RENDERED=true;const note=document.getElementById('jwCoreRefreshNote');if(note)note.hidden=true;const refresh=document.querySelector('.jw-header-refresh');if(refresh){refresh.style.outline='';refresh.title='';}
-        jwBootInert(false);fiJWMessageParent('semakmur-fi-jw-ready');jw15PraEnsure(true);
+        jwBootInert(false);fiJWMessageParent('semakmur-fi-jw-ready');
       }catch(error){
-        console.error('V3.1B pembukaan CORE/LIVE:',error);
+        console.error('V6 pembukaan CORE/LIVE:',error);
         JW_BOOT_READY=false;JW_LIVE_VIEW=null;JW_LIVE_ACTIVE=null;JW3_RESULT=null;
         document.getElementById('jw3Output')?.replaceChildren();document.getElementById('containerHasilJadualView')?.replaceChildren();
         setJwHasilStatus('error');jwLiveUpdateStatus();
@@ -276,7 +286,7 @@ function fiJWMessageParent(type,message){
       return result;
     }
     async function jwCoreRefreshDependents(action){
-      if(!JW_BOOT_READY)return;
+      if(!JW_BOOT_READY||!JW_EDITOR_READY)return;
       const jobs=[],refreshAgihan=['fiJWSubjectCoreSave','fiJWSubjectActiveSelect'].includes(action);let skipped=false;
       if(refreshAgihan){if(JW_AGIHAN_CORE.dirty||JW_AGIHAN_CORE.loading)skipped=true;else jobs.push(jwAgihanReload(true,true));}
       if(JW_CON_F1.dirty||JW_CON_F1.loading)skipped=true;else jobs.push(jwConLoad(true,true));
@@ -290,10 +300,16 @@ function fiJWMessageParent(type,message){
       if (tabs) tabs.scrollIntoView({block:'nearest',behavior:'smooth'});
     }
 
-    function switchView(viewId, btnEl) {
+    async function switchView(viewId, btnEl) {
       const views = ['viewGridMasa', 'viewMasterSubjek', 'viewAgihanTugas', 'viewGuruConstraints', 'viewGeneratorConsole','viewPraCore','viewOps108'];
       // Abaikan ID yang tidak wujud: tiada perubahan pada panel lain.
       if (!views.includes(viewId) || !JW_BOOT_READY || JW_BOOT_BUSY || (fiJWServerStatus?.praOnly&&viewId!=='viewPraCore')) return;
+      if(JW_EDITOR_VIEWS.includes(viewId)&&!JW_EDITOR_READY){
+        JW_BOOT_BUSY=true;jwBootInert(true);showLoader('','refresh');
+        try{await jwEditorLoad();}
+        catch(error){await Swal.fire({icon:'error',title:'Editor CORE belum tersedia',text:String(error.message||error),confirmButtonText:'Faham'});return;}
+        finally{JW_BOOT_BUSY=false;jwBootInert(false);hideLoader();}
+      }
       views.forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.classList.toggle('hidden',id !== viewId); el.setAttribute('aria-hidden', id === viewId ? 'false' : 'true'); }
@@ -376,16 +392,6 @@ function fiJWMessageParent(type,message){
       return namaFull.split(' ')[0];
     }
 
-    function getPrefixHari(hari) {
-      switch (String(hari).toLowerCase()) {
-        case 'isnin': return 'ISN';
-        case 'selasa': return 'SEL';
-        case 'rabu': return 'RAB';
-        case 'khamis': return 'KHM';
-        case 'jumaat': return 'JUM';
-        default: return 'SLT';
-      }
-    }
 
     function formatTimeString(val) {
       if (!val) return '';
@@ -730,8 +736,6 @@ function fiJWMessageParent(type,message){
       catch(e){STATE_GRID_MASA=backup;jwGridColorMessage(e.message,true);Swal.fire('Kohort perlu diasingkan',e.message,'warning');}
       renderGridMasaTable();
     }
-    function onGridMasaTimeChange(){ /* Jam Tamat dikawal sepenuhnya oleh Controller. */ }
-    function syncCurrentDayGridMasaDOM(){ /* Semua perubahan Grid V2 terus di STATE_GRID_MASA, tidak perlu baca DOM. */ }
     function tambahBarisGridMasa(pra=false){
       try{jwGridEnsureDraft();}catch(e){Swal.fire('Grid Masa',e.message,'warning');return;}
       const day=document.getElementById('selHariGridMasa')?.value||LAST_GRID_HARI||'Isnin';
@@ -2323,320 +2327,6 @@ function fiJWMessageParent(type,message){
     }
 
     // FUNGSI RENDER MATRIKS aSc STYLE (GURU: TIANG REHAT 1 & 2 SERENTAK + SEMUA GURU; KELAS: REHAT TAHAP)
-    function renderJadualHasilReferenceView() {
-      const container = document.getElementById('containerHasilJadualView');
-      if (!container) return;
-      if (!STATE_HASIL_JADUAL || STATE_HASIL_JADUAL.length === 0) {
-        container.innerHTML = '<div class="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center text-sm font-semibold text-slate-500">Jadual waktu belum tersedia. Anda boleh menjana jadual baharu apabila bersedia.</div>';
-        return;
-      }
-
-      const mode = document.getElementById('selFilterViewJadual').value;
-      const days = ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat'];
-
-      let html = '';
-
-      if (mode === 'guru') {
-        const allTeachers = getSortedStafList();
-
-        allTeachers.forEach(staf => {
-          const entityName = staf.Nama_Penuh;
-          const items = STATE_HASIL_JADUAL.filter(j => {
-            return (j.ID_Guru_Utama || j.idGuruUtama) === entityName || (j.ID_Guru_Pair || j.idGuruPair) === entityName;
-          });
-
-          // GRID KELAS GURU MEMPUNYAI DUA-DUA REHAT (REHAT 1 & REHAT 2) + WAKTU 9 DIPERTANDAKAN
-          const teacherGridCols = [
-            { id: '01', noW: '1', label: '1<br>7:40-8:10' },
-            { id: '02', noW: '2', label: '2<br>8:10-8:40' },
-            { id: '03', noW: '3', label: '3<br>8:40-9:10' },
-            { id: '04', noW: '4', label: '4<br>9:10-9:40' },
-            { id: '05', noW: 'R1', label: 'REHAT1<br>9:40-10:00', isRehat: true, rehatType: 'R1' },
-            { id: '06', noW: '5T2', label: '5 (T2)<br>9:40-10:10' },
-            { id: '07', noW: '5T1', label: '5 (T1)<br>10:00-10:30' },
-            { id: '08', noW: 'R2', label: 'REHAT2<br>10:10-10:30', isRehat: true, rehatType: 'R2' },
-            { id: '09', noW: '6', label: '6<br>10:30-11:00' },
-            { id: '10', noW: '7', label: '7<br>11:00-11:30' },
-            { id: '11', noW: '8', label: '8<br>11:30-12:00' },
-            { id: '12', noW: '9', label: '9<br>12:00-12:30' }, // DIPERBETULKAN DI SINI
-            { id: '13', noW: '10', label: '10<br>12:30-13:00' },
-            { id: '14', noW: '11', label: '11<br>13:00-13:30' }
-          ];
-
-          const statMap = {};
-          let totalWaktuCount = 0;
-
-          items.forEach(it => {
-            if (it.ID_Kelas === 'ALL' || it.idSubjek === 'PER' || it.idSubjek === 'RHT' || it.kodSubjek === 'REHAT') return;
-            const subKey = it.Kod_Subjek || it.kodSubjek || it.ID_Subjek || it.idSubjek;
-            if (subKey) {
-              statMap[subKey] = (statMap[subKey] || 0) + 1;
-              totalWaktuCount++;
-            }
-          });
-
-          html += `
-            <div class="bg-white border-2 border-slate-900 rounded-none p-4 mb-8 asc-card-print shadow-xs">
-              <div class="text-center pb-2 mb-2 border-b border-slate-300">
-                <h2 class="font-display font-extrabold text-lg text-slate-900 uppercase tracking-tight">JADUAL WAKTU GURU: ${entityName}</h2>
-                <p class="text-xs font-semibold text-slate-600">SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR | JUMLAH WAKTU: ${totalWaktuCount} WAKTU</p>
-              </div>
-
-              <div class="overflow-x-auto">
-                <table class="w-full border-collapse border border-black text-center text-xs">
-                  <thead>
-                    <tr>
-                      <th class="asc-grid-th w-14">HARI</th>
-                      ${teacherGridCols.map(c => `<th class="asc-grid-th ${c.isRehat ? 'bg-amber-100 text-amber-900 font-black' : ''}">${c.label}</th>`).join('')}
-                    </tr>
-                  </thead>
-                  <tbody>
-          `;
-
-          days.forEach((day, dIdx) => {
-            html += `<tr><td class="asc-grid-td font-extrabold bg-slate-100 text-slate-900 border-black">${day}</td>`;
-
-            for (let cIdx = 0; cIdx < teacherGridCols.length; cIdx++) {
-              const col = teacherGridCols[cIdx];
-
-              if (col.isRehat) {
-                if (dIdx === 0) {
-                  html += `<td rowspan="5" class="asc-rehat-cell">${col.rehatType === 'R1' ? 'REHAT 1' : 'REHAT 2'}</td>`;
-                }
-                continue;
-              }
-
-              // SEMAKAN PERHIMPUNAN ISNIN W1
-              if (day === 'Isnin' && col.id === '01') {
-                html += `<td class="asc-grid-td font-black bg-slate-200 text-slate-900 border-black">PER</td>`;
-                continue;
-              }
-
-              const matched = items.find(it => {
-                const itemDay = String(it.Hari || it.hari || '').trim();
-                const itemSlot = String(it.Slot_ID || it.slotId || '').trim();
-                return (itemDay.toLowerCase() === day.toLowerCase() && itemSlot.includes(`SLOT-${col.id}`));
-              });
-
-              if (matched) {
-                const subKey = matched.Kod_Subjek || matched.kodSubjek || matched.ID_Subjek || matched.idSubjek;
-                const clsKey = matched.ID_Kelas || matched.idKelas;
-
-                let colspanVal = 1;
-                // SEMAK SAMA ADA SLOT BERSEBELAHAN MEMPUNYAI SUBJEK & KELAS YANG SAMA (COLSPAN)
-                if (cIdx + 1 < teacherGridCols.length && !teacherGridCols[cIdx + 1].isRehat) {
-                  const nextCol = teacherGridCols[cIdx + 1];
-                  const nextMatched = items.find(it => {
-                    const itemDay = String(it.Hari || it.hari || '').trim();
-                    const itemSlot = String(it.Slot_ID || it.slotId || '').trim();
-                    return (itemDay.toLowerCase() === day.toLowerCase() && itemSlot.includes(`SLOT-${nextCol.id}`));
-                  });
-
-                  if (nextMatched && (nextMatched.Kod_Subjek || nextMatched.kodSubjek) === subKey && (nextMatched.ID_Kelas || nextMatched.idKelas) === clsKey) {
-                    colspanVal = 2;
-                    cIdx++; // LOMPAT SLOT NEXT
-                  }
-                }
-
-                const printContent = `<div class="font-extrabold text-xs text-slate-900">${subKey}</div><div class="text-[10px] text-slate-700">${clsKey}</div>`;
-                html += `<td colspan="${colspanVal}" class="asc-grid-td font-extrabold bg-white text-slate-900 border-black">${printContent}</td>`;
-              } else {
-                html += `<td class="asc-grid-td text-slate-300 border-black">-</td>`;
-              }
-            }
-
-            html += `</tr>`;
-          });
-
-          html += `
-                  </tbody>
-                </table>
-              </div>
-
-              <div class="mt-3 flex justify-between items-start text-[10px]">
-                <div class="text-slate-500 italic">
-                  Jadual waktu dijana: ${new Date().toLocaleDateString('ms-MY')} | aSc Jadual Waktu
-                </div>
-                <table class="border-collapse border border-black text-left text-[10px] w-64">
-                  <thead>
-                    <tr class="bg-slate-100"><th class="border border-black p-1">Subjek</th><th class="border border-black p-1 text-center w-16">Jumlah</th></tr>
-                  </thead>
-                  <tbody>
-                    ${Object.keys(statMap).length > 0 ? Object.keys(statMap).map(k => `<tr><td class="border border-black p-1 font-bold">${k}</td><td class="border border-black p-1 text-center font-extrabold">${statMap[k]}</td></tr>`).join('') : '<tr><td colspan="2" class="border border-black p-1 text-center text-slate-400 italic">Tiada waktu subjek.</td></tr>'}
-                    <tr class="bg-slate-200 font-extrabold"><td class="border border-black p-1">Bil. Pelajaran/Minggu</td><td class="border border-black p-1 text-center">${totalWaktuCount}</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          `;
-        });
-
-      } else if (mode === 'kelas') {
-        const entitySet = new Set();
-        STATE_HASIL_JADUAL.forEach(j => {
-          const k = j.ID_Kelas || j.idKelas;
-          if (k && k !== 'ALL') entitySet.add(k);
-        });
-
-        const entityList = Array.from(entitySet).sort((a, b) => a.localeCompare(b, 'ms', { numeric: true }));
-
-        entityList.forEach(entityName => {
-          const items = STATE_HASIL_JADUAL.filter(j => (j.ID_Kelas || j.idKelas) === entityName || j.ID_Kelas === 'ALL');
-
-          let isTahap1 = true;
-          const match = entityName.match(/\d+/);
-          const yr = match ? parseInt(match[0], 10) : 1;
-          if (yr >= 4) isTahap1 = false;
-
-          const gridCols = isTahap1 ? [
-            { id: '01', noW: '1', label: '1<br>7:40-8:10' },
-            { id: '02', noW: '2', label: '2<br>8:10-8:40' },
-            { id: '03', noW: '3', label: '3<br>8:40-9:10' },
-            { id: '04', noW: '4', label: '4<br>9:10-9:40' },
-            { id: '05', noW: 'R1', label: 'REHAT1<br>9:40-10:00', isRehat: true },
-            { id: '07', noW: '5', label: '5<br>10:00-10:30' },
-            { id: '09', noW: '6', label: '6<br>10:30-11:00' },
-            { id: '10', noW: '7', label: '7<br>11:00-11:30' },
-            { id: '11', noW: '8', label: '8<br>11:30-12:00' },
-            { id: '12', noW: '9', label: '12:00-12:30' },
-            { id: '13', noW: '10', label: '12:30-13:00' },
-            { id: '14', noW: '11', label: '13:00-13:30' }
-          ] : [
-            { id: '01', noW: '1', label: '1<br>7:40-8:10' },
-            { id: '02', noW: '2', label: '2<br>8:10-8:40' },
-            { id: '03', noW: '3', label: '3<br>8:40-9:10' },
-            { id: '04', noW: '4', label: '4<br>9:10-9:40' },
-            { id: '06', noW: '5', label: '5<br>09:40-10:10' },
-            { id: '08', noW: 'R2', label: 'REHAT2<br>10:10-10:30', isRehat: true },
-            { id: '09', noW: '6', label: '6<br>10:30-11:00' },
-            { id: '10', noW: '7', label: '7<br>11:00-11:30' },
-            { id: '11', noW: '8', label: '8<br>11:30-12:00' },
-            { id: '12', noW: '9', label: '12:00-12:30' },
-            { id: '13', noW: '10', label: '12:30-13:00' },
-            { id: '14', noW: '11', label: '13:00-13:30' }
-          ];
-
-          const statMap = {};
-          let totalWaktuCount = 0;
-
-          items.forEach(it => {
-            if (it.ID_Kelas === 'ALL' || it.idSubjek === 'PER' || it.idSubjek === 'RHT' || it.kodSubjek === 'REHAT') return;
-            const subKey = it.Kod_Subjek || it.kodSubjek || it.ID_Subjek || it.idSubjek;
-            if (subKey) {
-              statMap[subKey] = (statMap[subKey] || 0) + 1;
-              totalWaktuCount++;
-            }
-          });
-
-          html += `
-            <div class="bg-white border-2 border-slate-900 rounded-none p-4 mb-8 asc-card-print shadow-xs">
-              <div class="text-center pb-2 mb-2 border-b border-slate-300">
-                <h2 class="font-display font-extrabold text-lg text-slate-900 uppercase tracking-tight">JADUAL WAKTU: ${entityName}</h2>
-                <p class="text-xs font-semibold text-slate-600">SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR</p>
-              </div>
-
-              <div class="overflow-x-auto">
-                <table class="w-full border-collapse border border-black text-center text-xs">
-                  <thead>
-                    <tr>
-                      <th class="asc-grid-th w-14">HARI</th>
-                      ${gridCols.map(c => `<th class="asc-grid-th ${c.isRehat ? 'bg-amber-100 text-amber-900 font-black' : ''}">${c.label}</th>`).join('')}
-                    </tr>
-                  </thead>
-                  <tbody>
-          `;
-
-          days.forEach((day, dIdx) => {
-            html += `<tr><td class="asc-grid-td font-extrabold bg-slate-100 text-slate-900 border-black">${day}</td>`;
-
-            for (let cIdx = 0; cIdx < gridCols.length; cIdx++) {
-              const col = gridCols[cIdx];
-
-              if (col.isRehat) {
-                if (dIdx === 0) {
-                  html += `<td rowspan="5" class="asc-rehat-cell">${isTahap1 ? 'REHAT 1' : 'REHAT 2'}</td>`;
-                }
-                continue;
-              }
-
-              // SEMAKAN PERHIMPUNAN
-              if (day === 'Isnin' && col.id === '01') {
-                html += `<td class="asc-grid-td font-black bg-slate-200 text-slate-900 border-black">PER</td>`;
-                continue;
-              }
-
-              const matched = items.find(it => {
-                const itemDay = String(it.Hari || it.hari || '').trim();
-                const itemSlot = String(it.Slot_ID || it.slotId || '').trim();
-                return (itemDay.toLowerCase() === day.toLowerCase() && itemSlot.includes(`SLOT-${col.id}`));
-              });
-
-              if (matched) {
-                const subKey = matched.Kod_Subjek || matched.kodSubjek || matched.ID_Subjek || matched.idSubjek;
-
-                let colspanVal = 1;
-                if (cIdx + 1 < gridCols.length && !gridCols[cIdx + 1].isRehat) {
-                  const nextCol = gridCols[cIdx + 1];
-                  const nextMatched = items.find(it => {
-                    const itemDay = String(it.Hari || it.hari || '').trim();
-                    const itemSlot = String(it.Slot_ID || it.slotId || '').trim();
-                    return (itemDay.toLowerCase() === day.toLowerCase() && itemSlot.includes(`SLOT-${nextCol.id}`));
-                  });
-
-                  if (nextMatched && (nextMatched.Kod_Subjek || nextMatched.kodSubjek) === subKey) {
-                    colspanVal = 2;
-                    cIdx++;
-                  }
-                }
-
-                const gUtamaName = getSamaran(matched.ID_Guru_Utama || matched.idGuruUtama);
-                const gPairName = getSamaran(matched.ID_Guru_Pair || matched.idGuruPair);
-                
-                let displayGuruStr = gUtamaName;
-                if (gPairName) {
-                  displayGuruStr = `${gUtamaName} /<br>${gPairName}`;
-                }
-
-                const printContent = `<div class="font-extrabold text-xs text-slate-900">${subKey}</div><div class="text-[9px] text-slate-800 leading-tight">${displayGuruStr}</div>`;
-
-                html += `<td colspan="${colspanVal}" class="asc-grid-td font-extrabold bg-white text-slate-900 border-black">${printContent}</td>`;
-              } else {
-                html += `<td class="asc-grid-td text-slate-300 border-black">-</td>`;
-              }
-            }
-
-            html += `</tr>`;
-          });
-
-          html += `
-                  </tbody>
-                </table>
-              </div>
-
-              <div class="mt-3 flex justify-between items-start text-[10px]">
-                <div class="text-slate-500 italic">
-                  Jadual waktu dijana: ${new Date().toLocaleDateString('ms-MY')} | aSc Jadual Waktu
-                </div>
-                <table class="border-collapse border border-black text-left text-[10px] w-64">
-                  <thead>
-                    <tr class="bg-slate-100"><th class="border border-black p-1">Subjek</th><th class="border border-black p-1 text-center w-16">Jumlah</th></tr>
-                  </thead>
-                  <tbody>
-                    ${Object.keys(statMap).map(k => `<tr><td class="border border-black p-1 font-bold">${k}</td><td class="border border-black p-1 text-center font-extrabold">${statMap[k]}</td></tr>`).join('')}
-                    <tr class="bg-slate-200 font-extrabold"><td class="border border-black p-1">Bil. Pelajaran/Minggu</td><td class="border border-black p-1 text-center">${totalWaktuCount}</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          `;
-        });
-
-      } else if (mode === 'master') {
-        html = `<div class="p-4 bg-white border-2 border-black font-bold text-sm">Paparan Master Grid Keseluruhan (Gunakan dropdown untuk beralih antara Jadual Guru dan Jadual Kelas).</div>`;
-      }
-
-      container.innerHTML = html;
-    }
   
 // ================== AGIHAN GURU CORE V2.7.1 ==================
 // UI persediaan — tidak memanggil enjin Jana lama dan tidak menyentuh jadual rasmi.
@@ -3412,33 +3102,14 @@ async function jw3RunSimulation(confirmed=false){
   const r=JW3_RESULT;if(r){const reason=JW3_STOP?'Dihentikan selepas pusingan':!r.optimization.canContinue?(r.optimization.stopReason==='LENGKAP'?'Lengkap — audit selesai':r.optimization.stopReason==='SEMAK_TETAPAN'?'Semak tetapan / padanan semasa':'Audit konflik — perlu semakan'):stagnant>=9?'Tiada peningkatan dalam 9 pusingan; backup telah dicuba; boleh sambung':'Had 12 pusingan; boleh sambung';status.textContent=reason+' · '+r.stats.scheduledPeriods+'/'+r.stats.expectedPeriods+' waktu · baki '+r.stats.missingPeriods+' · pusingan '+r.checkpoint.round+' · Jadual rasmi tidak diubah';}
  }catch(e){if(!JW3_RESULT&&JW_LIVE_ACTIVE){JW_LIVE_VIEW=JW_LIVE_ACTIVE;jw3RenderResult();renderJadualHasilView();}status.textContent='Penjanaan belum berjaya: '+e.message+(JW3_RESULT?' · Jadual terbaik terdahulu dikekalkan.':'');}finally{JW3_BUSY=false;JW3_STOP=false;jw3RunButton();}
 }
-// LIVE-JW-ROSTER-R1: presentation only. Never modify signed server snapshots or solver input.
-function jw3DisplayTeacherStats(r){
- const base=Array.isArray(r?.teacherStats)?r.teacherStats:[];
- const c=JW_AGIHAN_CORE,v=r?.liveVersion;
- // Only use the confirmed current allocation. Never add current staff to historical/imported versions.
- if(!JW_BOOT_READY||!c.loaded||c.loading||c.dirty||c.needsResave||!r?.sets?.agihan||
-    c.selected?.id!==r.sets.agihan||c.currentId!==c.selected.id||
-    c.subjectSet?.id!==r.sets.subject||!Array.isArray(c.staff)||!Array.isArray(c.rows)||
-    !Array.isArray(r.sessions)||(v?(v.Status!=='DRAF'&&(v.Status!=='DITERBITKAN'||v.Jadual_ID!==JW_LIVE_ACTIVE_ID)):r!==JW3_RESULT))return base;
- const existing=new Set(base.map(t=>t.id)),assigned=new Set(c.rows.map(a=>a.teacherId));
- const scheduled=new Set([...r.sessions,...(r.karakterSessions||[])].flatMap(a=>a.teachers||[]));
- const extra=[];
- for(const t of c.staff){
-   if(!t.id||!t.name||existing.has(t.id)||assigned.has(t.id)||scheduled.has(t.id))continue;
-   existing.add(t.id);
-   extra.push({id:t.id,name:t.name,required:0,scheduled:0,days:[0,0,0,0,0],activeDays:0,targetDays:0,plannedMin:0,plannedMax:0,karakterMinutes:0,currentRosterOnly:true});
- }
- return extra.length?base.concat(extra):base;
-}
-function jw3PemkLoad(t){const pemk=Number(t.karakterMinutes||0)/30;return {pemkPeriods:pemk,totalWithPemk:Number(t.scheduled||0)+pemk};}
-function jw4ClassLoad(r,c){const pemkPeriods=(r.karakterSessions||[]).filter(s=>s.classId===c.id).reduce((n,s)=>n+s.minutes,0)/30;return {pemkPeriods,totalWithPemk:Number(c.scheduled||0)+pemkPeriods};}
-function jw3RenderResult(){const r=jwLiveViewed();if(!r)return;const oldMode=document.getElementById('jw3Mode')?.value,oldFilter=document.getElementById('jw3Filter')?.value;const esc=jwAgihanEscape,st=r.stats,metrics=[['Sesi PEMK',r.karakterSessions?.length||0],['Waktu kelas dijana',st.scheduledPeriods+'/'+st.expectedPeriods],['Waktu belum dijana',st.missingPeriods],['Pertindihan guru',st.teacherClashes],['Pertindihan kelas',st.classClashes],['Pertindihan bilik',st.roomClashes],['Kapasiti subjek dilanggar',st.subjectCapacityViolations??'—'],['Co-Teaching tidak padan',st.coMismatch],['Pautan Guru Utama tidak padan',st.linkedMismatch??'—'],['Blok tidak sah',st.blockMismatch],['Had harian dilanggar',st.dailyViolations],['Had berturut dilanggar',st.consecutiveViolations],['Senggang tidak cukup',st.gapViolations],['Waktu Co-Teaching belum dijana',st.missingCoPeriods],['PJ–PK tidak padan',st.linkMismatch],['Co-Teaching belum berpaut (baris)',st.unpairedRows],['Komponen tiada padanan',st.unmatchedComponents],['Kunci belum dipenuhi',st.missingLocks],['Rujukan rehat dilanggar',st.referenceViolations],['Blok rujukan belum dijana',st.referenceMissingDays],['Liputan hari belum cukup',st.coverageViolations],['Ralat / Amaran',st.errors+' / '+st.warnings],['Pusingan pengoptimuman',r.optimization?.round??'—'],['Cubaan peralihan berantai',r.optimization?.chainMovesAttempted??'—'],['Mod carian',r.optimization?.searchMode??'—'],['Kedalaman rantai',r.optimization?.chainDepth??'—'],['Susun semula blok berjaya / cubaan',(r.optimization?.repackSuccesses??0)+' / '+(r.optimization?.repackAttempts??0)]];
+function jw3RenderResult(){const r=jwLiveViewed();if(!r)return;const oldMode=document.getElementById('jw3Mode')?.value,oldFilter=document.getElementById('jw3Filter')?.value;const esc=jwAgihanEscape,st=r.stats,metrics=[['Sesi Karakter (UAT)',r.karakterSessions?.length||0],['Waktu kelas dijana',st.scheduledPeriods+'/'+st.expectedPeriods],['Waktu belum dijana',st.missingPeriods],['Pertindihan guru',st.teacherClashes],['Pertindihan kelas',st.classClashes],['Pertindihan bilik',st.roomClashes],['Kapasiti subjek dilanggar',st.subjectCapacityViolations??'—'],['Co-Teaching tidak padan',st.coMismatch],['Pautan Guru Utama tidak padan',st.linkedMismatch??'—'],['Blok tidak sah',st.blockMismatch],['Had harian dilanggar',st.dailyViolations],['Had berturut dilanggar',st.consecutiveViolations],['Senggang tidak cukup',st.gapViolations],['Waktu Co-Teaching belum dijana',st.missingCoPeriods],['PJ–PK tidak padan',st.linkMismatch],['Co-Teaching belum berpaut (baris)',st.unpairedRows],['Komponen tiada padanan',st.unmatchedComponents],['Kunci belum dipenuhi',st.missingLocks],['Rujukan rehat dilanggar',st.referenceViolations],['Blok rujukan belum dijana',st.referenceMissingDays],['Liputan hari belum cukup',st.coverageViolations],['Ralat / Amaran',st.errors+' / '+st.warnings],['Pusingan pengoptimuman',r.optimization?.round??'—'],['Cubaan peralihan berantai',r.optimization?.chainMovesAttempted??'—'],['Mod carian',r.optimization?.searchMode??'—'],['Kedalaman rantai',r.optimization?.chainDepth??'—'],['Susun semula blok berjaya / cubaan',(r.optimization?.repackSuccesses??0)+' / '+(r.optimization?.repackAttempts??0)]];
  const table=(head,rows)=>`<div class="jw3-scroll"><table class="jw3-table"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${esc(String(v??''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
- document.getElementById('jw3Output').innerHTML=`${jwLiveViewBanner(r)}${r.liveVersion?'<details class="jw-live-audit"><summary>Audit & statistik jadual</summary>':''}<div class="jw3-stats">${metrics.map(([k,v])=>`<div class="jw-agihan-quota-row"><small>${esc(k)}</small><strong>${esc(String(v))}</strong></div>`).join('')}</div><p class="jw-agihan-muted">Set CORE penjanaan: ${esc(JSON.stringify(r.sets))}</p><div class="jw3-toolbar"><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jw3Download('csv')">Eksport jadual CSV</button><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jw3Download('json')">Eksport audit JSON</button></div><details open><summary>Ralat & amaran (${r.issues.length+r.warnings.length})</summary>${table(['Jenis','Butiran'],[...r.issues,...r.warnings].map(({type,...d})=>[type,JSON.stringify(d)]))}</details>${r.linkedAudit?.length?`<details open><summary>Audit Guru Utama & Pairing (${r.linkedAudit.length} kelas)</summary>${table(['Kelas','Guru Utama','Komponen','Guru kedua','Waktu dijana / sasaran','Padanan'],r.linkedAudit.flatMap(a=>a.components.map(p=>[a.className,a.mainTeacherName,p.label,p.teacherNames.filter((n,i)=>p.teachers[i]!==a.mainTeacherId).join(' + ')||'—',p.mainScheduled+'/'+p.expected,a.valid&&p.valid?'Sepadan':'Semak'])) )}</details>`:''}<details open><summary>Statistik guru — beban Isnin hingga Jumaat</summary>${table(['Guru','Kuota waktu','Dipadankan','PdP dijana','PEMK (waktu)','Jumlah PdP + PEMK','Isn','Sel','Rab','Kha','Jum','Hari'],jw3DisplayTeacherStats(r).map(t=>[t.name+(t.currentRosterOnly?' (Tiada agihan · direktori semasa)':''),t.plannedMin===t.plannedMax?t.plannedMin:t.plannedMin+'–'+t.plannedMax,t.required,t.scheduled,jw3PemkLoad(t).pemkPeriods,jw3PemkLoad(t).totalWithPemk,...t.days,t.targetDays===0?t.activeDays+' (bebas)':t.activeDays+'/'+t.targetDays]))}</details><details><summary>Statistik kelas</summary>${table(['Kelas','Sasaran','PdP dijana','Slot PdPc','PEMK (waktu)','Jumlah PdP + PEMK'],r.classStats.map(c=>[c.name,c.expected,c.scheduled,c.gridSlots,jw4ClassLoad(r,c).pemkPeriods,jw4ClassLoad(r,c).totalWithPemk]))}</details>${r.liveVersion?'</details>':''}<div class="jw3-toolbar" ${r.liveVersion?'hidden style="display:none"':''}><label>Semakan calon jadual</label><select id="jw3Mode" onchange="jw3ViewOptions()"><option value="kelas">Mengikut kelas</option><option value="guru">Mengikut guru</option></select><select id="jw3Filter" onchange="jw3RenderSchedule()"></select></div><div id="jw3Schedule" ${r.liveVersion?'hidden':''}></div>`;if(r.liveVersion)return;if(oldMode)document.getElementById("jw3Mode").value=oldMode;jw3ViewOptions();const filter=document.getElementById("jw3Filter");if(oldFilter&&Array.from(filter.options).some(o=>o.value===oldFilter)){filter.value=oldFilter;jw3RenderSchedule();}}
-function jw3ViewOptions(){const r=jwLiveViewed(),m=document.getElementById('jw3Mode').value,el=document.getElementById('jw3Filter');el.replaceChildren();const list=m==='kelas'?r.classStats:jw3DisplayTeacherStats(r);list.forEach(t=>el.add(new Option(t.name,t.id)));jw3RenderSchedule();}
+ document.getElementById('jw3Output').innerHTML=`${jwLiveViewBanner(r)}${r.liveVersion?'<details class="jw-live-audit"><summary>Audit & statistik jadual</summary>':''}<div class="jw3-stats">${metrics.map(([k,v])=>`<div class="jw-agihan-quota-row"><small>${esc(k)}</small><strong>${esc(String(v))}</strong></div>`).join('')}</div><p class="jw-agihan-muted">Set CORE penjanaan: ${esc(JSON.stringify(r.sets))}</p><div class="jw3-toolbar"><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jw3Download('csv')">Eksport jadual CSV</button><button class="jw-agihan-btn jw-agihan-btn-light" onclick="jw3Download('json')">Eksport audit JSON</button></div><details open><summary>Ralat & amaran (${r.issues.length+r.warnings.length})</summary>${table(['Jenis','Butiran'],[...r.issues,...r.warnings].map(({type,...d})=>[type,JSON.stringify(d)]))}</details>${r.linkedAudit?.length?`<details open><summary>Audit Guru Utama & Pairing (${r.linkedAudit.length} kelas)</summary>${table(['Kelas','Guru Utama','Komponen','Guru kedua','Waktu dijana / sasaran','Padanan'],r.linkedAudit.flatMap(a=>a.components.map(p=>[a.className,a.mainTeacherName,p.label,p.teacherNames.filter((n,i)=>p.teachers[i]!==a.mainTeacherId).join(' + ')||'—',p.mainScheduled+'/'+p.expected,a.valid&&p.valid?'Sepadan':'Semak'])) )}</details>`:''}<details open><summary>Statistik guru — beban Isnin hingga Jumaat</summary>${table(['Guru','Kuota waktu','Dipadankan','Dijana','Karakter (min)','Isn','Sel','Rab','Kha','Jum','Hari'],r.teacherStats.map(t=>[t.name,t.plannedMin===t.plannedMax?t.plannedMin:t.plannedMin+'–'+t.plannedMax,t.required,t.scheduled,t.karakterMinutes||0,...t.days,t.targetDays===0?t.activeDays+' (bebas)':t.activeDays+'/'+t.targetDays]))}</details><details><summary>Statistik kelas</summary>${table(['Kelas','Sasaran','Dijana','Slot PdPc'],r.classStats.map(c=>[c.name,c.expected,c.scheduled,c.gridSlots]))}</details>${r.liveVersion?'</details>':''}<div class="jw3-toolbar" ${r.liveVersion?'hidden style="display:none"':''}><label>Semakan calon jadual</label><select id="jw3Mode" onchange="jw3ViewOptions()"><option value="kelas">Mengikut kelas</option><option value="guru">Mengikut guru</option></select><select id="jw3Filter" onchange="jw3RenderSchedule()"></select></div><div id="jw3Schedule" ${r.liveVersion?'hidden':''}></div>`;if(r.liveVersion)return;if(oldMode)document.getElementById("jw3Mode").value=oldMode;jw3ViewOptions();const filter=document.getElementById("jw3Filter");if(oldFilter&&Array.from(filter.options).some(o=>o.value===oldFilter)){filter.value=oldFilter;jw3RenderSchedule();}}
+function jw3ViewOptions(){const r=jwLiveViewed(),m=document.getElementById('jw3Mode').value,el=document.getElementById('jw3Filter');el.replaceChildren();const list=m==='kelas'?r.classStats:r.teacherStats;list.forEach(t=>el.add(new Option(t.name,t.id)));jw3RenderSchedule();}
 function jw3RenderSchedule(){const r=jwLiveViewed(),mode=document.getElementById('jw3Mode').value,id=document.getElementById('jw3Filter').value,esc=jwAgihanEscape;const rows=[...r.sessions,...(r.karakterSessions||[])].filter(s=>mode==='kelas'?s.classId===id:s.teachers.includes(id));const display=mode==='kelas'?r.classStats.find(c=>c.id===id)?.display:null;if(display){jw3RenderSparse(rows,display);return;}document.getElementById('jw3Schedule').innerHTML=`<div class="jw3-scroll"><div class="jw3-week">${['Isnin','Selasa','Rabu','Khamis','Jumaat'].map((d,i)=>`<div><h4>${d}</h4>${rows.filter(s=>s.day===i+1).sort((a,b)=>a.start.localeCompare(b.start)).map(s=>`<div class="jw3-session"><small>${esc(s.start)}–${esc(s.end)}</small><strong>${esc(s.code)} · ${esc(s.className)}</strong><small>${esc(s.teacherNames.join(' + '))}</small></div>`).join('')||'<small>Tiada PdPc dijana</small>'}</div>`).join('')}</div></div>`;}
-function jw3Download(format,r=jwLiveViewed()){if(!r)return;let data,ext;if(format==='json'){return jwR7Export('generator',r);}else{const quote=v=>{let s=String(v??'');if(/^[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};try{const rows=jw3SlotRows(r);data='\uFEFF'+[['Kelas','Hari','Mula','Tamat','Subjek','Guru','Bilik ID','Waktu','Co-Teaching','No_Waktu','Slot_Index','Slot_Label','Slot_ID','ID_Kelas','ID_Subjek','Kod_Subjek','ID_Guru_Utama','ID_Guru_Pair','Tahun_Kelas','Hari_Index','Grid_ID','Sumber_Jadual','Masa_Jana'],...rows.map(({s,g})=>[s.className,JW3_PRINT_DAYS[s.day-1],g.start,g.end,s.subject,s.teacherNames.join(' + '),s.room,g.type==='KARAKTER'?0.5:1,s.coTeaching?'Ya':'Tidak',g.number,g.number,'W'+g.number,g.id,s.classId,s.subjectId,s.code,s.teachers[0],s.teachers[1]||'',s.year,s.day,r.sets.grid,r.liveVersion?'LIVE_'+r.liveVersion.Status:'CALON_JADUAL',r.generatedAt])].map(row=>row.map(quote).join(',')).join('\r\n');}catch(e){Swal.fire('Eksport belum tersedia',e.message,'warning');return;}ext='csv';}const url=URL.createObjectURL(new Blob([data],{type:format==='json'?'application/json':'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=r.liveVersion?'SeMAKMUR_'+r.liveVersion.Jadual_ID+'.'+ext:'SeMAKMUR_CALON_JADUAL_'+r.sets.year+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function jwP05CSV(rows){const quote=v=>{let s=String(v??'');if(/^[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};return '\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n');}
+function jwP05DownloadCSV(rows,name){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([jwP05CSV(rows)],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function jw3Download(format,r=jwLiveViewed()){if(!r)return;let data,ext;if(format==='json'){return jwR7Export('generator',r);}else{try{const rows=jw3SlotRows(r);data=jwP05CSV([['Kelas','Hari','Mula','Tamat','Subjek','Guru','Bilik ID','Waktu','Co-Teaching','No_Waktu','Slot_Index','Slot_Label','Slot_ID','ID_Kelas','ID_Subjek','Kod_Subjek','ID_Guru_Utama','ID_Guru_Pair','Tahun_Kelas','Hari_Index','Grid_ID','Sumber_Jadual','Masa_Jana'],...rows.map(({s,g})=>[s.className,JW3_PRINT_DAYS[s.day-1],g.start,g.end,s.subject,s.teacherNames.join(' + '),s.room,g.type==='KARAKTER'?0:1,s.coTeaching?'Ya':'Tidak',g.number,g.number,'W'+g.number,g.id,s.classId,s.subjectId,s.code,s.teachers[0],s.teachers[1]||'',s.year,s.day,r.sets.grid,r.liveVersion?'LIVE_'+r.liveVersion.Status:'CALON_JADUAL',r.generatedAt])]);}catch(e){Swal.fire('Eksport belum tersedia',e.message,'warning');return;}ext='csv';}const url=URL.createObjectURL(new Blob([data],{type:format==='json'?'application/json':'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=r.liveVersion?'SeMAKMUR_'+r.liveVersion.Jadual_ID+'.'+ext:'SeMAKMUR_CALON_JADUAL_'+r.sets.year+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
 // Grid reference builder: edits draft only, no automatic activation.
 function jw3RenderSparse(rows,display){
@@ -3472,7 +3143,7 @@ function jw3PrintShortName(id,name){const key=String(id||'').trim().toUpperCase(
 function jw3PrintTeacherNames(r,s){const ids=s.teachers.slice();const main=(r.linkedAudit||[]).find(a=>a.classId===s.classId&&a.components?.some(c=>c.choiceId===s.choiceId))?.mainTeacherId;if(s.coTeaching&&main&&ids.includes(main))ids.sort((a,b)=>Number(b===main)-Number(a===main));return ids.map(id=>jw3PrintShortName(id,s.teacherNames[s.teachers.indexOf(id)]));}
 function jw3PrintWeekColumns(r,years,display,mode){const map=new Map();for(let d=1;d<=5;d++)for(const q of jw3PrintDayColumns(r,d,years,display)){const key=[q.start,q.end,q.type].join('|');if(!map.has(key))map.set(key,{start:q.start,end:q.end,type:q.type,days:new Map()});map.get(key).days.set(d,q);}const cols=[...map.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)||a.type.localeCompare(b.type));for(const q of cols){const variants=new Map();for(const [d,x] of q.days){const label=[...x.labels.keys()].map(label=>{if(mode!=='guru'||x.type!=='PDP'||label!=='W5')return label;const ys=[...x.labels.get(label)];if(ys.length&&ys.every(y=>y>=1&&y<=3))return 'W5 (T1)';if(ys.length&&ys.every(y=>y>=4&&y<=6))return 'W5 (T2)';return label;}).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(' / ');const h=x.type==='PDP'?label||'PdPc':x.type==='DISPLAY_GAP'?'—':x.type==='REHAT'?'REHAT':x.name;if(!variants.has(h))variants.set(h,[]);variants.get(h).push(d);}q.variants=variants;}return cols;}
 function jw3PrintSummaryHTML(stats,total){const esc=jwAgihanEscape,pairs=Object.entries(stats).sort((a,b)=>a[0].localeCompare(b[0]));pairs.push(['Bil. Pelajaran/Minggu',total,true]);const groups=[];for(let i=0;i<pairs.length;i+=3)groups.push(pairs.slice(i,i+3));return `<div class="jw3-print-summary-group">${groups.map(group=>`<table class="jw3-print-summary"><thead><tr><th>Subjek</th><th>Jumlah</th></tr></thead><tbody>${group.map(([name,n,isTotal])=>`<tr${isTotal?' class="jw3-total"':''}><td>${esc(name)}</td><td>${n}</td></tr>`).join('')}</tbody></table>`).join('')}</div>`;}
-function jw3PrintCardHTML(r,mode,entity,slotRows){const esc=jwAgihanEscape,own=slotRows.filter(({s})=>mode==='guru'?s.teachers.includes(entity.id):s.classId===entity.id),rows=r.sessions.filter(s=>mode==='guru'?s.teachers.includes(entity.id):s.classId===entity.id),year=entity.year??rows[0]?.year,years=mode==='guru'?[1,2,3,4,5,6,...(rows.some(s=>s.year===0)?[0]:[])]:[year],total=own.filter(({g})=>g.type==='PDP').length,karMins=own.filter(({g})=>g.type==='KARAKTER').reduce((n,{s})=>n+s.minutes,0),stats={};for(const {s,g} of own)if(g.type==='PDP')stats[s.code]=(stats[s.code]||0)+1;const pemk=karMins/30,totalWithPemk=total+pemk;if(pemk)stats.PEMK=pemk;const display=mode==='kelas'?entity.display:null,cols=jw3PrintWeekColumns(r,years,display,mode);
+function jw3PrintCardHTML(r,mode,entity,slotRows){const esc=jwAgihanEscape,own=slotRows.filter(({s})=>mode==='guru'?s.teachers.includes(entity.id):s.classId===entity.id),rows=r.sessions.filter(s=>mode==='guru'?s.teachers.includes(entity.id):s.classId===entity.id),year=entity.year??rows[0]?.year,years=mode==='guru'?[1,2,3,4,5,6,...(rows.some(s=>s.year===0)?[0]:[])]:[year],total=own.filter(({g})=>g.type==='PDP').length,karMins=own.filter(({g})=>g.type==='KARAKTER').reduce((n,{s})=>n+s.minutes,0),stats={};for(const {s,g} of own)if(g.type==='PDP')stats[s.code]=(stats[s.code]||0)+1;const display=mode==='kelas'?entity.display:null,cols=jw3PrintWeekColumns(r,years,display,mode);
  const cls=q=>q.type==='REHAT'?'jw3-rehat':q.type==='DISPLAY_GAP'?'jw3-gap':q.type!=='PDP'?'jw3-other':'';
  const header=q=>esc([...new Set([...q.variants.keys()].flatMap(v=>v.split(' / ')))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(' / '));
  const find=(q,d)=>{const day=q.days.get(d);return day&&own.find(({s,g})=>s.day===d&&day.ids.has(g.id)&&g.start===q.start&&g.end===q.end);};
@@ -3480,8 +3151,8 @@ function jw3PrintCardHTML(r,mode,entity,slotRows){const esc=jwAgihanEscape,own=s
  const body=JW3_PRINT_DAYS.map((name,i)=>{const d=i+1,cells=[];for(let j=0;j<cols.length;j++){const q=cols[j],day=q.days.get(d),a=find(q,d);if(rest(q)){if(i===0)cells.push(`<td class="jw3-rehat" rowspan="5"><span class="jw3-rehat-vertical">${header(q)}</span></td>`);continue;}if(!day){cells.push('<td class="jw3-gap">–</td>');continue;}if(!a){const activity=[...(day.activities||[])].filter(x=>mode!=='guru'||x!=='PEMK').join(' / ');cells.push(`<td class="${activity?'jw3-other':cls(q)+' jw3-empty'}">${activity?esc(activity):q.type==='REHAT'?'REHAT':q.type==='PDP'||q.type==='DISPLAY_GAP'?'–':esc(day.name)}</td>`);continue;}const {s,g}=a;const names=jw3PrintTeacherNames(r,s).join(' / '),longName=names.length>24?' jw3-long-name':'';const ids=[g.id],numbers=[g.number];let span=1;while(j+span<cols.length){const next=cols[j+span],b=find(next,d);if(!b||b.s!==s||cols[j+span-1].end!==next.start)break;ids.push(b.g.id);numbers.push(b.g.number);span++;}cells.push(`<td${span>1?' colspan="'+span+'"':''} data-slot-id="${esc(ids.join('|'))}" data-period="${esc(numbers.join('|'))}" data-slot-count="${span}"><span class="jw3-slot-code">${esc(s.code)}</span><span class="jw3-slot-detail${mode==='kelas'?longName:''}">${mode==='guru'?esc(s.className):esc(names)}</span>${s.coTeaching&&mode==='guru'?`<span class="jw3-slot-pair${longName}">${esc(names)}</span>`:''}</td>`);j+=span-1;}return `<tr><th scope="row" class="jw3-dayname">${name}</th>${cells.join('')||(!cols.length?'<td>–</td>':'')}</tr>`;}).join('');
  const week=`<table class="jw3-print-week"><thead><tr><th class="jw3-dayname">HARI</th>${cols.map(q=>`<th class="${cls(q)}">${header(q)}<span class="jw3-slot-time">${esc(q.start)}–${esc(q.end)}</span></th>`).join('')||'<th>Tiada slot</th>'}</tr></thead><tbody>${body}</tbody></table>`;
  const date=r.generatedAt&&Number.isFinite(new Date(r.generatedAt).getTime())?new Date(r.generatedAt).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'[tarikh dan masa tidak direkod]';
- return `<section class="jw3-print-card jw3-print-${mode}${cols.length>16?' jw3-many-cols':''}" data-entity="${esc(entity.id)}"><div class="jw3-print-heading"><h2>JADUAL WAKTU ${mode==='guru'?'GURU':'KELAS'}: ${esc(entity.name)}</h2><p>SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR | JUMLAH WAKTU: ${totalWithPemk} WAKTU | PdP: ${total} | PEMK: ${pemk}${entity.currentRosterOnly?' | TIADA AGIHAN (DIREKTORI SEMASA)':''}${karMins?' | KARAKTER: '+karMins+' MINIT':''}</p></div>${week}<div class="jw3-print-footer"><div class="jw3-print-meta"><p class="jw3-gen-date">Jadual waktu dijana pada ${esc(date)} melalui SeMAKMUR I-System</p></div>${jw3PrintSummaryHTML(stats,totalWithPemk)}</div></section>`;}
-function jw3PrintRenderBottom(){const r=jw3PrintResult(),container=document.getElementById('containerHasilJadualView'),modeEl=document.getElementById('selFilterViewJadual');if(!r||!container||!modeEl)return;const mode=modeEl.value==='kelas'?'kelas':'guru',list=mode==='guru'?jw3DisplayTeacherStats(r):r.classStats;try{const rows=jw3SlotRows(r);const f=document.getElementById('jw3PrintFilter'),old=f?.value||'';if(f){f.replaceChildren(new Option('Semua '+(mode==='guru'?'guru':'kelas'),''));list.forEach(e=>f.add(new Option(e.name,e.id)));if(list.some(e=>e.id===old))f.value=old;}container.innerHTML=list.filter(e=>!f?.value||e.id===f.value).map(e=>jw3PrintCardHTML(r,mode,e,rows)).join('');const status=document.getElementById('jwHasilStatusText');if(status)status.textContent=r.stats.scheduledPeriods+'/'+r.stats.expectedPeriods+' waktu · '+(r.liveVersion?.Jadual_ID===JW_LIVE_ACTIVE_ID?'Rasmi aktif '+r.liveVersion.Jadual_ID+' · '+r.liveVersion.Tarikh_Kuat_Kuasa:r.liveVersion?(r.liveVersion.Status==='DRAF'?'Draf dibuka: ':'Versi diterbitkan (bukan aktif): ')+r.liveVersion.Nama+' · '+r.liveVersion.Jadual_ID:'Calon jadual belum diterbitkan.');}catch(e){container.textContent='Jadual tidak dapat dipaparkan: '+e.message;}}
+ return `<section class="jw3-print-card jw3-print-${mode}${cols.length>16?' jw3-many-cols':''}" data-entity="${esc(entity.id)}"><div class="jw3-print-heading"><h2>JADUAL WAKTU ${mode==='guru'?'GURU':'KELAS'}: ${esc(entity.name)}</h2><p>SEKOLAH KEBANGSAAN SEGAMBUT MAKMUR | JUMLAH WAKTU: ${total} WAKTU${karMins?' | KARAKTER: '+karMins+' MINIT':''}</p></div>${week}<div class="jw3-print-footer"><div class="jw3-print-meta"><p class="jw3-gen-date">Jadual waktu dijana pada ${esc(date)} melalui SeMAKMUR I-System</p></div>${jw3PrintSummaryHTML(stats,total)}</div></section>`;}
+function jw3PrintRenderBottom(){const r=jw3PrintResult(),container=document.getElementById('containerHasilJadualView'),modeEl=document.getElementById('selFilterViewJadual');if(!r||!container||!modeEl)return;const mode=modeEl.value==='kelas'?'kelas':'guru',list=mode==='guru'?r.teacherStats:r.classStats;try{const rows=jw3SlotRows(r);const f=document.getElementById('jw3PrintFilter'),old=f?.value||'';if(f){f.replaceChildren(new Option('Semua '+(mode==='guru'?'guru':'kelas'),''));list.forEach(e=>f.add(new Option(e.name,e.id)));if(list.some(e=>e.id===old))f.value=old;}container.innerHTML=list.filter(e=>!f?.value||e.id===f.value).map(e=>jw3PrintCardHTML(r,mode,e,rows)).join('');const status=document.getElementById('jwHasilStatusText');if(status)status.textContent=r.stats.scheduledPeriods+'/'+r.stats.expectedPeriods+' waktu · '+(r.liveVersion?.Jadual_ID===JW_LIVE_ACTIVE_ID?'Rasmi aktif '+r.liveVersion.Jadual_ID+' · '+r.liveVersion.Tarikh_Kuat_Kuasa:r.liveVersion?(r.liveVersion.Status==='DRAF'?'Draf dibuka: ':'Versi diterbitkan (bukan aktif): ')+r.liveVersion.Nama+' · '+r.liveVersion.Jadual_ID:'Calon jadual belum diterbitkan.');}catch(e){container.textContent='Jadual tidak dapat dipaparkan: '+e.message;}}
 function renderJadualHasilView(){jwLiveControls();const mode=document.getElementById('selFilterViewJadual');if(!mode)return;jw3PrintStyles();const toolbar=mode.parentElement,heading=toolbar.parentElement.querySelector('h3');
  const master=mode.querySelector('option[value="master"]');master?.remove();if(!['guru','kelas'].includes(mode.value))mode.value='guru';
  let filter=document.getElementById('jw3PrintFilter');if(!filter){toolbar.style.flexWrap='wrap';filter=document.createElement('select');filter.id='jw3PrintFilter';filter.className=mode.className;filter.addEventListener('change',jw3PrintRenderBottom);mode.insertAdjacentElement('afterend',filter);const button=toolbar.querySelector('button');if(button){button.removeAttribute('onclick');button.addEventListener('click',jw3PrintA4);}const csv=document.createElement('button');csv.id='jw3PrintCSV';csv.type='button';csv.className='jw-agihan-btn jw-agihan-btn-light';csv.textContent='Eksport CSV Slot';csv.addEventListener('click',()=>jw3Download('csv'));toolbar.appendChild(csv);}
@@ -3522,7 +3193,6 @@ function jwLiveShow(out){if(!out?.version||!out?.result?.printGrid?.length)throw
 function jwLiveModalStyles(){if(document.getElementById('jwLiveCSS'))return;const x=document.createElement('style');x.id='jwLiveCSS';x.textContent=`.jw-live-popup{max-width:calc(100vw - 24px)!important;font-family:inherit!important;color:#24352f!important;border-radius:16px!important;padding:24px!important;box-sizing:border-box!important}.jw-live-popup .swal2-title{font-size:21px!important;font-weight:700!important;color:#173c34!important}.jw-live-popup .swal2-html-container{margin:14px 0 0!important;text-align:left!important;max-height:calc(100vh - 150px);overflow:auto!important}.jw-live-ui{font-size:13px;line-height:1.5;color:#283b33;text-align:left}.jw-live-ui *{box-sizing:border-box}.jw-live-section{border:1px solid #dce5df;border-radius:11px;padding:14px;margin:12px 0;background:#fff}.jw-live-section h4{margin:0 0 9px;color:#173c34;font-size:14px;font-weight:700}.jw-live-ui label{display:block;font-size:12px;font-weight:600;margin:7px 0 5px}.jw-live-ui input:not([type=checkbox]),.jw-live-ui select{width:100%;border:1px solid #c7d5ce;border-radius:8px;background:#fff;color:#263b32;font:inherit;padding:10px;margin:0 0 8px;min-height:40px}.jw-live-ui .livebtn{display:inline-flex;align-items:center;justify-content:center;padding:9px 15px;border:1px solid #adc8ba;border-radius:8px;font:inherit;font-weight:600;background:#fff;color:#173c34;cursor:pointer;min-height:38px}.jw-live-ui .livebtn.primary{background:#17634e;color:#fff;border-color:#17634e}.jw-live-ui .livebtn:disabled{opacity:.45;cursor:not-allowed}.jw-live-ui .liverow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.jw-live-ui .livemeta{font-size:12px;color:#54675f;overflow-wrap:anywhere}.jw-live-ui .livecurrent{padding:12px;border-radius:9px;background:#eef6f0;border:1px solid #cddfd4;margin-bottom:10px}.jw-live-ui .livegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jw-live-ui .livegrid>div{padding:9px;border:1px solid #e2e8e4;border-radius:8px;overflow-wrap:anywhere}@media(max-width:520px){.jw-live-popup{padding:14px!important}.jw-live-ui .livegrid{grid-template-columns:1fr}}`;document.head.appendChild(x);}
 
 async function jwLiveFingerprint(r){const text=JSON.stringify(r.sessions.concat(r.karakterSessions||[]).map(s=>JSON.stringify([s.classId,s.year,s.choiceId,s.settingId,s.subjectId,s.code,s.teachers,s.day,s.start,s.end,s.periods,s.slotIds,s.room,!!s.coTeaching])).sort());if(!window.crypto?.subtle)throw Error('Browser perlu menyokong SHA-256 melalui HTTPS.');const hash=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');}
-function jwLiveCandidate(){return jwLiveViewed();}
 function jwLiveControls(){const run=document.getElementById('jw3Run');if(!run||document.getElementById('jwLiveMenu'))return;const toolbar=run.parentElement;for(const [id,label,fn] of [['jw14Save','Simpan Versi',jw14Save],['jw14Activate','Aktifkan Set',jw14Activate],['jwLiveMenu','Sejarah & Panggil Semula',jwLiveMenu]]){const b=document.createElement('button');b.id=id;b.type='button';b.className='jw-agihan-btn jw-agihan-btn-light';b.textContent=label;b.addEventListener('click',fn);toolbar.appendChild(b);}const box=document.createElement('div');box.id='jw14Control';box.className='jw-agihan-quota-row';box.style.margin='10px 0';box.textContent='Pusat kawalan jadual rasmi — semak melalui Sejarah & Panggil Semula.';toolbar.after(box);}
 function jw14Label(v){return (v?.displayStatus||v?.Status||'').replaceAll('_',' ');}
 function jw14NextSunday(today,allowToday=false){const d=new Date(today+'T00:00:00Z'),days=(7-d.getUTCDay())%7;d.setUTCDate(d.getUTCDate()+(days|| (allowToday?0:7)));return d.toISOString().slice(0,10);}
@@ -3639,7 +3309,7 @@ function jwR7GeneratorSnapshot(r=jwLiveViewed()){
  const d={schema:1,type:'SEMAKMUR_GENERATOR_DRAF',savedAt:new Date().toISOString(),exportSource:r.liveVersion?'LIVE_'+r.liveVersion.Status:'CALON_JADUAL'};
  // Preserve the existing full audit JSON contract; do not export auth UID, actor or raw version record.
  for(const k of ['success','build','coverageBuild','printBuild','status','generatedAt','auditAt','sets','checkpoint','optimization','stats','issues','warnings','teacherStats','classStats','sessions','karakterSessions','karakterSubjectId','printGrid','linkedAudit','linkedQuota','timingMs','note']){
-  if(r[k]!==undefined)d[k]=jwGridClone(k==='teacherStats'?jw3DisplayTeacherStats(r).map(t=>({...t,...jw3PemkLoad(t)})):k==='classStats'?r.classStats.map(c=>({...c,...jw4ClassLoad(r,c)})):r[k]);
+  if(r[k]!==undefined)d[k]=jwGridClone(r[k]);
  }
  if(r.liveVersion){
   d.liveVersion={};
@@ -3753,33 +3423,39 @@ function jwR4Success(message){jw108Msg(message);jwR4Outcome={kind:'success',titl
 function jwR4Error(e,write=false){let message=String(e?.message||e||'Tindakan belum disahkan.');if(write&&/respons|network|rangkaian|timeout|fetch|disconnected/i.test(message))message+=' Status simpanan/pengaktifan belum pasti. Tekan Muat Semula dan semak versi sebelum cuba lagi.';return message;}
 function jwR4Sunday(date){const d=new Date(date+'T12:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()-d.getUTCDay());return d.toISOString().slice(0,10);}
 function jwR4Dirty(){if(!jw122Stage)return false;const m=jw122Meta();return jw122Edited||!!m&&jw122UI('Name').value.trim()!==m.name||JW110_KIND==='KECERIAAN'&&JSON.stringify(jw122Stage.payload?.special||[])!==JSON.stringify(jw108Plan().special.filter(x=>x.kind===JW110_KIND));}
-function jwR4DateOK(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&jwR4Sunday(date)===date&&date>=jw15Today();}
+function jwR4DateOK(date,scope=''){const d=new Date(date+'T12:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date&&date>=jw15Today()&&(['TRANSISI','KECERIAAN'].includes(scope)||jwR4Sunday(date)===date);}
 function jwR4SetBusy(b){for(const id of ['viewOps108','jw109RemPane']){const el=document.getElementById(id);if(el){el.setAttribute('aria-busy',String(b));el.inert=b;}}}
 
 const jw122UI=id=>document.getElementById('jw122'+id);
 function jw122Meta(){return jw122Stage?.history?.find(r=>r.digest===jw122Stage.digest)||null;}
+// Compatible with both the scoped backend and older deployments.
+function jw110CanCancelSpecial(effective,versions=JW108.state?.versions||[]){
+ const v=versions.find(x=>x.effective===effective);if(!v||effective<=jw15Today())return false;
+ return Array.isArray(v.cancelScopes)&&['TRANSISI','KECERIAAN'].includes(JW110_KIND)?v.cancelScopes.includes(JW110_KIND):v===versions.at(-1);
+}
 function jw122Sync(){
  const operations=JW108.state?.specialVersions?.[JW110_KIND],current=JW110_KIND==='TRANSISI'&&JW108.state?.source125?JW108.state.source125:operations,today=jw15Today(),m=jw122Meta();
- const label=r=>r? r.name+' · '+r.effective+(r.operational===false?' · Menunggu Swap':'')+(r.to&&r.to<today?' · Tamat':r.from&&r.from>today?' · Menunggu program':''):'Tiada';
+ const label=r=>r? r.name+' · '+r.effective+(r.operational===false?' · Versi lama belum beroperasi':'')+(r.to&&r.to<today?' · Tamat':r.from&&r.from>today?' · Menunggu program':''):'Tiada';
  const active=current?.current,upcoming=current?.upcoming||[];
  if(jw122UI('Active')){jw122UI('Active').textContent=(JW110_KIND==='TRANSISI'?'Induk: ':'Aktif: ')+label(active);jw122UI('Active').title=jw122UI('Active').textContent;}
  const box=jw122UI('Summary');if(box){box.replaceChildren();
- for(const [title,val,detail] of [[JW110_KIND==='TRANSISI'?'Induk semasa':'Aktif semasa',label(active),active?.refs?.BANK_RPH?.name||''],['Akan datang',upcoming.map(label).join(' | ')||'Tiada',upcoming.map(r=>r.refs?.BANK_RPH?.name||'').filter(Boolean).join(' | ')],...(JW110_KIND==='TRANSISI'?[['Operasi sebenar',label(operations?.current),operations?.upcoming?.length?'Akan datang: '+operations.upcoming.map(label).join(' | '):'Jadual rasmi kekal jika Swap belum disahkan.']]:[]),['Sedang dilihat',jwR4Dirty()?'Draf belum disimpan':m?.name||'Draf tempatan',m?.from?m.from+' – '+m.to:'']]){
+ for(const [title,val,detail] of [[JW110_KIND==='TRANSISI'?'Induk semasa':'Aktif semasa',label(active),active?.refs?.BANK_RPH?.name||''],['Akan datang',upcoming.map(label).join(' | ')||'Tiada',upcoming.map(r=>r.refs?.BANK_RPH?.name||'').filter(Boolean).join(' | ')],...(JW110_KIND==='TRANSISI'?[['Operasi sebenar',label(operations?.current),operations?.upcoming?.length?'Akan datang: '+operations.upcoming.map(label).join(' | '):'Swap dan Bank RPH ialah pilihan; jadual sah beroperasi tanpa kedua-duanya.']]:[]),['Sedang dilihat',jwR4Dirty()?'Draf belum disimpan':m?.name||'Draf tempatan',m?.from?m.from+' – '+m.to:'']]){
   const card=jw109Node('div','jw15-summary-card');card.append(jw109Node('b','',title),jw109Node('div','',val));if(detail)card.append(jw109Node('small','',detail));box.append(card);
  }}
  const hist=jw122UI('History');if(hist){
   hist.replaceChildren();for(const h of jw122Stage?.history||[]){
    const line=jw109Node('div','jw122-history-row'),isActive=Object.values(active?.refs||{}).some(r=>r.digest===h.digest)||h.legacy&&h.effective===active?.effective,scheduled=upcoming.find(v=>Object.values(v.refs||{}).some(r=>r.digest===h.digest)||h.legacy&&h.effective===v.effective);
    line.append(jw109Node('div','jw122-history-name',h.name||h.packageId),jw109Node('span','',h.at? h.at.slice(0,10):'Draf lama'),jw109Node('span','',h.from?h.from+' – '+h.to:'—'),jw109Node('span','',scheduled?'Akan datang · '+scheduled.effective:isActive?'Aktif':'Disimpan'),jw109Btn('Panggil Semula',()=>jw122Recall(h.digest)),jw109Btn('Eksport JSON',()=>jw122Recall(h.digest,true)));
-   if(scheduled&&(scheduled.operational===false||JW108.state.versions.at(-1)?.effective===scheduled.effective))line.append(jw109Btn('Batal kuat kuasa',()=>jw108Cancel(scheduled.effective,scheduled.operational===false)));hist.append(line);
+   if(scheduled&&(scheduled.operational===false||jw110CanCancelSpecial(scheduled.effective)))line.append(jw109Btn('Batal kuat kuasa',()=>jw108Cancel(scheduled.effective,scheduled.operational===false)));hist.append(line);
   }
   if(!hist.children.length)hist.append(jw109Node('p','jw-agihan-muted','Tiada versi disimpan.'));
  }
 }
 function jw122SetStage(r,preserveDate=false){
+ if(JW110_KIND==='KECERIAAN')JWKEC_VIEW.clear();
  jw122Stage=r;jw122Edited=false;jw122LoadedKind=JW110_KIND;
  const m=jw122Meta(),effective=jw108El('Effective');
- if(effective&&(!preserveDate||!effective.value))effective.value=m?.from?jwR4Sunday(m.from):'';
+ if(effective&&(!preserveDate||!effective.value))effective.value=m?.from?(m.from<jw15Today()?jw15Today():m.from):'';
  if(jw122UI('Name'))jw122UI('Name').value=m?.name||'';
  if(r.payload?.schema===1&&Array.isArray(r.payload.special)){
   const p=jw108Plan();p.special=[...p.special.filter(x=>x.kind!==JW110_KIND),...r.payload.special];jw109Put(p,false);
@@ -3813,7 +3489,7 @@ function jw122Recall(digest,download=false){return jw108Run(async()=>{
 async function jw122New(){
  if(JW108.busy||!JW108.state)return;if(!await jwR4Confirm('Buka draf baharu?','Versi tersimpan tidak berubah.','Set Baharu'))return;
  jw122Stage={...jw122Stage,digest:'',payload:null};jw122Edited=true;
- jw122UI('Name').value='';jw108El('Effective').value='';const p=jw108Plan();p.special=p.special.filter(x=>x.kind!==JW110_KIND);jw109Put(p);jw122Sync();jw122Switch('edit');
+ if(JW110_KIND==='KECERIAAN')JWKEC_VIEW.clear();jw122UI('Name').value='';jw108El('Effective').value='';const p=jw108Plan();p.special=p.special.filter(x=>x.kind!==JW110_KIND);jw109Put(p);jw122Sync();jw122Switch('edit');
 }
 async function jw110SpecialTab(kind){if(JW108.busy||kind===JW110_KIND)return;if(jwR4Dirty()&&!await jwR4Confirm('Tukar kategori?','Pindaan belum disimpan akan ditinggalkan.','Tukar'))return;JW110_KIND=kind;jw122Stage=null;jw122Edited=false;for(const [id,on] of [['jw110Trans',kind==='TRANSISI'],['jw110Cer',kind==='KECERIAAN']]){const b=document.getElementById(id);b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on));}jw122Switch('edit');jw108Load(true);}
 const jw108El=id=>document.getElementById('jw108'+id);
@@ -3830,7 +3506,7 @@ function jw108State(r,reload=false){
  if(r.scope&&prev){const key=r.scope==='PEMULIHAN'?'remedial':'special',match=x=>key==='remedial'||x.kind===r.scope,merge=p=>({...p,[key]:[...(p[key]||[]).filter(x=>!match(x)),...(r.draft[key]||[])]});
   const local=jw108Plan();r={...r,draft:merge(prev.draft)};const draft={...local,[key]:r.draft[key]};if(key==='special')draft.special=[...local.special.filter(x=>!match(x)),...r.draft.special.filter(match)];JW108.state={...prev,...r};jw108El('Plan').value=JSON.stringify(draft,null,2);
  }else{JW108.state={...prev,...r};jw108El('Plan').value=JSON.stringify(r.draft,null,2);}
- const v=jw108El('Versions');if(v){v.replaceChildren();for(const x of (r.versions||[])){const line=document.createElement('div');line.textContent=x.effective+' · versi '+x.revision+(x.scopes?.length?' · '+x.scopes.join(', '):x.scope?' · '+x.scope:'');if(x===r.versions.at(-1)&&x.effective>jw15Today()){const btn=document.createElement('button');btn.type='button';btn.className='jw-agihan-btn jw-agihan-btn-light';btn.textContent='Batal kuat kuasa subtab';btn.onclick=()=>jw108Cancel(x.effective);line.append(btn);}v.append(line);}}
+ const v=jw108El('Versions');if(v){v.replaceChildren();for(const x of (r.versions||[])){const line=document.createElement('div');line.textContent=x.effective+' · versi '+x.revision+(x.scopes?.length?' · '+x.scopes.join(', '):x.scope?' · '+x.scope:'');if(jw110CanCancelSpecial(x.effective,r.versions)){const btn=document.createElement('button');btn.type='button';btn.className='jw-agihan-btn jw-agihan-btn-light';btn.textContent='Batal kuat kuasa subtab';btn.onclick=()=>jw108Cancel(x.effective);line.append(btn);}v.append(line);}}
  jw109RenderSpecial();jw109RenderRem();jw108Msg('Draf versi '+r.revision+(r.activeEffective?' · Aktif mulai '+r.activeEffective:' · Belum aktif'));
 }
 function jw108Load(force=false){return jw108Run(async()=>{
@@ -3852,19 +3528,19 @@ function jw108Save(){return jw108Run(async()=>{
 },{write:true});}
 function jw108Activate(){return jw108Run(async()=>{
  const effective=jw108El('Effective').value,m=jw122Meta();
- if(!jwR4DateOK(effective))throw Error('Pilih tarikh kuat kuasa pada hari Ahad, tidak lebih awal daripada hari ini.');
+ if(!jwR4DateOK(effective,JW110_KIND))throw Error('Pilih tarikh kuat kuasa sah, tidak lebih awal daripada hari ini.');
  if(jw122Edited||!jw122Stage?.digest||m?.legacy||jw122UI('Name').value.trim()!==m?.name)throw Error('Simpan versi yang ingin diaktifkan dahulu.');
  if(JW110_KIND==='TRANSISI'){
   if(!JW108.state?.source125)throw Error('Backend BB0122-R5 belum aktif. Semak deployment Fi-Sync sebelum mengaktifkan jadual.');
   const requiresSwap=jw122Stage.payload?.phases?.some(x=>x.requiresSwap);
-  jwR4End();if(!await jwR4Confirm('Aktifkan jadual Transisi?',m.name+' · '+effective+'\n'+(requiresSwap?'Jadual menjadi sumber induk. Operasi sebenar bermula hanya selepas pelan Swap disahkan. Bank RPH boleh dipautkan kemudian.':'Jadual boleh beroperasi tanpa Bank RPH selepas semakan integriti.'),'Aktifkan Jadual'))return;
+  jwR4End();if(!await jwR4Confirm('Aktifkan jadual Transisi?',m.name+' · '+effective+'\n'+(requiresSwap?'Jadual beroperasi dengan guru jadual rasmi jika Swap belum tersedia. Bank RPH yang belum tersedia boleh diisi manual.':'Jadual boleh beroperasi tanpa Bank RPH selepas semakan integriti; RPH boleh diisi manual.'),'Aktifkan Jadual'))return;
   jwR4Process('Menyemak jadual rasmi, takwim dan versi Transisi…');
   const r=await jw108Api('fiJW108Activate',{expectedRevision:JW108.state.revision,effective,scope:'TRANSISI',source122:{part:'JADUAL',digest:jw122Stage.digest}});
   jw108State(r);jw122Sync();const source=r.source125?.history?.find(x=>x.effective===effective);
-  jwR4Success(source?.operational?'Jadual Transisi disahkan untuk operasi mulai '+effective+'. Bank RPH boleh diaktifkan secara berasingan.':'Jadual induk disahkan untuk '+effective+'. Buka e-Relief → Swap Berkelompok untuk aktifkan pelan. Bank RPH boleh diurus sekarang. Jadual efektif terdahulu kekal sehingga operasi disahkan.');
+  jwR4Success(source?.operational?'Jadual Transisi disahkan untuk operasi mulai '+effective+'. '+(!source.refs?.TIME_SWAP?'Maklumat: Swap belum dipautkan; guru jadual rasmi dikekalkan. ':'')+(!source.refs?.BANK_RPH?'Amaran: Bank RPH belum dipautkan; gunakan pengisian manual.':'Bank RPH dipautkan.'):'Status operasi jadual belum disahkan untuk '+effective+'. Semak backend dan versi sebelum meneruskan.');
   return;
  }else{
-  const rows=jw122Stage.payload?.special||[];if(JSON.stringify(rows)!==JSON.stringify(jw108Plan().special.filter(x=>x.kind===JW110_KIND)))throw Error('Simpan pindaan jadual dahulu.');
+  const rows=jw122Stage.payload?.special||[];if(rows.length&&rows.every(x=>x.to<effective))throw Error('Program telah tamat pada tarikh kuat kuasa yang dipilih.');if(JSON.stringify(rows)!==JSON.stringify(jw108Plan().special.filter(x=>x.kind===JW110_KIND)))throw Error('Simpan pindaan jadual dahulu.');
   jwR4End();if(!await jwR4Confirm('Aktifkan Minggu Keceriaan?',m.name+' mulai '+effective,'Aktifkan'))return;jwR4Process('Mengesahkan dan mengaktifkan jadual…');
   jw108State(await jw108Api('fiJW108Activate',{expectedRevision:JW108.state.revision,effective,scope:'KECERIAAN',special122:jw122Stage.digest}));
  }
@@ -3878,10 +3554,10 @@ async function jw108Import(input){try{
   if(x.schema!==2||x.part!=='JADUAL'||!Array.isArray(x.phases)||!x.phases.length||x.phases.some(q=>!q||!Array.isArray(q.rows)||!q.rows.length))throw Error('Gunakan JSON Jadual Transisi BB0122.');
   jw122Stage={...jw122Stage,payload:x,digest:''};jw122Edited=true;
  }else{
-  const rows=x.schema===1&&x.kind?[x]:Array.isArray(x.special)?x.special.filter(q=>q.kind===JW110_KIND):null;if(!rows?.length)throw Error('Fail tidak sepadan dengan Minggu Keceriaan.');
+  const rows=x.schema===1&&x.kind?[x]:Array.isArray(x.special)?x.special.filter(q=>q.kind===JW110_KIND):null;if(!rows?.length||rows.some(q=>q.kind!=='KECERIAAN'||!Array.isArray(q.rows)||q.rows.some(r=>!r||typeof r!=='object')))throw Error('Fail tidak sepadan dengan Minggu Keceriaan.');JWKEC_VIEW.clear();
   const p=jw108Plan();p.special=[...p.special.filter(q=>q.kind!==JW110_KIND),...rows];jw109Put(p,false);jw122Stage={...jw122Stage,payload:{schema:1,special:rows},digest:''};jw122Edited=true;
  }
- jw122UI('Name').value=f.name.replace(/\.json$/i,'').slice(0,100);if(JW110_KIND==='TRANSISI')jw108El('Effective').value=jwR4Sunday(x.phases.map(v=>v.from).sort()[0]);jw109RenderSpecial();jw122Sync();jw108Msg('Pratonton JSON. Namakan dan tekan Simpan Versi.');
+ jw122UI('Name').value=f.name.replace(/\.json$/i,'').slice(0,100);jw108El('Effective').value=(JW110_KIND==='TRANSISI'?x.phases:jw122Stage.payload.special).map(v=>v.from).sort()[0]||'';jw109RenderSpecial();jw122Sync();jw108Msg('Pratonton JSON. Namakan dan tekan Simpan Versi.');
 }catch(e){jw108Msg(e.message);await jwR4Result('error','JSON belum dibuka',e.message);}finally{input.value='';}}
 function jw122Download(payload,name){if(!payload)throw Error('Tiada JSON untuk dieksport.');const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function jw108Export(){try{jw122Download(JW110_KIND==='TRANSISI'&&jw122Stage?.payload?jw122Stage.payload:{schema:1,special:jw108Plan().special.filter(x=>x.kind===JW110_KIND)},'SeMAKMUR_'+JW110_KIND+'_Draf.json');jw108Msg('Permintaan muat turun JSON dihantar.');}catch(e){jw108Msg(e.message);}}
@@ -3989,11 +3665,11 @@ function jw121R8Button(label,fn){
  const b=jw109Btn(label,fn);b.className+=' jw121r8-print-btn';
  const i=jw109Node('i','fa-solid fa-print');i.setAttribute('aria-hidden','true');b.prepend(i);return b;
 }
-function jw121R8Print(models){
+function jw121R8Print(models,options={}){
  if(!models.length){jw108Msg('Tiada blok jadual untuk dicetak.');return;}
  const w=window.open('','_blank');if(!w){jw108Msg('Benarkan tetingkap cetakan, kemudian cuba lagi.');return;}
  const d=w.document;
- d.open();d.write('<!doctype html><html lang="ms"><head><meta charset="utf-8"><title>Jadual Transisi · SeMAKMUR</title></head><body></body></html>');d.close();
+ d.open();d.write('<!doctype html><html lang="ms"><head><meta charset="utf-8"><title>Jadual · SeMAKMUR</title></head><body></body></html>');d.close();
  try{w.opener=null;}catch(_){}
  const el=(tag,txt,cls)=>{const n=d.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
  const css=el('style');css.textContent=`
@@ -4009,14 +3685,14 @@ function jw121R8Print(models){
  const toolbar=el('div',undefined,'print-tools'),btn=el('button','Cetak / Simpan PDF'),notice=el('span','Memuatkan logo sekolah…');btn.disabled=true;toolbar.append(btn,notice);d.body.append(toolbar);
  const imgs=[],logo=(file,cls,alt)=>{const img=el('img',undefined,cls);img.alt=alt;img.src=new URL('../../assets/branding/'+file,document.baseURI).href;imgs.push(img);return img;};
  for(const m of models){
-  const page=el('section',undefined,'schedule-page'),header=el('header',undefined,'schedule-header'),title=el('div');title.append(el('h1','JADUAL TRANSISI TAHUN 1'),el('p','SK Segambut Makmur · '+m.phase),el('p','Minggu '+m.week+' | '+m.scope+' | '+jw121R8DateLabel(m.from)+' – '+jw121R8DateLabel(m.to)));
-  header.append(logo('logo-sekolah.png','school-logo','Logo sekolah'),title,el('div','Draf semasa','draft-mark'));
-  const footer=el('footer',undefined,'schedule-footer');footer.append(el('span','SeMAKMUR · Jadual Transisi | Minggu '+m.week),logo('logo-slogan.jpg','slogan-logo','SeMAKMUR Memacu Transformasi'));
-  page.append(header,jw121R8Table(d,m),footer);d.body.append(page);
+  const page=el('section',undefined,'schedule-page'),header=el('header',undefined,'schedule-header'),title=el('div');title.append(el('h1',options.title||'JADUAL TRANSISI TAHUN 1'),el('p','SK Segambut Makmur · '+m.phase),el('p',m.caption||('Minggu '+m.week+' | '+m.scope+' | '+jw121R8DateLabel(m.from)+' – '+jw121R8DateLabel(m.to))));
+  header.append(logo('logo-sekolah.png','school-logo','Logo sekolah'),title,el('div',options.mark||'Draf semasa','draft-mark'));
+  const footer=el('footer',undefined,'schedule-footer');footer.append(el('span',options.title?'SeMAKMUR · '+options.title:'SeMAKMUR · Jadual Transisi | Minggu '+m.week),logo('logo-slogan.jpg','slogan-logo','SeMAKMUR Memacu Transformasi'));
+  page.append(header,options.table?options.table(d,m):jw121R8Table(d,m),footer);d.body.append(page);
  }
  const ready=im=>new Promise((resolve,reject)=>{if(im.complete)return im.naturalWidth?resolve():reject(Error('Logo tidak tersedia'));im.addEventListener('load',resolve,{once:true});im.addEventListener('error',()=>reject(Error('Logo tidak tersedia')),{once:true});});
  let timer;
- Promise.race([Promise.all(imgs.map(ready)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Masa memuat logo tamat')),12000);})]).then(()=>{clearTimeout(timer);if(w.closed)return;notice.textContent='Sedia untuk cetak.';btn.disabled=false;btn.onclick=()=>w.print();try{w.focus();w.print();}catch(_){notice.textContent='Klik Cetak / Simpan PDF untuk membuka dialog cetakan.';}}).catch(()=>{clearTimeout(timer);notice.textContent='Logo belum dapat dimuatkan. Tutup cetakan dan cuba semula.';});
+ Promise.race([Promise.all(imgs.map(ready)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Masa memuat logo tamat')),12000);})]).then(()=>{clearTimeout(timer);if(w.closed)return;notice.textContent='Sedia untuk cetak.';btn.disabled=false;btn.onclick=()=>w.print();try{w.focus();if(!options.previewOnly)w.print();}catch(_){notice.textContent='Klik Cetak / Simpan PDF untuk membuka dialog cetakan.';}}).catch(()=>{clearTimeout(timer);notice.textContent='Logo belum dapat dimuatkan. Tutup cetakan dan cuba semula.';});
 }
 function jw121R2Grid(plan,first,scope){
  const wrap=jw109Node('div','space-y-3');
@@ -4027,16 +3703,119 @@ function jw121R2Grid(plan,first,scope){
  }
  return wrap;
 }
+// P05 — export the viewed document, not the current active pointer.
+function jwP05Table(doc,model){
+ const t=doc.createElement('table');t.className='jw121r8-transisi-table';
+ const head=t.createTHead().insertRow();for(const label of model.headers){const th=doc.createElement('th');th.textContent=label;head.append(th);}
+ const body=t.createTBody();for(const row of model.rows){const tr=body.insertRow();for(const value of row){const td=tr.insertCell();td.textContent=String(value??'');td.style.height='auto';}}
+ return t;
+}
+function jwP05PrintRows(headers,rows,title,version){
+ if(!rows.length)throw Error('Tiada blok jadual yang boleh dicetak.');
+ const models=[];for(let i=0;i<rows.length;i+=16)models.push({phase:version,caption:'Halaman '+(models.length+1)+' · '+rows.length+' blok',headers,rows:rows.slice(i,i+16)});
+ jw121R8Print(models,{title,mark:'Versi sedang dilihat',table:jwP05Table,previewOnly:true});
+}
+function jwP05PraRows(){
+ const s=JW_PRA11,i=s.info;if(!i||!jwPraValid(s.cells))throw Error('Lengkapkan jadual Pra yang sedang dilihat.');
+ const cls=i.access.classes.find(c=>c.id===i.classId),teacher=i.access.praTeacher;
+ const rows=[];for(let d=0;d<5;d++)for(let k=0;k<9;k++)for(const v of jwPraSegments(d,k)){
+  const code=v.pai?'PAI':s.cells[d][k];rows.push([jwPraDays[d],v.start,v.end,cls?.name||i.classId,code,i.activities[code]||(code==='PAI'?'Pendidikan Islam':code),v.pai?.teacherName||teacher?.name||'Guru Pra (nama belum dipetakan)',v.pai?.teacherId||teacher?.id||'',v.minutes]);
+ }
+ return {headers:['Hari','Mula','Tamat','Kelas','Kod','Aktiviti','Guru','ID Guru','Minit'],rows,version:(s.name||'Draf semasa')+' · '+i.date};
+}
+function jwP05PraOutput(format){try{const x=jwP05PraRows();if(format==='csv')jwP05DownloadCSV([['Versi',...x.headers],...x.rows.map(r=>[x.version,...r])],'SeMAKMUR_Pra_'+(JW_PRA11.id||'Draf')+'.csv');else jwP05PrintRows(x.headers,x.rows,'JADUAL PRASEKOLAH',x.version);}catch(e){jwPraMsg(e.message,true);}}
+function jwP05SpecialPlans(){
+ const x=jw122Stage?.payload;
+ return JW110_KIND==='TRANSISI'&&x?.schema===2?x.phases:jw108Plan().special.filter(p=>p.kind===JW110_KIND);
+}
+function jwP05SpecialRows(plans,kind,stage,state,grids){
+ const rows=[],staff=new Map((state.staff||[]).map(x=>[x.id,x.name])),classes=new Map((state.classes||[]).map(x=>[x.id,x.name]));
+ for(const p of plans)for(const r of p.rows){
+  const classIds=r.classId==='ALL_YEAR1'?(state.classes||[]).filter(c=>c.year===1).map(c=>c.id):[r.classId];
+  for(const classId of classIds){
+   const g=grids.get(r.date),base=g&&(!stage?.baseId||stage.baseId===g.version)?g.slots.filter(s=>s.classId===classId&&s.start>=r.start&&s.end<=r.end):[];
+   // CONTENT holds the official teacher identity; a separately attached Swap is not a field in this selected schedule file.
+   const ids=r.mode==='CLASS_TEACHER'?[r.teacherId]:r.mode==='GROUP'?r.teacherIds||[]:[...new Set(base.flatMap(s=>s.teacherIds||[]))];
+   const label=ids.length?ids.map(id=>staff.get(id)||id).join(' / '):'Guru subjek rasmi — belum dimuat / versi berbeza';
+   rows.push([r.date,jwPraDays[new Date(r.date+'T12:00:00Z').getUTCDay()-1]||'',r.start,r.end,classes.get(classId)||classId,classId,r.theme,r.activity,r.mode,label,ids.join(' / '),p.name||p.phaseId||kind,r.venue||'',r.groupId||'']);
+  }
+ }
+ rows.sort((a,b)=>a[0].localeCompare(b[0])||a[2].localeCompare(b[2])||a[4].localeCompare(b[4]));
+ return {headers:['Tarikh','Hari','Mula','Tamat','Kelas','ID Kelas','Tema','Aktiviti','Mode','Guru (sumber jadual)','ID Guru','Pelan/Fasa','Lokasi','ID Kelompok'],rows};
+}
+async function jwP05SpecialOutput(format){
+ try{
+  const kind=JW110_KIND,stage=jw122Stage?.payload,plans=jwP05SpecialPlans(),name=jw122Meta()?.name||'Draf semasa',state=JW108.state;
+  if(!plans.some(p=>p.rows.length))throw Error('Tiada blok jadual untuk dieksport.');
+  const needed=[...new Set(plans.flatMap(p=>p.rows.filter(r=>r.mode==='CONTENT').map(r=>r.date)))].filter(d=>!JW109.grids.has(d)||stage?.baseId&&JW109.grids.get(d).version!==stage.baseId);
+  // CSV may explicitly request missing source slots; no background/network work for print or available grids.
+  if(format==='csv'&&needed.length&&needed.length<=35&&await jwR4Confirm('Lengkapkan guru rasmi?',needed.length+' tarikh sumber belum dalam memori. Muat sumber rasmi bagi tarikh ini? Tanpa muat, guru yang belum disahkan akan ditandakan.','Muat sumber')){
+   await jw108Run(async()=>{for(const date of needed){const g=await jw108Api('fiJW108Grid',{date});JW109.grids.set(date,g);}});
+  }
+  if(kind!==JW110_KIND||stage!==jw122Stage?.payload)throw Error('Versi telah berubah. Pilih semula.');
+  const x=jwP05SpecialRows(plans,kind,stage,state,JW109.grids);
+  if(format==='csv')jwP05DownloadCSV([['Versi',...x.headers],...x.rows.map(r=>[name,...r])],'SeMAKMUR_'+kind+'_'+(jw122Stage?.digest?.slice(0,12)||'Draf')+'.csv');
+  else jwP05PrintRows(x.headers.filter((_,i)=>![5,10,11,13].includes(i)),x.rows.map(row=>row.filter((_,i)=>![5,10,11,13].includes(i))),kind==='TRANSISI'?'JADUAL TRANSISI':'JADUAL MINGGU KECERIAAN',name);
+ }catch(e){jw108Msg(e.message);await jwR4Result('error','Eksport belum tersedia',e.message);}
+}
+// Keceriaan: visual projection only; the existing schema-1 rows remain authoritative.
+const JWKEC_VIEW=new Map();
+const jwKecDateOK=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+const jwKecTimeOK=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+function jwKecModel(plan,cls,week,grids){
+ const days=JW121R8_DAYS.map((day,i)=>{const date=jw121R8Date(week,i),inside=(!jwKecDateOK(plan.from)||date>=plan.from)&&(!jwKecDateOK(plan.to)||date<=plan.to),g=grids.get(date),records=plan.rows.map((r,index)=>({r,index})).filter(({r})=>r.classId===cls.id&&r.date===date),valid=records.filter(({r})=>jwKecTimeOK(r.start)&&jwKecTimeOK(r.end)&&r.start<r.end),official=inside&&g&&Array.isArray(g.grid)&&Array.isArray(g.slots)?g.grid.filter(z=>Array.isArray(z.years)&&z.years.some(y=>Number(y)===Number(cls.year))&&jwKecTimeOK(z.start)&&jwKecTimeOK(z.end)&&z.start<z.end).sort((a,b)=>a.start.localeCompare(b.start)):[],base=official.length?g.slots.filter(s=>s.classId===cls.id).sort((a,b)=>a.start.localeCompare(b.start)):[];
+ const bad=records.filter(({r,index})=>!inside||!valid.some(x=>x.index===index)||(official.length&&(()=>{const slots=base.filter(s=>s.start>=r.start&&s.end<=r.end);return !slots.length||slots[0].start!==r.start||slots.at(-1).end!==r.end||slots.some((s,k)=>k&&s.start!==slots[k-1].end)||official.some(z=>z.type!=='PDP'&&z.start<r.end&&r.start<z.end);})())||valid.some(x=>x.index!==index&&x.r.start<r.end&&r.start<x.r.end));
+ return {day,date,inside,g,records,valid,official,base,bad};});
+ const bounds=[...new Set(days.flatMap(d=>d.official.length?d.official.flatMap(z=>[z.start,z.end]):d.valid.flatMap(({r})=>[r.start,r.end])))].sort();
+ const rows=days.map(d=>{const cells=[];for(let k=0;k<bounds.length-1;k++){
+  const start=bounds[k],end=bounds[k+1],z=d.official.find(s=>s.start<=start&&s.end>=end),hits=d.valid.filter(({r})=>r.start<end&&start<r.end),indices=hits.map(x=>x.index),bad=hits.some(h=>d.bad.some(b=>b.index===h.index));let labels=['—'],role='',kind='EMPTY',key='EMPTY';
+  if(!d.inside){labels=['Di luar program'];key='OUT';}
+  else if(d.official.length&&z&&z.type!=='PDP'){labels=[z.label||z.name||z.type];kind='SCHOOL';key='SCHOOL:'+z.start; if(hits.length){role='Semak konflik JSON';kind='INVALID';key+=':'+indices.join(',');}}
+  else if(hits.length&&(!d.official.length||z)){
+   // An explicit two-line activity is a display title and duty, not a teacher assignment.
+   const display=hits.map(({r})=>{const raw=r.activity||'Aktiviti belum diisi',lines=String(raw).split(/\r?\n/).map(t=>t.trim());return lines.length===2&&lines.every(Boolean)?{title:lines[0],duty:lines[1]}:{title:raw,duty:r.mode==='CLASS_TEACHER'?'Guru kelas':r.mode==='GROUP'?'Aktiviti kelompok':'Guru subjek'};});
+   labels=display.map(x=>x.title);kind=bad?'INVALID':'ACTIVITY';key=kind+':'+indices.join(',');role=bad?'Semak blok / pertindihan':display.map(x=>x.duty).join(' / ');
+  }else if(z){const s=d.base.find(s=>s.start<=start&&s.end>=end);labels=[s?.subject||'PdPc'];role=s?'Jadual rasmi':'Slot Grid · tiada PdPc rasmi';kind='BASE';key='BASE:'+z.start;}
+  else if(!d.official.length){labels=['—'];key='UNKNOWN';}
+  const last=cells.at(-1);if(last&&last.key===key&&last.end===start){last.end=end;last.span++;}else cells.push({start,end,labels,role,kind,key,indices,span:1});
+ }return {...d,cells};});
+ return {bounds,rows};
+}
+function jwKecGrid(plan,i,classes,card){
+ const wrap=jw109Node('div','space-y-3 jwkec-grid'),available=classes.filter(c=>Number(c.year)>=2&&Number(c.year)<=6),dates=plan.rows.map(r=>r.date).filter(jwKecDateOK).sort(),first=jwKecDateOK(plan.from)?plan.from:dates[0],previous=JWKEC_VIEW.get(i)||{},cls=available.find(c=>c.id===previous.classId)||available.find(c=>c.id===plan.rows[0]?.classId)||available[0],week=jwKecDateOK(previous.week)?previous.week:first?jw121R8Monday(first):'';
+ if(!cls){wrap.append(jw109Node('p','jw-agihan-muted','Tiada kelas Tahun 2–6 tersedia.'));return wrap;}
+ const select=jw109Node('div','jw121r8-print-tools');const update=(classId,w)=>{JWKEC_VIEW.set(i,{classId,week:w});jw109RenderSpecial();};
+ jw109Field(select,'Kelas','select',cls.id,v=>update(v,week),available.map(c=>[c.id,c.name]));
+ jw109Field(select,'Tarikh dalam minggu','date',week,v=>{if(jwKecDateOK(v))update(cls.id,jw121R8Monday(v));});
+ if(week){select.append(jw109Btn('Minggu sebelumnya',()=>update(cls.id,jw121R8Date(week,-7))),jw109Btn('Minggu berikutnya',()=>update(cls.id,jw121R8Date(week,7))));}
+ wrap.append(select);if(!week){wrap.append(jw109Node('p','jw-agihan-muted','Pilih tarikh untuk memaparkan minggu.'));return wrap;}
+ const m=jwKecModel(plan,cls,week,JW109.grids),needed=m.rows.filter(d=>d.inside&&!d.official.length),errors=m.rows.flatMap(d=>d.bad),other=plan.rows.filter(r=>!jwKecDateOK(r.date)||!available.some(c=>c.id===r.classId));
+ const load=jw109Btn('Muat / Semak Grid LIVE minggu ini',()=>jw108Run(async()=>{
+  const problems=[];for(const d of m.rows.filter(x=>x.inside)){try{const g=await jw108Api('fiJW108Grid',{date:d.date});if(g.date!==d.date||!Array.isArray(g.grid)||!Array.isArray(g.slots))throw Error('Respons Grid tidak sah.');JW109.grids.set(d.date,g);}catch(e){JW109.grids.delete(d.date);problems.push(d.date+': '+e.message);}}
+  jw109RenderSpecial();jw108Msg(problems.length?'Grid belum lengkap: '+problems.join(' | '):'Grid LIVE dimuatkan untuk minggu dipilih. Draf tidak diubah.');
+ }));select.append(load);
+ wrap.append(jw109Node('p','jw-agihan-muted',needed.length?'Pratonton JSON. '+needed.length+' hari belum mempunyai Grid LIVE kelas ini. Muat Grid untuk semak blok rasmi; ruang tanpa sumber tidak dianggap waktu kosong.':'Paparan berdasarkan Grid LIVE dalam memori. Gunakan Muat / Semak Grid untuk mendapatkan versi terkini.'));
+ const versions=[...new Set(m.rows.filter(d=>d.official.length).map(d=>d.g.version))];if(versions.length)wrap.append(jw109Node('p','jw-agihan-muted','Versi rasmi mengikut tarikh: '+versions.join(' / ')));
+ if(errors.length||other.length)wrap.append(jw109Node('p','text-sm font-medium text-red-700','Semak '+errors.length+' blok dalam minggu / kelas ini'+(other.length?' dan '+other.length+' blok tanpa tarikh atau kelas sah':'')+'. Semua rekod asal kekal dalam Sunting blok (lanjutan).'));
+ if(!m.bounds.length){wrap.append(jw109Node('p','jw-agihan-muted','Tiada masa sah untuk dipaparkan. Muat Grid LIVE atau tambah blok.'));return wrap;}
+ const scroll=jw109Node('div','jw121r8-transisi-scroll'),table=jw109Node('table','jw121r8-transisi-table jwkec-table'),head=table.createTHead().insertRow();head.append(jw109Node('th','','Hari / Tarikh'));
+ for(let k=0;k<m.bounds.length-1;k++){const th=jw109Node('th');th.scope='col';th.append(jw109Node('span','',m.bounds[k]),jw109Node('span','',m.bounds[k+1]));head.append(th);}
+ const body=table.createTBody();for(const row of m.rows){const tr=body.insertRow(),th=jw109Node('th','',row.day);th.scope='row';th.append(jw109Node('span','',jw121R8DateLabel(row.date)));if(row.inside&&!row.official.length)th.append(jw109Node('span','','Grid belum dimuat'));tr.append(th);for(const c of row.cells){const td=tr.insertCell();td.colSpan=c.span;td.style.backgroundColor=({ACTIVITY:'#dce9f9',INVALID:'#fce2df',SCHOOL:'#eceff1',BASE:'#f2f7f3',EMPTY:'#ffffff'})[c.kind];const text=c.labels.join(' / ');if(c.indices.length){const b=jw109Node('button','jwkec-cell',text);b.type='button';b.onclick=()=>{const detail=card._jwKecDetail;if(detail)detail.open=true;document.getElementById('jw110-block-'+i+'-'+c.indices[0])?.scrollIntoView({block:'center',behavior:'smooth'});};td.append(b);}else td.append(jw109Node('div','',text));if(c.role)td.append(jw109Node('span','jw121r9-duty',c.role));td.title=c.start+'–'+c.end;}}
+ scroll.append(table);wrap.append(scroll);select.append(jw121R8Button('Cetak minggu ini',()=>{const copy=table.cloneNode(true);for(const b of copy.querySelectorAll('button'))b.replaceWith(jw109Node('div','',b.textContent));jw121R8Print([{phase:plan.name,caption:cls.name+' | '+jw121R8DateLabel(week)+' – '+jw121R8DateLabel(jw121R8Date(week,4)),table:copy}],{title:'JADUAL MINGGU KECERIAAN',mark:needed.length?'Pratonton JSON · Grid belum lengkap':errors.length?'Draf · Semak blok':'Draf semasa · Grid LIVE',previewOnly:true,table:(doc,m)=>doc.importNode(m.table,true)});}));return wrap;
+}
+function jwKecRefresh(i,card){const plan=jw108Plan().special[i],grid=card.querySelector('.jwkec-grid');if(plan?.kind==='KECERIAAN'&&grid)grid.replaceWith(jwKecGrid(plan,i,JW108.state.classes||[],card));}
+
 function jw109RenderSpecial(){
- const host=jw109E('Special');if(!host||!JW108.state)return;host.replaceChildren();
+ const host=jw109E('Special');if(!host||!JW108.state)return;const kecOpen=new Set([...host.querySelectorAll('details[data-jwkec-plan][open]')].map(x=>x.dataset.jwkecPlan));host.replaceChildren();
  let p;try{p=jw108Plan();}catch(e){return;}
  if(JW110_KIND==='TRANSISI'&&jw122Stage?.payload?.schema===2){
   const plans=jw122Stage.payload.phases.map(q=>({...q,bank121:[],...(q.requiresSwap?{swap121:{moves:[]}}:{})})),first=jw121R8First(plans);
   const tools=jw109Node('div','jw121r8-print-tools');
   tools.append(jw109Node('span','text-sm font-medium',(jw122Meta()?.name||'Pratonton draf')+' · Semua kelas Tahun 1'),jw121R8Button('Cetak semua minggu',()=>jw121R8Print(plans.flatMap(q=>jw121R8Models(q,null,first)).sort((a,b)=>a.week-b.week))));
-  host.append(tools);for(const q of plans)host.append(jw121R2Grid(q,first,null));return;
+  tools.append(jw109Btn('Muat Turun CSV',()=>jwP05SpecialOutput('csv')));host.append(tools);for(const q of plans)host.append(jw121R2Grid(q,first,null));return;
  }
  const staff=JW108.state.staff||[],classes=JW108.state.classes||[];
+ if(p.special.some(q=>q.kind===JW110_KIND&&q.rows.length)){const tools=jw109Node('div','jw121r8-print-tools');tools.append(jw109Btn('Muat Turun CSV',()=>jwP05SpecialOutput('csv')));if(JW110_KIND==='KECERIAAN')tools.append(jw121R8Button('Pratonton Cetakan',()=>jwP05SpecialOutput('print')));host.append(tools);}
  const transPlans=p.special.filter(q=>transisiGridEligible121R2(q));
  const firstWeek=jw121R8First(transPlans);
  if(JW110_KIND==='TRANSISI'&&transPlans.length){
@@ -4058,18 +3837,19 @@ function jw109RenderSpecial(){
   if(plan.kind!==JW110_KIND)continue;
   const card=jw109Node('div','bg-white border rounded-xl p-3 space-y-3'),header=jw109Node('div','flex flex-wrap items-center justify-between');
   header.append(jw109Node('h3','font-bold',plan.kind==='TRANSISI'?(plan.bank121?plan.name:'Transisi · Tahun 1'):'Minggu Keceriaan'),jw109Btn('Buang pelan',()=>{if(confirm('Buang pelan ini dari draf?'))jw109Mutate(p=>p.special.splice(i,1));}));card.append(header);
-  const meta=jw109Node('div','grid md:grid-cols-3 gap-2');for(const [k,label,type] of [['name','Nama','text'],['from','Tarikh mula','date'],['to','Tarikh tamat','date']])jw109Field(meta,label,type,plan[k],v=>jw109Mutate(p=>p.special[i][k]=v,false));card.append(meta);
+  const meta=jw109Node('div','grid md:grid-cols-3 gap-2');for(const [k,label,type] of [['name','Nama','text'],['from','Tarikh mula','date'],['to','Tarikh tamat','date']])jw109Field(meta,label,type,plan[k],v=>{jw109Mutate(p=>p.special[i][k]=v,false);if(plan.kind==='KECERIAAN')jwKecRefresh(i,card);});card.append(meta);
   if(plan.bank121){const inf=jw109Node('div','border rounded-lg p-3 space-y-2');inf.append(jw109Node('p','text-sm font-medium',plan.swap121?'Fasa Penyesuaian · Jadual sementara '+plan.swap121.moves.length+' perubahan slot · PEMK kekal':'Fasa Kesediaan · Jadual rasmi · Bank RPH Transisi'),jw109Node('p','text-sm','Tarikh dan aktiviti boleh disunting. Jadual rasmi tidak diubah. Kandungan RPH diurus melalui e-RPH → Bank RPH → Transisi.'));card.append(inf);}
+  if(plan.kind==='KECERIAAN'){card.append(jwKecGrid(plan,i,classes,card));const detail=jw109Node('details','space-y-2');detail.append(jw109Node('summary','text-sm font-medium','Sunting blok (lanjutan)'));card.append(detail);detail.dataset.jwkecPlan=String(i);detail.open=kecOpen.has(String(i))||!plan.rows.length;card._jwKecDetail=detail;}
   if(transisiGridEligible121R2(plan)){card.append(jw121R2Grid(plan,firstWeek,null));const detail=jw109Node('details','space-y-2');detail.append(jw109Node('summary','text-sm font-medium','Sunting blok (lanjutan)'));card.append(detail);card._jw121Detail=detail;}
   // Legacy expanded transition rows are rendered as one master when all class rows match.
   const trans=plan.kind==='TRANSISI',grouped=new Map();
   plan.rows.forEach((r,j)=>{const k=trans?JSON.stringify([r.date,r.start,r.end,r.theme,r.activity,r.mode]):String(j);const hit=grouped.get(k);if(hit)hit.indices.push(j);else grouped.set(k,{r,indices:[j]});});
-  const overview=jw109Node('div','jw110-block-grid');for(const {r,indices} of [...grouped.values()].sort((a,b)=>(a.r.date+' '+a.r.start).localeCompare(b.r.date+' '+b.r.start))){const item=jw109Btn([r.date||'Tarikh belum dipilih',r.start&&r.end?r.start+'–'+r.end:'Masa belum dipilih',r.activity||'Aktiviti belum diisi'].join(' · '),()=>document.getElementById('jw110-block-'+i+'-'+indices[0])?.scrollIntoView({block:'center',behavior:'smooth'}));overview.append(item);}if(grouped.size&&!card._jw121Detail)card.append(overview);
+  const overview=jw109Node('div','jw110-block-grid');if(!card._jwKecDetail)for(const {r,indices} of [...grouped.values()].sort((a,b)=>(a.r.date+' '+a.r.start).localeCompare(b.r.date+' '+b.r.start))){const item=jw109Btn([r.date||'Tarikh belum dipilih',r.start&&r.end?r.start+'–'+r.end:'Masa belum dipilih',r.activity||'Aktiviti belum diisi'].join(' · '),()=>document.getElementById('jw110-block-'+i+'-'+indices[0])?.scrollIntoView({block:'center',behavior:'smooth'}));overview.append(item);}if(grouped.size&&!card._jw121Detail&&!card._jwKecDetail)card.append(overview);
   for(const {r,indices} of grouped.values()){
    const block=jw109Node('div','border rounded-lg p-3 space-y-2 bg-slate-50'),grid=jw109Node('div','grid gap-2 md:grid-cols-3');
-   block.id='jw110-block-'+i+'-'+indices[0];const update=(k,v,refresh=true)=>jw109Mutate(p=>indices.forEach(j=>p.special[i].rows[j][k]=v),refresh);
+   block.id='jw110-block-'+i+'-'+indices[0];const update=(k,v,refresh=true)=>{jw109Mutate(p=>indices.forEach(j=>p.special[i].rows[j][k]=v),refresh);if(!trans&&!refresh)jwKecRefresh(i,card);if(!trans)document.getElementById('jw110-block-'+i+'-'+indices[0])?.closest('details')?.setAttribute('open','');};
    jw109Field(grid,'Tarikh','date',r.date,v=>update('date',v));
-   if(!trans)jw109Field(grid,'Kelas','select',r.classId,v=>update('classId',v),[['','Pilih kelas'],...classes.filter(c=>c.year).map(c=>[c.id,c.name])]);else {const all=r.classId==='ALL_YEAR1'||classes.filter(c=>c.year===1).every(c=>indices.some(j=>plan.rows[j].classId===c.id));grid.append(jw109Node('div','text-sm font-medium',all?(plan.swap121?'Semua kelas Tahun 1 · Guru jadual sementara':'Semua kelas Tahun 1 · Guru subjek semasa'):'Jadual lama: kelas terpilih sahaja · tambah blok untuk tukar ke semua kelas'));}
+   if(!trans)jw109Field(grid,'Kelas','select',r.classId,v=>update('classId',v),[['','Pilih kelas'],...classes.filter(c=>c.year>=2&&c.year<=6).map(c=>[c.id,c.name])]);else {const all=r.classId==='ALL_YEAR1'||classes.filter(c=>c.year===1).every(c=>indices.some(j=>plan.rows[j].classId===c.id));grid.append(jw109Node('div','text-sm font-medium',all?(plan.swap121?'Semua kelas Tahun 1 · Guru jadual sementara':'Semua kelas Tahun 1 · Guru subjek semasa'):'Jadual lama: kelas terpilih sahaja · tambah blok untuk tukar ke semua kelas'));}
    const g=JW109.grids.get(r.date),source=g?.slots.filter(s=>trans?classes.some(c=>c.id===s.classId&&c.year===1):s.classId===r.classId)||[];
    const starts=[...new Set(source.map(s=>s.start))].sort(),ends=[...new Set(source.map(s=>s.end))].sort();
    jw109Field(grid,'Mula (LIVE)','select',r.start,v=>update('start',v),[['','Pilih masa'],...starts.map(t=>[t,t])]);jw109Field(grid,'Tamat (LIVE)','select',r.end,v=>update('end',v),[['','Pilih masa'],...ends.map(t=>[t,t])]);
@@ -4082,9 +3862,9 @@ function jw109RenderSpecial(){
    }
    block.append(grid);jw109GridSummary(block,g,r.classId,trans);
    jw109Field(block,'Tema','text',r.theme,v=>update('theme',v,false));jw109Field(block,'Aktiviti','textarea',r.activity,v=>update('activity',v,false));
-   block.append(jw109Btn('Buang blok',()=>jw109Mutate(p=>{p.special[i].rows=p.special[i].rows.filter((_,j)=>!indices.includes(j));})));(card._jw121Detail||card).append(block);
+   block.append(jw109Btn('Buang blok',()=>jw109Mutate(p=>{p.special[i].rows=p.special[i].rows.filter((_,j)=>!indices.includes(j));})));(card._jw121Detail||card._jwKecDetail||card).append(block);
   }
-  (card._jw121Detail||card).append(jw109Btn('Tambah blok',()=>jw109Mutate(p=>{const q=p.special[i];q.rows.push({date:q.from||'',classId:trans?'ALL_YEAR1':'',start:'',end:'',mode:'CONTENT',theme:'',activity:''});})));
+  (card._jw121Detail||card._jwKecDetail||card).append(jw109Btn('Tambah blok',()=>jw109Mutate(p=>{const q=p.special[i];q.rows.push({date:q.from||'',classId:trans?'ALL_YEAR1':'',start:'',end:'',mode:'CONTENT',theme:'',activity:''});})));
   host.append(card);
  }
 

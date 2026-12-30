@@ -1,15 +1,15 @@
-<!doctype html><html data-fi-layout-version="BB0116-R2" data-fi-pfm-module="relief" lang="ms"><head>
-<script src="../Fi-ThemeCore.js?v=BB0114"></script>
+<!doctype html><html data-fi-master-targeted="06" data-fi-master-shared="05" data-fi-layout-version="BB0116-R2" data-fi-pfm-module="relief" lang="ms"><head>
+<script src="../Fi-ThemeCore.js?v=BB0114&amp;smv5=cff1c9e3ae4238ef7286"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
 <title>Smart e-Relief | SeMAKMUR Digital</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="Fi-eReliefGuru-Desktop.css?v=6.7.0"><link rel="stylesheet" href="Fi-eReliefGuru-PWA.css?v=6.9.0">
+<link rel="stylesheet" href="Fi-eReliefGuru-Desktop.css?v=6.7.0&amp;smv5=49ad4ded0362fdf03845"><link rel="stylesheet" href="Fi-eReliefGuru-PWA.css?v=6.9.0&amp;smv5=9a6b4e45eb2837e28090">
 <script src="../../firebase-pilot-config.js"></script><script src="../../Fi-APIConfig.js?v=5.1.3-unified1"></script><style>#tab-tetap[hidden],#r110-panel[hidden],#r110-panel [hidden]{display:none!important}#r110-panel .filters{align-items:end;flex-wrap:wrap}#r110-rows{margin-bottom:12px}</style>
-<link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2">
-<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2">
-<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2">
+<link rel="stylesheet" href="../Fi-DesignTokens.css?v=BB0114-R2&amp;smv5=7a059210eca11cb734a2">
+<link rel="stylesheet" href="../Fi-DesignSystemCore.css?v=BB0116-R2&amp;smv5=6747aed3a901085944c2">
+<link rel="stylesheet" href="../Fi-ModuleLayoutCore.css?v=BB0116-R2&amp;smv5=d77f938f68762400a86b">
 <style>
 #tab-swap[hidden],#r121-swap-panel[hidden],#r121-swap-panel [hidden]{display:none!important}
 body.is-swap-tab #fi-v66-datebar{display:none!important}
@@ -39,20 +39,22 @@ body.is-swap-tab #fi-v66-datebar{display:none!important}
 #r121-swap-panel .r5-swap-nav button{width:auto!important;border:1px solid transparent!important;border-radius:0!important;background:transparent!important;color:inherit!important;padding:12px 14px!important}
 #r121-swap-panel .r5-swap-nav button.is-active{background:#e8f0ed!important;color:#326858!important;border-bottom:3px solid #326858!important}
 @media(max-width:700px){#r121-swap-panel .r5-swap-nav button{padding:10px 5px!important}}
-</style></head>
+</style><link rel="stylesheet" href="../Fi-UniversalPwaCore.css?v=P04-NEXT-R4&amp;smv5=369a78c86bd3c650bc5b"><link rel="stylesheet" href="../Fi-ModuleMasterShared.css?v=MASTER-UI-06&amp;smv5=84027d9aa8039c9a1ee5">
+</head>
 <body><main class="relief-app" data-fi-layout-root="workspace" id="app">
 <header class="app-head" data-fi-layout-head><div class="fi-ml-title"><span class="fi-ml-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg></span><div><small>SeMAKMUR Digital · Kurikulum</small><h1>Smart e-Relief</h1><p>Jadual harian, tugasan sendiri dan analitik sekolah.</p></div></div><div class="account" data-fi-layout-tools id="account">Menyemak akaun MOE…</div></header>
-<div id="fi-v66-datebar" class="fi-v66-datebar fi-v66-mobile-only">
-  <label for="fi-v66-date">Pilih tarikh</label><input type="date" id="fi-v66-date" aria-label="Pilih tarikh relief">
-</div>
-<nav data-fi-layout-tabs class="tabs" aria-label="Bahagian e-Relief">
+<nav data-fi-layout-tabs class="tabs fi06-primary-tabs" aria-label="Bahagian e-Relief">
 <button data-tab="jadual" class="active" type="button">Jadual Relief</button>
 <button data-tab="saya" type="button">Relief Saya</button>
 <button data-tab="swap" id="tab-swap" type="button" hidden>Smart Time Swap</button>
-<button data-tab="statistik" id="tab-statistik" type="button" hidden>Statistik</button>
-<button data-tab="tetap" id="tab-tetap" type="button" hidden>Relief Tetap &amp; Ganti</button>
-<button data-tab="makmal" id="tab-makmal" type="button" hidden>Makmal Admin</button>
+<button data-tab="statistik" id="tab-statistik" class="fi06-desktop-tab" type="button" hidden>Statistik</button>
+<button data-tab="tetap" id="tab-tetap" type="button" hidden>Relief Tetap</button>
+<button data-tab="makmal" id="tab-makmal" class="fi06-desktop-tab" type="button" hidden>Makmal Admin</button>
 </nav>
+<div id="fi-v66-datebar" class="fi-v66-datebar fi-v66-mobile-only">
+  <label for="fi-v66-date">Pilih tarikh</label><input type="date" id="fi-v66-date" aria-label="Pilih tarikh relief">
+</div>
+
 <div id="message" role="status" class="notice" hidden></div>
 <section data-panel="jadual"><div class="card">
 <div class="section-head"><h2 id="fi-v66-day-title">Jadual Relief Hari Ini</h2><span class="sub" id="published">Belum diterbitkan</span></div>
@@ -164,4 +166,4 @@ body.is-swap-tab #fi-v66-datebar{display:none!important}
  <div class="filters" data-fi-layout-filter><label>Tarikh kuat kuasa (Ahad)<input type="date" id="r110-effective"></label><button class="btn" id="r110-save" type="button">Simpan Versi</button><button class="btn muted" id="r110-activate" type="button">Aktifkan Set</button></div>
  <p class="muted-note">Cadangan tidak mengubah jadual semasa sehingga diaktifkan. Jika tiada calon, relief harian kekal berjalan.</p>
  </div></section>
-</main><script defer src="../Fi-DialogCore.js?v=BB0122-R5"></script><script defer src="Fi-eReliefGuru.js?v=BB0123-R2"></script></body></html>
+</main><script defer src="../Fi-DialogCore.js?v=BB0122-R5&amp;smv5=a7f36f1ae4ae20986074"></script><script defer src="Fi-eReliefGuru.js?v=SICA-P02&amp;smv5=01e8e7f3a388fd7e3fd8"></script></body></html>

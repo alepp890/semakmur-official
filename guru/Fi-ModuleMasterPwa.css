@@ -1,0 +1,321 @@
+/* SeMAKMUR Module Master UI 01. Opt-in only; never apply to desktop or print.
+   Shared primitives and explicit Tugasan adapters. No auth, APIs or data changes. */
+@media screen and (max-width:900px) {
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] {
+    --sm-master-navy:#071e4c;
+    --sm-master-navy2:#183469;
+    --sm-master-gold:#ffcf17;
+    --sm-master-ink:#11234b;
+    --sm-master-muted:#53657d;
+    --sm-master-bg:#edf2f9;
+    --sm-master-card:#fff;
+    --sm-master-line:#cbd7e7;
+    --sm-master-radius:12px;
+    --sm-master-font:"Plus Jakarta Sans","Inter",Arial,sans-serif;
+    --sm-master-small:12px;
+    --sm-master-control:42px;
+    --sm-master-space:12px;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body{
+    background:var(--sm-master-bg)!important;
+    color:var(--sm-master-ink)!important;
+    font-family:var(--sm-master-font)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app{
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;min-width:0!important;max-width:none!important;
+    padding:0 0 80px!important;margin:0!important;
+  }
+  /* Dashboard owns sticky header and navigation. No second header. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-hero{display:none!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs{
+    order:-4!important;position:relative!important;inset:auto!important;z-index:1!important;
+    display:block!important;width:auto!important;min-width:0!important;max-width:none!important;
+    margin:var(--sm-master-space) var(--sm-master-space) 0!important;padding:0!important;
+    background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;overflow:visible!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-rows:minmax(48px,auto)!important;gap:8px!important;
+    width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;
+    background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab]:not([hidden]){
+    display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+    width:100%!important;max-width:none!important;min-width:0!important;height:100%!important;min-height:48px!important;
+    margin:0!important;padding:8px 9px!important;box-sizing:border-box!important;
+    background:linear-gradient(160deg,#fff,#e8eff9)!important;color:var(--sm-master-ink)!important;
+    border:1px solid #b8c9df!important;border-radius:var(--sm-master-radius)!important;
+    box-shadow:0 2px 4px #142e5610!important;
+    font:500 var(--sm-master-small)/1.35 var(--sm-master-font)!important;white-space:normal!important;
+    text-align:left!important;overflow-wrap:normal!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab].active:not([hidden]){
+    background:linear-gradient(120deg,var(--sm-master-navy),var(--sm-master-navy2))!important;color:#fff!important;
+    border-color:var(--sm-master-navy)!important;box-shadow:inset 0 -3px 0 var(--sm-master-gold),0 2px 5px #112a4940!important;
+  }
+  /* Compact icons are decorative; accessible names remain the original button text. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab]::before{
+    content:"";display:block;flex:0 0 18px;width:18px;height:18px;background:currentColor;
+    -webkit-mask:var(--sm-master-icon) center/contain no-repeat;mask:var(--sm-master-icon) center/contain no-repeat;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button.active::before{background:var(--sm-master-gold)}
+  [data-fi-module-master="01"] [data-tm-tab="overview"]{--sm-master-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18M8 14h2m4 0h2m-8 3h2'/%3E%3C/svg%3E")}
+  [data-fi-module-master="01"] [data-tm-tab="tasks"]{--sm-master-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='16' rx='2'/%3E%3Crect x='9' y='3' width='6' height='4' rx='1'/%3E%3Cpath d='M8 12h8M8 16h8'/%3E%3C/svg%3E")}
+  [data-fi-module-master="01"] [data-tm-tab="report-studio"]{--sm-master-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18M8 17v-5M13 17V8M18 17V5'/%3E%3C/svg%3E")}
+  [data-fi-module-master="01"] [data-tm-tab="members"]{--sm-master-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v2'/%3E%3C/svg%3E")}
+  /* Fixed four primary tabs even when UAT/manager scripts reveal their controls. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>:is(#tm4-tab,#tm-tab-settings),
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab]:not([hidden]):not(:is([data-tm-tab="overview"],[data-tm-tab="tasks"],[data-tm-tab="report-studio"],[data-tm-tab="members"])),
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(#tm-panel-smart,#tm-panel-settings,#tm61-global-toggle,#tm61-rolebar,#tm5311-pwa-local-toggle,#tm5311-demo-rolebar,#tm52-demo-toggle,#tm-preflight,#tm-preflight-result,#tm51-audit-view,#tm51-sync-status,.tm51-subtabs,#tm62-local-controls),
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-toolbar{
+    display:none!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>[hidden],
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app [data-tm-panel][hidden],
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-tab-links>[hidden],
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm536-top-filter>[hidden]{display:none!important}
+  /* A desktop simulation is never silently switched to official data on resize. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"].tm61-uat body #tm-app>.tm-tabs::after{
+    content:"Mod ujian aktif. Gunakan desktop untuk menukar mod.";display:block;margin:9px 0 0;
+    padding:8px 10px;border-radius:8px;background:#fff2c4;color:#684b00;font:500 12px/1.4 var(--sm-master-font);
+  }
+
+  /* Filters: labels above controls, week/day share one compact card. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm536-top-filter:not([hidden]){
+    order:-3!important;display:flex!important;flex-wrap:wrap!important;align-items:flex-end!important;justify-content:flex-start!important;
+    width:auto!important;max-width:none!important;min-width:0!important;
+    gap:10px!important;margin:12px var(--sm-master-space) 0!important;padding:12px!important;
+    background:var(--sm-master-card)!important;border:1px solid var(--sm-master-line)!important;border-radius:var(--sm-master-radius)!important;
+    box-shadow:0 3px 8px #132f5110!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm536-filter-label:not([hidden]),.tm537-overview-week-picker,#tm-pwa-day-picker){
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;
+    gap:5px!important;margin:0!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+    width:auto!important;flex:0 1 auto!important;padding:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm536-week-wrap:not([hidden]){flex:1 1 128px!important;max-width:200px!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm536-group-wrap:not([hidden]){flex:1 1 160px!important;max-width:240px!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-pwa-day-picker{flex:0 1 122px!important;max-width:130px!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm536-top-filter:not(:has(#tm536-week-wrap:not([hidden]))) #tm-pwa-day-picker{display:none!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm536-filter-label span,.tm537-overview-week-picker span,#tm-pwa-day-picker label){
+    display:block!important;margin:0!important;color:var(--sm-master-muted)!important;
+    font:500 var(--sm-master-small)/1.35 var(--sm-master-font)!important;
+    white-space:normal!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm536-filter-label,.tm537-overview-week-picker,#tm-pwa-day-picker) select{
+    box-sizing:border-box!important;display:block!important;appearance:auto!important;
+    width:100%!important;min-width:0!important;max-width:100%!important;
+    height:var(--sm-master-control)!important;min-height:var(--sm-master-control)!important;
+    padding:7px 10px!important;border:1px solid #b8c9de!important;border-radius:9px!important;
+    background:#fff!important;color:var(--sm-master-ink)!important;
+    font:500 var(--sm-master-small)/1.35 var(--sm-master-font)!important;box-shadow:none!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm537-overview-week-picker{min-width:126px!important;max-width:148px!important}
+
+  /* Content surface and actual data; no new or fabricated status fields. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-main{
+    min-width:0!important;width:100%!important;margin:0!important;
+    padding:12px var(--sm-master-space) 72px!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-card,.tm-pwa-week,.tm-pwa-weeks-header){
+    background:var(--sm-master-card)!important;border:1px solid var(--sm-master-line)!important;
+    border-radius:var(--sm-master-radius)!important;box-shadow:0 3px 9px #132f5110!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-pwa-weeks-header{
+    display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:10px!important;
+    padding:12px!important;margin:0 0 12px!important;min-width:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-pwa-weeks-header h2{
+    font:600 14px/1.35 var(--sm-master-font)!important;color:var(--sm-master-ink)!important;margin:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-pwa-week-current{border-left:4px solid var(--sm-master-gold)!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-pwa-week-top h3,.tm-duty-taskname strong,.tm5-dir-title strong){color:var(--sm-master-ink)!important;font-size:13px!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card){
+    padding:0!important;overflow:hidden!important;border-radius:var(--sm-master-radius)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card)>.tm-section-title,
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-dir-card>h2{
+    position:relative!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important;
+    padding:13px 14px 13px 22px!important;margin:0!important;gap:6px!important;
+    border:0!important;background:linear-gradient(120deg,var(--sm-master-navy),var(--sm-master-navy2))!important;color:#fff!important;
+    font:600 14px/1.4 var(--sm-master-font)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card)>.tm-section-title::before,
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-dir-card>h2::before{
+    content:"";position:absolute;left:10px;top:12px;bottom:12px;width:4px;border-radius:3px;background:var(--sm-master-gold);
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card)>.tm-section-title :is(h2,span){
+    color:#fff!important;font:600 14px/1.4 var(--sm-master-font)!important;margin:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm526-members-updated{font:400 11px/1.4 var(--sm-master-font)!important;color:#c9d9ee!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks:not(:empty){
+    display:block!important;margin:10px 10px 0!important;padding:9px 11px!important;background:#eef3fa!important;
+    border:1px solid #d4deeb!important;border-radius:9px!important;
+    color:var(--sm-master-ink)!important;font:500 12px/1.45 var(--sm-master-font)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks :is(strong,small){font-size:12px!important;color:var(--sm-master-ink)!important;line-height:1.45}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(#tm-assignments,#tm525-members-content){padding:10px!important;margin:0!important;min-width:0!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-daycard{
+    border:1px solid #d3dfed!important;border-radius:10px!important;overflow:hidden!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead{
+    background:#fff3c9!important;border-bottom:1px solid #e1d7b2!important;min-height:44px!important;padding:9px 11px!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead strong,
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead .tm-duty-daytitle>span{color:var(--sm-master-ink)!important;font:600 12px/1.4 var(--sm-master-font)!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-columns,.tm-duty-taskrow){
+    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)!important;gap:10px!important;
+    padding:9px 11px!important;align-items:start!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-columns{
+    background:#e8eff8!important;color:var(--sm-master-ink)!important;text-transform:none!important;letter-spacing:0!important;font:600 12px/1.35 var(--sm-master-font)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-daycard[hidden]{display:none!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-taskrow{border-color:#dce5ef!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-teachers{min-width:0!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-person:not(.tm62-changed){
+    font:500 12px/1.4 var(--sm-master-font)!important;color:var(--sm-master-ink)!important;background:#edf2fb!important;border-color:#d9e3ef!important;overflow-wrap:anywhere!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-btn.tm-primary,.tm5-save-actions .primary,.tm5-leader-panel .primary,.tm5-review .primary,.tm5313-wizard-next,.tm5317-submit){
+    background:linear-gradient(120deg,var(--sm-master-navy),var(--sm-master-navy2))!important;color:var(--sm-master-gold)!important;border-color:var(--sm-master-navy)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(button,select):focus-visible{
+    outline:2px solid #0d60b0!important;outline-offset:2px!important;
+  }
+  @media(max-width:340px){
+    html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"]{--sm-master-space:9px}
+    html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab]:not([hidden]){gap:6px!important;padding:7px!important}
+  }
+}
+
+/* MASTER UI 02: fixed tab alignment, floating dropdowns, one shared control geometry. */
+html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] .tm-master-mobile-label{display:none!important}
+@media screen and (max-width:900px) {
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] .tm-master-mobile-label{display:inline!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] .tm-master-desktop-label{display:none!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab]:not([hidden]){
+    justify-content:flex-start!important;text-align:left!important;
+    padding:8px 10px!important;gap:8px!important;
+  }
+  /* The original filter nodes stay in place. Only their visual geometry changes. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm536-top-filter:not([hidden]){
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:10px!important;align-items:end!important;justify-content:stretch!important;
+    padding:0!important;margin:12px var(--sm-master-space) 0!important;
+    border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm536-group-wrap:not([hidden]){grid-column:1/-1!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-pwa-weeks-header{
+    display:block!important;width:100%!important;min-width:0!important;
+    border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;
+    padding:0!important;margin:0 0 12px!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-pwa-weeks-header>div:first-child{display:none!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(#tm536-week-wrap,#tm536-group-wrap,#tm-pwa-day-picker,.tm537-overview-week-picker,#tm5-week-label):not([hidden]){
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+    width:100%!important;min-width:0!important;max-width:none!important;
+    flex:none!important;gap:5px!important;padding:0!important;margin:0!important;
+    font:500 var(--sm-master-small)/1.35 var(--sm-master-font)!important;color:var(--sm-master-muted)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm536-top-filter:not(:has(#tm536-week-wrap:not([hidden]))) #tm-pwa-day-picker{display:none!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-week-label:not([hidden]){margin:10px 0 12px!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(#tm536-week-wrap,#tm536-group-wrap,#tm-pwa-day-picker,.tm537-overview-week-picker,#tm5-week-label) :is(span,label){
+    font:500 var(--sm-master-small)/1.35 var(--sm-master-font)!important;color:var(--sm-master-muted)!important;margin:0!important;display:block!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(#tm536-week-select,#tm536-group-select,#tm-pwa-day-select,#tm537-overview-week-select,#tm5-week-select){
+    box-sizing:border-box!important;display:block!important;
+    width:100%!important;min-width:0!important;max-width:none!important;
+    height:var(--sm-master-control)!important;min-height:var(--sm-master-control)!important;
+    padding:7px 10px!important;margin:0!important;appearance:auto!important;
+    border:1px solid #b8c9de!important;border-radius:9px!important;background:#fff!important;
+    font:500 var(--sm-master-small)/1.35 var(--sm-master-font)!important;
+    color:var(--sm-master-ink)!important;box-shadow:0 2px 5px #132f5110!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm525-members-card>.tm-section-title{
+    justify-content:flex-start!important;text-align:left!important;
+  }
+  @media(max-width:340px){
+    html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app>.tm-tabs>.tm-tab-links>button[data-tm-tab]:not([hidden]){
+      padding:7px!important;gap:6px!important;
+    }
+  }
+}
+
+/* MASTER UI 03: one outer card, navy section headers and left-aligned titles.
+   Scoped to Tugasan on a screen; keeps print, admin and interaction logic intact. */
+@media screen and (max-width:900px) {
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card)>.tm-section-title,
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-dir-card>h2{
+    justify-content:flex-start!important;align-items:flex-start!important;text-align:left!important;
+    padding:13px 14px 13px 22px!important;box-sizing:border-box!important;
+    background:linear-gradient(120deg,var(--sm-master-navy),var(--sm-master-navy2))!important;
+    color:#fff!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card)>.tm-section-title :is(h2,div,span){
+    text-align:left!important;justify-content:flex-start!important;align-self:flex-start!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-schedule,.tm525-members-card)>.tm-section-title h2{
+    width:auto!important;max-width:100%!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm525-members-card>.tm-section-title{
+    flex-direction:column!important;
+  }
+  /* Flatten the schedule summary and its individual week/leader containers. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks:not(:empty){
+    background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+    padding:12px 14px!important;margin:0!important;
+    border-bottom:1px solid var(--sm-master-line)!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks>div{
+    background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+    padding:0!important;margin:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks>div+div{margin-top:8px!important}
+  /* Day and member headers are bands inside the outer card, not nested cards. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(#tm-assignments,#tm525-members-content){
+    padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-days,.tm-duty-daycard,.tm526-groups-grid,.tm526-group,.tm5-directory){
+    background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+    margin:0!important;padding:0!important;min-width:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app :is(.tm-duty-dayhead,.tm-duty-columns,.tm-duty-taskrow,.tm526-group-head){
+    border-radius:0!important;box-shadow:none!important;padding-left:14px!important;padding-right:14px!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm526-group-members{padding:0 14px!important}
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm526-group-member{
+    background:transparent!important;border:0!important;border-bottom:1px solid #e2e8f0!important;border-radius:0!important;box-shadow:none!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm526-group-member:last-child{border-bottom:0!important}
+  /* Keep the existing pills/status colors and clickable rows; remove only row-card shells. */
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-dir-card .tm5-dirrow{
+    border:0!important;border-bottom:1px solid #e2e8f0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;
+  }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-dir-card .tm5-dirrow:last-child{border-bottom:0!important}
+}
+
+/* MASTER UI 04: separate reference card and content header. */
+@media screen and (max-width:900px) {
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-schedule:has(.tm-duty-daycard) { display:contents!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-schedule:has(.tm-duty-daycard)>.tm-section-title { display:none!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks:not(:empty) { display:block!important;background:#fff!important;border:1px solid var(--sm-master-line)!important;border-radius:var(--sm-master-radius)!important;padding:14px!important;margin:0 0 12px!important;box-shadow:none!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks>div:first-child>strong { display:block!important;font:700 18px/1.4 var(--sm-master-font)!important;color:#163c65!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks>div:first-child>small { display:block!important;font:500 13px/1.5 var(--sm-master-font)!important;color:#526c85!important;margin-top:4px!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm-selection-tasks>div+div>strong { font:600 13px/1.5 var(--sm-master-font)!important;color:#365875!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-days>.tm-duty-daycard:not([hidden]) { border:1px solid var(--sm-master-line)!important;border-radius:var(--sm-master-radius)!important;overflow:hidden!important;background:#fff!important;margin:0 0 12px!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-daycard>.tm-duty-dayhead { position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;padding:12px 12px 12px 22px!important;background:linear-gradient(120deg,var(--sm-master-navy),var(--sm-master-navy2))!important;color:#fff!important;border:0!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-daycard>.tm-duty-dayhead::before { content:"Jadual Tugasan Harian";font:600 14px/1.4 var(--sm-master-font)!important;color:#fff!important;text-align:left!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-daycard>.tm-duty-dayhead::after { content:"";position:absolute;left:10px;top:12px;bottom:12px;width:4px;border-radius:3px;background:var(--sm-master-gold); }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead .tm-duty-daytitle { display:flex!important;flex-direction:column!important;align-items:flex-end!important;text-align:right!important;gap:2px!important;min-width:0!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead .tm-duty-daytitle>strong { color:#fff!important;font:500 12px/1.4 var(--sm-master-font)!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead .tm-duty-daytitle>span { color:#c4d5ec!important;font:400 11px/1.4 var(--sm-master-font)!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead .tm-duty-count { grid-column:1/-1;color:#fff!important;background:transparent!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app .tm-duty-dayhead .tm-duty-events { max-width:100%!important;white-space:normal!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-daylist { padding:0!important;overflow:hidden!important;border:1px solid var(--sm-master-line)!important;border-radius:var(--sm-master-radius)!important;background:#fff!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-daylist>:is(.tm538-list-heading,.tm524-status-heading) { position:relative!important;display:flex!important;justify-content:flex-start!important;align-items:center!important;text-align:left!important;margin:0!important;padding:13px 14px 13px 22px!important;background:linear-gradient(120deg,var(--sm-master-navy),var(--sm-master-navy2))!important;color:#fff!important;font:600 14px/1.4 var(--sm-master-font)!important;border:0!important;border-radius:0!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-daylist>:is(.tm538-list-heading,.tm524-status-heading)::before { content:"";position:absolute;left:10px;top:12px;bottom:12px;width:4px;border-radius:3px;background:var(--sm-master-gold); }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-daylist>:is(.tm538-list-heading,.tm524-status-heading)>span { display:none!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-daylist>.tm538-day-row { margin:0!important;padding:12px 14px!important;border:0!important;border-bottom:1px solid #e2e8f0!important;border-radius:0!important;box-shadow:none!important; }
+  html[data-fi-module-master="01"][data-fi-pfm-module="tugasan"] body #tm-app #tm5-root .tm5-report-banner { border-radius:var(--sm-master-radius)!important; }
+}
