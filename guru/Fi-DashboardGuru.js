@@ -831,6 +831,8 @@ document.addEventListener('click',e=>{
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
   // HEM V2: iframe same-origin dalam Dashboard, tidak membuka tab baharu.
+  let hemEntryDone=null,hemEntryTimer=null;
+  function hemEntryClear(){clearTimeout(hemEntryTimer);hemEntryDone?.();hemEntryDone=null;}
   function openPengurusanMuridWorkspace(){if(fi123GuardNav_('pengurusan_murid'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     const pane=$('pengurusan-murid-workspace'),frame=$('pengurusan-murid-workspace-frame');
@@ -840,18 +842,20 @@ document.addEventListener('click',e=>{
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('pengurusan_murid');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#pengurusan-murid');
-    if(!frame.getAttribute('src'))frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=BB0123-R2&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':'');
+    if(!frame.getAttribute('src')){hemEntryClear();const host=frame.parentElement;host.style.position='relative';hemEntryDone=window.FiMasterDesktopLoading?.show(host,'solid','Membuka Pengurusan Murid…');hemEntryTimer=setTimeout(()=>{hemEntryClear();showInfo('Pengurusan Murid belum selesai dimuatkan. Tutup modul dan buka semula jika perlu.');},65000);frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=HEM-L1&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':'');}
+
     fiV6Header();
   }
   function closePengurusanMuridWorkspace(keepHash){
     const pane=$('pengurusan-murid-workspace');if(!pane||pane.hidden)return;
     pane.hidden=true;pane.classList.remove('is-open');$('page-scroll').classList.remove('hidden');
-    const frame=$('pengurusan-murid-workspace-frame');if(frame)frame.removeAttribute('src');
+    hemEntryClear();const frame=$('pengurusan-murid-workspace-frame');if(frame)frame.removeAttribute('src');
     if(!keepHash){rememberWorkspace('laman_utama');
       if(location.hash==='#pengurusan-murid'&&history.replaceState)history.replaceState(null,'',location.pathname+location.search);}
     fiV6Header();
   }
   window.closePengurusanMuridWorkspace=closePengurusanMuridWorkspace;
+  window.fiHemLoadingReady=child=>{const frame=$('pengurusan-murid-workspace-frame');if(frame?.contentWindow===child)hemEntryClear();};
   function fiJejakQueryValid(q){
     if(!q||typeof q!=='object'||Array.isArray(q))return false;
     const allowed={scan:['operation','qr'],monitor:['operation'],qrStatus:['operation'],qrGenerate:['operation','confirm'],qrPrint:['operation','ids']}[q.operation];
