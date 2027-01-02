@@ -265,7 +265,7 @@ function reportAttendanceSection(){
 function updateReviewAccess(){
  const c=resolveGuruClass();
  // Kelayakan ikut Peranan_Staf *dan* guruKelas terselaras yang dibaca Firestore Rules V8.
- canReview=!!c||p06r2Admin;
+ canReview=!!c||p06r2Admin||!!(index?.calendarState==='NON_SCHOOL'&&index.guruClassNavigation===true&&r43ScopeValid());
  $('fi-attendance-tabs').hidden=!canReview&&!p06r4CanEvidence();
  $('tab-semakan').hidden=!canReview;
  $('tab-bukti').hidden=!p06r4CanEvidence();
@@ -285,7 +285,7 @@ async function tabSelect(next){
  // Pindah terus ke bahagian atas, bukan scroll ke seksyen semakan di bawah.
  const root=document.scrollingElement||document.documentElement;root.scrollTop=0;
  if(next==='bukti'){sica2EvidenceClass='';sica2EvidenceClassScope=null;void p06r4EvidenceLoad();return;}
- if(next==='rekod'&&dateValue()!==dateMY()){$('date').value=dateMY();void setDate();return;}if(next==='semakan'&&p06r2Admin){drawClasses();render();if(p06r3AdminList?.date===dateValue()&&p06r3AdminList.leaseUntil>Date.now())p06r2AdminLease(p06r3AdminList);else void startIndex(true);}else if(next==='semakan'){drawClasses();render();const c=resolveGuruClass();if(c&&r43ScopeValid())void choose(c.docId);else void startIndex(true);}else {p06r3SummaryClear();drawClasses();render();if(!r43ScopeValid())void startIndex(true);}
+ if(next==='rekod'&&dateValue()!==dateMY()){$('date').value=dateMY();void setDate();return;}if(next==='semakan'&&p06r2Admin){drawClasses();render();if(p06r3AdminList?.date===dateValue()&&p06r3AdminList.leaseUntil>Date.now())p06r2AdminLease(p06r3AdminList);else void startIndex(true);}else if(next==='semakan'){drawClasses();render();if(index?.calendarState==='NON_SCHOOL'&&r43ScopeValid())return;const c=resolveGuruClass();if(c&&r43ScopeValid())void choose(c.docId);else void startIndex(true);}else {p06r3SummaryClear();drawClasses();render();if(!r43ScopeValid())void startIndex(true);}
 }
 
 const cache=new Map();
@@ -386,6 +386,7 @@ async function sica3ChooseScheduled(name){
  return choose(matches[0].docId);
 }
 function drawClasses(){
+ if(mode==='semakan'&&!p06r2Admin&&index?.calendarState==='NON_SCHOOL'&&index.guruClassNavigation===true&&r43ScopeValid()){ $('total').textContent='—';$('classes').innerHTML='<div class="empty">Bukan Hari Persekolahan. Tiada pengisian diperlukan.</div>';return;}
  const all=classes(),term=str($('class-search')?.value).toLocaleLowerCase('ms');
  $('total').textContent=!index&&!all.length?'—':all.length+' kelas';
  const filtered=all.filter(c=>str(c.namaKelas).toLocaleLowerCase('ms').includes(term));
@@ -403,6 +404,7 @@ function drawClasses(){
 }
 function render(){
  if(p06r3Readonly){p06r3RenderReadOnly();return;}
+ if(!selected&&mode==='semakan'&&index?.calendarState==='NON_SCHOOL'&&index.guruClassNavigation===true&&r43ScopeValid()){$('student-title').textContent='Semakan Kehadiran';$('details').innerHTML='<div class="empty">Pelantikan Guru Kelas disahkan. Semakan harian dibuka pada hari persekolahan.</div>';return;}
  if(!selected){$('student-title').textContent='Kehadiran Kelas';$('details').innerHTML='<div class="empty">Pilih kelas untuk memaparkan senarai murid.</div>';return;}
  $('student-title').textContent=selected.namaKelas;
  if(!rosterReady||!recordReady){$('details').innerHTML=sica3Spinner();return;}
@@ -497,13 +499,13 @@ async function sica3StartIndexCore(force=false,identityFresh=false){
    p06r3ApplySummary(ar,date,ar.classes);p06r3AdminList=ar;p06r2AdminLease(ar);if(!own&&ar.ownScope?.today===date&&ar.ownScope.calendarState===ar.calendarState&&typeof ar.ownScope.writeEnabled==='boolean'&&r42ValidClasses(ar.ownScope.classes,100)&&ar.ownScope.classes.every(c=>ar.classes.some(a=>a.docId===c.docId&&a.idKelas===c.idKelas))){combinedOwn=ar.ownScope;}drawClasses();attPerf('list',ar.sicaDirect?'ADMIN_DIRECT_SCOPE':'ADMIN_SCOPE_READY',t0);finish();message('Senarai kelas tersedia. Skop pengisian sedang disahkan.');
    if(date!==dateMY()||ar.calendarState!=='SCHOOL'){index={classes:[],writeEnabled:false,r4:false,calendarState:ar.calendarState};r43IndexUntil=ar.leaseUntil;r43ArmScope();updateReviewAccess();message(ar.calendarState==='NON_SCHOOL'?'Bukan Hari Persekolahan':ar.calendarState==='UNKNOWN'?'Takwim belum disahkan':'Rekod sejarah · Bacaan sahaja');return;}
   }
-  let res=await ownTask;if(!usable())return;if(!res&&combinedOwn){res=combinedOwn;attPerf('list','COMBINED_SERVER_SCOPE',t0);}
+  let res=await ownTask;if(!usable())return;if(res?.calendarState==='NON_SCHOOL'&&!p06r2Admin)res=null;if(!res&&combinedOwn){res=combinedOwn;attPerf('list','COMBINED_SERVER_SCOPE',t0);}
   if(!res){res=await attApi('attList',{date,fastPilot:false,fastR4:false,includeOwnClass:false,p04Attendance:p06r3Local(),p06R4Auto:p06r4Auto(),sicaRecovery:!sim123Page&&p06r3Local()});
    if(!usable())return;if(['PUBLISHED','REUSED','HOLD'].includes(res.scopeRecovery))attPerf('recovery','SCOPE_'+res.scopeRecovery,t0);if(['PUBLISHED','REUSED'].includes(res.scopeRecovery)&&date===dateMY()&&r43Visible()){const repaired=await read125Attendance(date);if(!usable())return;if(repaired?.authority42){res=repaired;attPerf('recovery','SCOPE_RESTORED',t0);}else attPerf('recovery','SCOPE_STILL_HOLD',t0);}
   }
   if(!usable())return;if(!sim123Page&&!r42ValidClasses(res.classes,100)||sim123Page&&!Array.isArray(res.classes))throw Error('Senarai kelas tidak sah');if(!sim123Page&&p06r3Local()&&!res.classes.every(c=>typeof c.teaching==='boolean'&&typeof c.review==='boolean'&&typeof c.reviewWrite==='boolean'))throw Error('SCOPE_PURPOSE_METADATA_PENDING');
   const ttl=Number.isFinite(res.authorityUntil)?Math.min(1200000,res.authorityUntil-Date.now()):Math.min(1200000,Number(res.fastTtlMs)||0)-Math.ceil(performance.now()-t0);
-  index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:res.authority42===true,authority42:res.authority42===true&&ttl>0,calendarState:res.calendarState||p06r3AdminList?.calendarState,p04Summaries:p04Summaries(res,date)};if(!index.authority42&&!sim123Page){r43IndexUntil=Math.min(Math.min(Date.now(),Number(res.serverNowMs)||Date.now())+300000,r43IdentityUntil());if(r43IndexUntil<=Date.now()){index=null;throw Error('AUTORITI_TAMAT');}r43ArmScope();}
+  index={classes:res.classes,writeEnabled:res.writeEnabled===true,r4:res.authority42===true,authority42:res.authority42===true&&ttl>0,calendarState:res.calendarState||p06r3AdminList?.calendarState,guruClassNavigation:res.calendarState==='NON_SCHOOL'&&res.guruClassNavigation===true,p04Summaries:p04Summaries(res,date)};if(!index.authority42&&!sim123Page){r43IndexUntil=Math.min(Math.min(Date.now(),Number(res.serverNowMs)||Date.now())+300000,r43IdentityUntil());if(r43IndexUntil<=Date.now()){index=null;throw Error('AUTORITI_TAMAT');}r43ArmScope();}
   if(index.authority42&&Array.isArray(res.fastClassIds))r4Arm(res.fastClassIds,ttl,res.classes);
   attPerf('list',index.authority42?'FIRESTORE_AUTHORITY':combinedOwn?'COMBINED_SCOPE_READY':'API_FALLBACK',t0);guruKelas=resolveGuruClass();updateReviewAccess();drawClasses();finish();
   message(res.calendarState==='NON_SCHOOL'?'Bukan Hari Persekolahan':classes().length?(sim123Page?'MOD UJIAN · Tarikh daripada Dashboard Guru.':''):'Tiada kelas yang layak untuk operasi ini pada tarikh tersebut.');

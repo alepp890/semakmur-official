@@ -272,10 +272,16 @@ function tm64ReportRevision_(status,summary,followup,days){
 }
 
 // V6.6: additive report fields and visitor categories (same contract in official and local UAT).
+
+const TM_HF2_RETIRED_=["clean_student","clean_teacher","clean_ground","discipline_assembly","discipline_break","discipline_exit"];
+function tmHF2Fields_(rows){return rows.filter(([k])=>!TM_HF2_RETIRED_.includes(k));}
+function tmHF2IsNew_(d){return d?.report_schema==='TM-HF2';}
+function tmHF2SafetyOptions_(key,d){return key==='discipline_safety'&&tmHF2IsNew_(d)?['BAIK','MEMUASKAN','PERLU_PERHATIAN']:key==='discipline_safety'?['TERKAWAL','BAIK','MEMUASKAN','PERLU_PERHATIAN']:['TERKAWAL','MEMUASKAN','PERLU_PERHATIAN'];}
+function tmHF2ReportRows_(rows,d){return rows.filter(([k])=>TM_HF2_RETIRED_.includes(k)?(!tmHF2IsNew_(d)||!!d[k]):true);}
 function tm65ReportExtras_(){
  return {
   clean:[['clean_class_corridor','Kelas / Koridor'],['clean_canteen','Kantin'],['clean_hall','Dewan Sri Makmur'],['clean_toilet_surroundings','Tandas / Kawasan Persekitaran'],['clean_student','Tandas Murid'],['clean_teacher','Tandas Guru'],['clean_ground','Persekitaran Sekolah']],
-  discipline:[['discipline_safety','Tahap Keselamatan Keseluruhan'],['discipline_overall','Tahap Disiplin Murid'],['discipline_assembly','Waktu Perhimpunan'],['discipline_break','Waktu Rehat'],['discipline_exit','Waktu Pulang']],
+  discipline:[['discipline_safety','Tahap Keselamatan Keseluruhan'],['discipline_overall','Tahap Disiplin Murid Keseluruhan'],['discipline_assembly','Waktu Perhimpunan'],['discipline_break','Waktu Rehat'],['discipline_exit','Waktu Pulang']],
   added:['clean_class_corridor','clean_canteen','clean_toilet_surroundings','discipline_safety','discipline_overall'],
   categories:['KPM','JPN','PPD','Lain-lain']
  };
@@ -292,7 +298,7 @@ function tm65ValidateExtras_(d,complete,text){
  for(const [key,label] of [...cfg.clean,...cfg.discipline]){
   if(!cfg.added.includes(key))continue;
   const value=d[key];if(!complete&&value===undefined)continue;
-  const status=value?.status||'',allowed=key.startsWith('clean_')?['BERSIH','MEMUASKAN','PERLU_PERHATIAN']:['TERKAWAL','MEMUASKAN','PERLU_PERHATIAN'];
+  const status=value?.status||'',allowed=key.startsWith('clean_')?['BERSIH','MEMUASKAN','PERLU_PERHATIAN']:tmHF2SafetyOptions_(key,d);
   if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.status!=='string'||typeof value.text!=='string'||(status&&!allowed.includes(status))||(complete&&!status))throw Error('Pilih status sah bagi '+label+'.');
   const note=text(value.text,3000);
   if(complete&&status==='PERLU_PERHATIAN'&&!note)throw Error('Isi penerangan '+label+'.');
@@ -438,15 +444,15 @@ function tm62LocalSession_(snapshot,saved){
    return {week:{id:w.id,key:year+'_'+w.id,label:w.label,group:w.group,from:w.from,to:w.to,leader:w.leader,gpk:src.gpk,...copy(st.report),revision:tm64ReportRevision_(st.report.status,st.report.summary,st.report.followup,reportDays(actor)),pdfUrl:'',gbPendingAppointment:false},actor,days:reportDays(actor),teachers:src.staff.map(t=>({id:t.id,name:t.name})),corrections:copy(st.corrections),programs:src.programs};
  }
  // Same allowed fields/status validation as official report, using snapshot teacher directory.
- const fields=['speech_gb','speech_duty','speech_discipline','clean_student','clean_teacher','clean_hall','clean_ground','discipline_break','discipline_exit','discipline_assembly','makmur_note','makmur_status','makmur_teacher','makmur_cancel_reason','activities','visitors_status','visitors','visitor_categories',...tm65ReportExtras_().added];
+ const fields=['report_schema','speech_gb','speech_duty','speech_discipline','clean_student','clean_teacher','clean_hall','clean_ground','discipline_break','discipline_exit','discipline_assembly','makmur_note','makmur_status','makmur_teacher','makmur_cancel_reason','activities','visitors_status','visitors','visitor_categories',...tm65ReportExtras_().added];
  function validate(d,index,complete){
    if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!fields.includes(k))||JSON.stringify(d).length>45000)throw Error('Data borang tidak sah.');
    tm65ValidateExtras_(d,complete,text);
    if(!complete)return;
    const check=(k,allowed,required)=>{if(!allowed.includes(d[k]?.status))throw Error('Pilih status bagi '+k);if(d[k].status===required&&!text(d[k].text,3000))throw Error('Isi penerangan '+k);};
    ['speech_gb','speech_duty','speech_discipline'].forEach(k=>check(k,['ADA','TIADA'],'ADA'));
-   ['clean_student','clean_teacher','clean_hall','clean_ground'].forEach(k=>check(k,['BERSIH','MEMUASKAN','PERLU_PERHATIAN'],'PERLU_PERHATIAN'));
-   ['discipline_break','discipline_exit',...(d.discipline_assembly!==undefined?['discipline_assembly']:[])].forEach(k=>check(k,['TERKAWAL','MEMUASKAN','PERLU_PERHATIAN'],'PERLU_PERHATIAN'));
+   (tmHF2IsNew_(d)?['clean_hall']:['clean_student','clean_teacher','clean_hall','clean_ground']).forEach(k=>check(k,['BERSIH','MEMUASKAN','PERLU_PERHATIAN'],'PERLU_PERHATIAN'));
+   (tmHF2IsNew_(d)?[]:['discipline_break','discipline_exit',...(d.discipline_assembly!==undefined?['discipline_assembly']:[])]).forEach(k=>check(k,['TERKAWAL','MEMUASKAN','PERLU_PERHATIAN'],'PERLU_PERHATIAN'));
    if(!['ADA','BATAL'].includes(d.makmur_status))throw Error('Status Program Makmur wajib dipilih.');
    if(d.makmur_status==='BATAL'&&!text(d.makmur_cancel_reason,3000))throw Error('Isi sebab pembatalan Program Makmur.');
    if(index!==0&&d.makmur_status==='ADA'&&!src.staff.some(s=>s.id===d.makmur_teacher))throw Error('Pilih guru pengendali sah.');
@@ -463,7 +469,7 @@ function tm62LocalSession_(snapshot,saved){
      if(!day?.canWrite&&!day?.canEdit)throw Error('Hari belum dibuka atau terkunci bagi peranan ini.');
      const editing=day.canEdit,reason=editing?text(p.reason,1000):'';
      if(editing){if(p.complete!==true)throw Error('Pindaan mesti disimpan sebagai laporan lengkap.');if(reason.length<5)throw Error('Nyatakan sebab pindaan sekurang-kurangnya 5 aksara.');if(p.revision!==tm64ReportRevision_(r.status,r.summary,r.followup,days))throw Error('Rekod berubah. Muat semula sebelum meminda.');}
-     validate(p.data,day.dayIndex,p.complete===true);
+     validate(p.data,day.dayIndex,p.complete===true);if(tmHF2IsNew_(p.data)){if(TM_HF2_RETIRED_.some(k=>Object.prototype.hasOwnProperty.call(p.data,k)))throw Error('Medan lama tidak boleh ditulis.');p={...p,data:{...p.data}};for(const k of TM_HF2_RETIRED_)if(Object.prototype.hasOwnProperty.call(day.data||{},k))p.data[k]=day.data[k];}
      const status=p.complete?'LENGKAP':day.status==='PEMBETULAN'?'PEMBETULAN':'DRAF';
      st.daily[day.date]={teacher:day.teacher,data:copy(p.data),filledBy:editing?(day.filledBy||actor.id):actor.id,status};
      if(p.complete)st.corrections.filter(c=>c.Tarikh===day.date&&c.Status==='TERBUKA').forEach(c=>c.Status='SELESAI');
@@ -943,8 +949,8 @@ body { margin:0; background:#e8eeec; font-family:'Aptos','Segoe UI',Arial,sans-s
   function daily(r,d,i){const v=d.data||{},speeches=[
     ['Ucapan Guru Besar / Pentadbir',v.speech_gb],['Ucapan Guru Bertugas',v.speech_duty],['Ucapan Guru Disiplin',v.speech_discipline]];
     const speechBody=`<div class="speech-stack">${speeches.map(([name,val])=>speech(val,name)).join('')}</div>`;
-    const hygiene=metric(tm65ReportExtras_().clean.filter(([k])=>!tm65ReportExtras_().added.includes(k)||v[k]).map(([k,label])=>[label,v[k]]));
-    const disiplin=metric(tm65ReportExtras_().discipline.filter(([k])=>!tm65ReportExtras_().added.includes(k)||v[k]).map(([k,label])=>[label,v[k]]));
+    const hygiene=metric(tmHF2ReportRows_(tm65ReportExtras_().clean,v).filter(([k])=>!tm65ReportExtras_().added.includes(k)||v[k]).map(([k,label])=>[label,v[k]]));
+    const disiplin=metric(tmHF2ReportRows_(tm65ReportExtras_().discipline,v).filter(([k])=>!tm65ReportExtras_().added.includes(k)||v[k]).map(([k,label])=>[label,v[k]]));
     const ps=text(v.makmur_status||v.program||'TIADA');const desc=ps==='BATAL'?text(v.makmur_cancel_reason||v.program_reason):text(v.makmur_note||v.program_note);
     const program= `<div class="activity-card program-card"><div class="cardtop"><strong>Pelaksanaan Program Makmur</strong>${badge(ps)}</div>${desc?narrative(desc):''}${v.makmur_teacher?`<p><b>Guru Pengendali:</b> ${esc(humanName(v.makmur_teacher_name||v.makmur_teacher))}</p>`:''}</div>`;
     const visitors=Array.isArray(v.visitors)?tm65VisitorDisplay_(v):(Array.isArray(v.visitors_list)?v.visitors_list:[]);
@@ -1130,7 +1136,7 @@ async function tm123API(op,extra){
  return data;
 }
 const tmToday=()=>{if(tm123Mode)return tm123Context().date;const q=window.SeMAKMUR_TM5_UI?.sandboxInfo?.();if(q?.clock)return q.clock.slice(0,10);const v=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const parts=Object.fromEntries(v.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${parts.year}-${parts.month}-${parts.day}`;};
-const tmState={overviewMeta:{},auth:null,user:null,data:null,detail:null,calendar:null,year:'2026',weekId:'',tab:'overview',busy:false,audit:null};
+const tmState={overviewMeta:{},auth:null,user:null,data:null,detail:null,calendar:null,year:new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(new Date()),weekId:'',tab:'overview',busy:false,audit:null};
 const tm51={db:null,fns:null,overviewStop:null,weekStops:[],schedule:null,audit:null,overview:null,year:'',weekKey:'',tab:'schedule',initStarted:false};
 /* V6.6: verified memory cache + shared document listeners, never a client write.
    A missing offline-cache snapshot is not evidence that a document is absent. */
@@ -1489,7 +1495,7 @@ async function tmBootstrapWork(forceBackend,context){
   if(!tm66Current(context))return;
   if(!result){tmDiag('bootstrap-backend');result=await tmRun(()=>tmAPI('bootstrap',{year:tmState.year}));}
   if(!result||!tm66Current(context))return;
-  if(!tm123Mode&&!(result.weeks||[]).length && tmState.year===tmToday().slice(0,4)){
+  if(!tm123Mode&&!tmPwaCompact()&&!(result.weeks||[]).length && tmState.year===tmToday().slice(0,4)){
     const next=String(Number(tmState.year)+1);
     const alternate=await tmRun(()=>tmAPI('bootstrap',{year:next}));
     if(!tm66Current(context))return;
@@ -2392,7 +2398,8 @@ function tmListeners(){
   tm$('tm-time-cancel').addEventListener('click',()=>{tm$('tm-time-form').reset();tm$('tm-time-id').value='';tm43SyncTimeForm();});
   tm$('tm-time-effective').value=tmState.year+'-01-01';tm43SyncTimeForm();tm49Install();
 }
-async function tmInit(){tmListeners();tmTab('overview');
+function tmHF1YearSelect(year){const sel=tm$('tm-year');if(!sel)return;if(![...sel.options].some(o=>o.value===year)){const o=document.createElement('option');o.value=year;o.textContent=year;sel.append(o);}sel.value=year;}
+async function tmInit(){if(!tm123Mode){tmState.year=tmToday().slice(0,4);tmHF1YearSelect(tmState.year);}tmListeners();tmTab('overview');
  if(tm123Mode){
   try{const c=tm123Context();tmState.user={uid:'sim123-'+c.runId+'-'+c.staffId};tmState.year=c.date.slice(0,4);if(new Date(c.date+'T12:00Z').getUTCDay()===0)tmState.year=new Date(Date.parse(c.date)+86400000).toISOString().slice(0,4);tm$('tm-year').value=tmState.year;await tmBootstrap(true);tm$('tm-year').disabled=true;}
   catch(e){tmNotice('Mod Ujian: '+e.message,true);tmSignal('semakmur-tm-error');}
@@ -2997,7 +3004,7 @@ function tm533BindClear(root){
       }
     }catch(e){if(!current())return;
       if(/tidak mempunyai akses kepada minggu ini|bukan dalam kumpulan bertugas/i.test(String(e?.message||e))){
-        msg('');setTab('fill');slot().innerHTML='<section class="tm5-card tm524-not-assigned"><h3>Kumpulan anda tidak bertugas pada minggu ini.</h3><p>Tiada borang untuk peranan ini.</p></section>';S.week=null;S.days=[];S.actor=null;S.current=null;return;
+        msg('');setTab('fill');slot().innerHTML='<section class="tm5-card tm524-not-assigned" role="status"><span aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/></svg></span><h3>Anda tidak bertugas untuk minggu ini.</h3></section>';S.week=null;S.days=[];S.actor=null;S.current=null;return;
       }throw e;}
     if(!current())return;S.forceBackendOnce=false;
     S.reportHash=record?.sourceHash||'';S.reportVerified=verifiedMirror;
@@ -3011,8 +3018,8 @@ function tm533BindClear(root){
     const currentIndex=S.weeks.find(x=>weekId(x)===S.week.id);
     if(currentIndex)currentIndex.status=String(S.week.status||'BELUM_DIHANTAR');
     if(SB.active&&SB.info?.week){SB.info.week.status=String(S.week.status||'BELUM_DIHANTAR');const m=tmState.overviewMeta[SB.info.week.weekId];if(m)m.reportStatus=SB.info.week.status;tmRenderOverview();}
-    if(tm53Desktop()&&S.actor?.isMember===false&&!S.actor?.isGPK&&!S.actor?.isGB&&!(SB.active?SB.role==='ADMIN':tmState.data?.actor?.isAdmin)){
-      setTab('fill');slot().innerHTML='<section class="tm5-card tm524-not-assigned"><span aria-hidden="true">▣</span><h3>Kumpulan anda tidak bertugas pada minggu ini.</h3><p>Tiada borang atau status laporan harian untuk dipaparkan.</p></section>';return;
+    if(S.actor?.isMember===false&&!S.actor?.isGPK&&!S.actor?.isGB&&!(SB.active?SB.role==='ADMIN':tmState.data?.actor?.isAdmin)){
+      setTab('fill');slot().innerHTML='<section class="tm5-card tm524-not-assigned" role="status"><span aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/></svg></span><h3>Anda tidak bertugas untuk minggu ini.</h3></section>';return;
     }
     if(preview){if(S.week.status!=='DISAHKAN'){directory(false);return;}S.mobileDetail=false;S.previewOrigin='directory';setTab('preview');renderDocument();return;}
     S.mobileDetail=false;S.returnPage=false;clearDayEdit();setTab('fill');S.current=S.days.find(d=>d.date===selectedDate)||S.days.find(d=>d.date===today())||
@@ -3164,7 +3171,8 @@ function tm533BindClear(root){
       if(isLeader){detail.innerHTML='<section class="tm5-card tm532-no-duty"><span aria-hidden="true">◷</span><strong>Laporan hari ini belum lengkap.</strong><p>Hari ini belum boleh disunting. Sila semak semula status dan tarikh laporan.</p></section>';return;}
       detail.innerHTML='<section class="tm5-card tm532-no-duty"><span class="tm532-state-icon" aria-hidden="true">▣</span><strong>Anda tidak bertugas untuk mengisi laporan harian pada hari ini.</strong><p>Hanya guru yang ditugaskan boleh mengisi laporan. Laporan lengkap boleh dibaca di sini.</p></section>';
     }
-    updateDetail();
+    detail.innerHTML='<section class="tm5-card tm524-review-hint"><strong>Pilih hari</strong><p>Pilih hari untuk membuka laporan harian.</p></section>';
+    if(S.editingDate&&S.current?.date===S.editingDate)updateDetail();
     slot().querySelectorAll('[data-day-index]').forEach(el=>el.onclick=async()=>{
       if(S.dirty&&!await tm5318Confirm('Perubahan borang belum disimpan. Tukar hari dan buang perubahan?'))return;
       clearDayEdit();S.dirty=false;S.current=S.days[Number(el.dataset.dayIndex)];
@@ -3355,7 +3363,7 @@ function tm533BindClear(root){
   }
   // Desktop-only layout: PWA uses the existing one-column report form.
   function tm53Desktop(){return window.matchMedia('(min-width: 901px)').matches;}
-  function field(key,title,options,value){const o=value||{},v=String(o.status||''),desktop=tm53Desktop();return `<div class="tm5-field" data-pair="${key}">
+  function field(key,title,options,value){const o=value||{},v=options.includes(String(o.status||''))?String(o.status):'',desktop=tm53Desktop();return `<div class="tm5-field" data-pair="${key}">
     <label>${esc(title)}<select data-status="${key}" ${desktop?'required':''}><option value="" ${!v?'selected':''} ${desktop?'disabled hidden':''}>${desktop?"Pilih status":"Pilih..."}</option>${options.map(x=>`<option value="${x}" ${v===x?'selected':''}>${x.replaceAll('_',' ')}</option>`).join('')}</select></label>
     <div data-extra="${key}">${desktop?
       tm523Narrative_(`data-text="${key}"`,o.text||'',key==='speech_gb'?'Sila isi ucapan guru besar / pentadbir di sini...':key==='speech_duty'?'Sila isi ucapan guru bertugas di sini...':key==='speech_discipline'?'Sila isi ucapan guru disiplin di sini...':'Sila berikan penerangan atau huraian di sini...'):
@@ -3384,8 +3392,8 @@ function tm533BindClear(root){
        field('speech_gb','Ucapan Guru Besar / Pentadbir',['ADA','TIADA'],x.speech_gb)+
        field('speech_duty','Ucapan Guru Bertugas',['ADA','TIADA'],x.speech_duty)+
        field('speech_discipline','Ucapan Guru Disiplin',['ADA','TIADA'],x.speech_discipline))}
-      ${block('Laporan Kebersihan / Keceriaan Sekolah', tm65ReportExtras_().clean.map(([k,v])=>field(k,v,['BERSIH','MEMUASKAN','PERLU_PERHATIAN'],x[k])).join(''))}
-      ${block('Laporan Disiplin / Keselamatan', tm65ReportExtras_().discipline.map(([k,v])=>field(k,v,['TERKAWAL','MEMUASKAN','PERLU_PERHATIAN'],x[k])).join(''))}
+      ${block('Laporan Kebersihan / Keceriaan Sekolah', tmHF2Fields_(tm65ReportExtras_().clean).map(([k,v])=>field(k,v,['BERSIH','MEMUASKAN','PERLU_PERHATIAN'],x[k])).join(''))}
+      ${block('Laporan Disiplin / Keselamatan', tmHF2Fields_(tm65ReportExtras_().discipline).map(([k,v])=>field(k,v,tmHF2SafetyOptions_(k,{report_schema:'TM-HF2'}),x[k])).join(''))}
       ${block('Lain-lain',
        `<div class="tm53-field" data-tm53-makmur><label>Program Makmur <small>· ${esc(program)}</small><select id="tm5-program" required><option value="" ${!x.makmur_status?'selected':''} disabled hidden>Pilih status</option><option value="ADA" ${x.makmur_status==='ADA'?'selected':''}>Berjalan</option><option value="BATAL" ${x.makmur_status==='BATAL'?'selected':''}>Batal</option></select></label></div>
         <div class="tm53-field" data-tm53-program-note><label>Catatan pelaksanaan${tm523Narrative_('id="tm53-makmur-note"',x.makmur_note||'','Sila nyatakan pelaksanaan Program Makmur di sini...')}</label></div>
@@ -3403,7 +3411,7 @@ function tm533BindClear(root){
   function renderDay(targetEl=null){const d=S.current;if(!d||(!d.available&&!d.holiday&&d.status!=='LENGKAP'))return;const amending=tm525MayEdit(d)&&S.editingDate===d.date,edit=dayWritable(d)||amending,x=d.data||{},el=targetEl||slot().querySelector('#tm5-detail');if(!el)return;
     if(d.holiday){el.innerHTML=`<section class="tm5-card tm52-holiday-card"><h3>${esc(d.day)} · ${showDate(d.date)}</h3><div class="tm52-holiday">${esc(d.holidayTitle||'Cuti Persekolahan')}</div><p>Tiada laporan harian diperlukan pada tarikh ini. Hari ini tetap dicetak dalam laporan mingguan.</p></section>`;return;}
     if(!edit){
-      const hasData=(!tm53Desktop()||d.status==='LENGKAP')&&!!d.data&&Object.keys(d.data).length>0;
+      const hasData=d.status==='LENGKAP'&&!!d.data&&Object.keys(d.data).length>0;
 
       el.innerHTML=`<section class="tm5-card tm5-day-view"><div class="tm5-formhead"><h3>${esc(d.day)} · ${showDate(d.date)}</h3>
         <span class="tm5-pill">${esc(dayStatus(d.status))}</span></div>
@@ -3445,7 +3453,7 @@ function tm533BindClear(root){
       el.addEventListener('click',ev=>{if(ev.target.closest('[data-remove]')){ev.target.closest('.tm5-field').remove();if(desktop)tm523VisitorLabels_(el,'[data-visitor-item]');}});}
     if(!tm53Desktop()&&edit)tm5313Wizard(el.querySelector('.tm53-official-form'));
   }
-  function collect(){const area=S.modalRoot?.querySelector('.tm524-modal-detail .tm5-daily-form')||slot().querySelector('#tm5-detail'),out={},desktop=!!area?.querySelector('.tm53-official-form');area.querySelectorAll('[data-pair]').forEach(el=>{
+  function collect(){const area=S.modalRoot?.querySelector('.tm524-modal-detail .tm5-daily-form')||slot().querySelector('#tm5-detail'),out={report_schema:'TM-HF2'},desktop=!!area?.querySelector('.tm53-official-form');area.querySelectorAll('[data-pair]').forEach(el=>{
     out[el.dataset.pair]={status:el.querySelector('select').value,text:el.querySelector('[data-text]')?.value||''};});
     out.makmur_status=area.querySelector('#tm5-program').value;out.makmur_teacher=area.querySelector('#tm5-program-teacher')?.value||'';
     out.makmur_cancel_reason=area.querySelector('#tm5-cancel').value;
@@ -3457,7 +3465,7 @@ function tm533BindClear(root){
       out.visitors=rows.map(v=>v.name.value.trim());out.visitor_categories=rows.map(v=>v.category.value);
       out.visitors_status=rows.length?'ADA':'TIADA';
     }else{
-      if(S.current?.data?.discipline_assembly)out.discipline_assembly=S.current.data.discipline_assembly;
+      // Legacy values are retained by the server, not submitted by the new form.
       if(S.current?.data?.makmur_note!==undefined)out.makmur_note=S.current.data.makmur_note;
       out.activities=[...area.querySelectorAll('[data-activity-item]')].map(x=>({title:x.querySelector('[data-item-title]').value,desc:x.querySelector('[data-item-desc]').value}));
       const rows=tm65ReadVisitorControls_(area).filter(v=>v.name.value.trim()||v.category.value);
@@ -3524,7 +3532,7 @@ function tm533BindClear(root){
     if(d.holiday)return `<section class="tm5-doc-day tm52-doc-holiday"><h3>${esc(d.day)} · ${showDate(d.date)}</h3><p><strong>Tiada laporan — ${esc(d.holidayTitle||'Cuti Persekolahan')}</strong></p></section>`;
     return `<section class="tm5-doc-day"><h3>${esc(d.day)} · ${showDate(d.date)}</h3><div class="tm5-doc-grid">
       ${cell('Ucapan Guru Besar / Pentadbir',itemVal(d,'speech_gb'))}${cell('Ucapan Guru Bertugas',itemVal(d,'speech_duty'))}${cell('Ucapan Guru Disiplin',itemVal(d,'speech_discipline'))}
-      ${[...tm65ReportExtras_().clean,...tm65ReportExtras_().discipline].filter(([k])=>!(k==='discipline_assembly'||tm65ReportExtras_().added.includes(k))||v[k]).map(([k,label])=>cell(k.startsWith('discipline_')&&!tm65ReportExtras_().added.includes(k)?'Disiplin '+label:label,itemVal(d,k))).join('')}
+      ${tmHF2ReportRows_([...tm65ReportExtras_().clean,...tm65ReportExtras_().discipline],v).filter(([k])=>!(k==='discipline_assembly'||tm65ReportExtras_().added.includes(k))||v[k]).map(([k,label])=>cell(k.startsWith('discipline_')&&!tm65ReportExtras_().added.includes(k)?'Disiplin '+label:label,itemVal(d,k))).join('')}
       ${cell(program,v.makmur_status==='BATAL'?'Dibatalkan. '+(v.makmur_cancel_reason||''):'Berlangsung. '+(v.makmur_note?v.makmur_note+'. ':'')+'Guru pengendali: '+(d.dayIndex===0?'Kumpulan '+S.week.group:teacherName(v.makmur_teacher)))}
       ${cell('Laporan Aktiviti',(v.activities||[]).length?(v.activities||[]).map((a,i)=>`${i+1}. ${a.title}: ${a.desc}`).join('\n'):'Tiada laporan aktiviti yang berjalan pada hari ini.')}
       ${cell('Senarai Pelawat',v.visitors_status==='ADA'?tm65VisitorDisplay_(v).join('; '):'Tiada pelawat dilaporkan.')}
@@ -3739,7 +3747,7 @@ function tm533BindClear(root){
     S.dirty=false;S.request++;S.reportStop?.();S.reportStop=null;S.reportListenKey='';clearReportCache();
     S.week=null;S.days=[];S.actor=null;S.current=null;S.chosen='';S.mobileDetail=false;
     if(SB.active){
-      SB.active=false;SB.info=null;SB.boot=null;tm$('tm62-local-controls').hidden=true;tm$('tm-year').disabled=false;tmState.data=null;tmState.overviewMeta={};tm51StopListening();tm51bReset();tm51.audit=null;tmState.detail=null;tmState.calendar=null;tmState.tm4=null;tmState.weekId=SB.officialWeek||'';tmState.year=SB.officialYear||'2026';tm$('tm-year').value=tmState.year;tm$('tm4-week').disabled=false;tm$('tm61-clock-go').hidden=true;tm$('tm4-rows').innerHTML='';tm$('tm4-fairness').innerHTML='';tm$('tm47-absence-list').innerHTML='';tmRenderOverview();tmRenderDetail();tm525MembersRender();syncDemoControls();await tmBootstrap();if(tmState.tab==='report-studio')await openPrimary();return;
+      SB.active=false;SB.info=null;SB.boot=null;tm$('tm62-local-controls').hidden=true;tm$('tm-year').disabled=false;tmState.data=null;tmState.overviewMeta={};tm51StopListening();tm51bReset();tm51.audit=null;tmState.detail=null;tmState.calendar=null;tmState.tm4=null;tmState.weekId=SB.officialWeek||'';tmState.year=SB.officialYear||tmToday().slice(0,4);tm$('tm-year').value=tmState.year;tm$('tm4-week').disabled=false;tm$('tm61-clock-go').hidden=true;tm$('tm4-rows').innerHTML='';tm$('tm4-fairness').innerHTML='';tm$('tm47-absence-list').innerHTML='';tmRenderOverview();tmRenderDetail();tm525MembersRender();syncDemoControls();await tmBootstrap();if(tmState.tab==='report-studio')await openPrimary();return;
     }
     SB.officialWeek=tmState.weekId;SB.officialYear=tmState.year;SB.role='ADMIN';
     try{const q=await loadLocal();SB.info=q;SB.boot=q.boot;tm51StopListening();tm51bReset();SB.active=true;tm$('tm-year').value=q.year;renderGlobal();if(tmState.tab==='report-studio')await tm60ReloadReport();}

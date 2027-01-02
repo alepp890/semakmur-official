@@ -148,9 +148,10 @@ async function fiManualRequest(request) {
     let activeSubJkName = '';
     let MANUAL_V3_ACTIVE_MODULE = 'kelas';
     let MANUAL_V3_DIRTY = false;
-    let MANUAL_V3_CLEAN_YEAR = '2026';
+    const manualCurrentYearMY=()=>new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(new Date());
+    let MANUAL_V3_CLEAN_YEAR = manualCurrentYearMY();
     function markManualV3Dirty(){ MANUAL_V3_DIRTY=true; const el=document.getElementById('manualUnsavedBadge'); if(el)el.classList.remove('hidden'); }
-    function clearManualV3Dirty(){ MANUAL_V3_DIRTY=false; MANUAL_V3_CLEAN_YEAR=document.getElementById('selTahunAktif')?.value||'2026'; const el=document.getElementById('manualUnsavedBadge'); if(el)el.classList.add('hidden'); }
+    function clearManualV3Dirty(){ MANUAL_V3_DIRTY=false; MANUAL_V3_CLEAN_YEAR=document.getElementById('selTahunAktif')?.value||manualCurrentYearMY(); const el=document.getElementById('manualUnsavedBadge'); if(el)el.classList.add('hidden'); }
     window.addEventListener('beforeunload',e=>{if(MANUAL_V3_DIRTY){e.preventDefault();e.returnValue='';}});
 
 
@@ -161,20 +162,20 @@ async function fiManualRequest(request) {
       const sel = document.getElementById('selTahunAktif');
       if (!sel) return;
 
-      const currentYear = new Date().getFullYear();
+      const currentYear = Number(manualCurrentYearMY());
       const baseYear = 2026;
       const targetMaxYear = Math.max(2027, currentYear + 1);
 
       let html = '';
       for (let y = baseYear; y <= targetMaxYear; y++) {
-        html += `<option value="${y}" ${y === 2026 ? 'selected' : ''}>${y}</option>`;
+        html += `<option value="${y}" ${y === currentYear ? 'selected' : ''}>${y}</option>`;
       }
       sel.innerHTML = html;
       updateYearLabelsUI();
     }
 
     function updateYearLabelsUI() {
-      const activeYear = document.getElementById('selTahunAktif')?.value || '2026';
+      const activeYear = document.getElementById('selTahunAktif')?.value || manualCurrentYearMY();
       const lblSidebar = document.getElementById('lblTahunSidebar');
       if (lblSidebar) lblSidebar.innerText = activeYear;
 
@@ -309,7 +310,7 @@ async function fiManualRequest(request) {
       const d=new Date(),p=n=>String(n).padStart(2,'0');
       return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
     }
-    function manualV3Year(){return document.getElementById('selTahunAktif')?.value || '2026';}
+    function manualV3Year(){return document.getElementById('selTahunAktif')?.value || manualCurrentYearMY();}
     function manualV3ScopeIds(scopes){return ALL_PERANAN.filter(p=>String(p.Tahun||'')===manualV3Year() && String(p.Status||'Aktif').toLowerCase()==='aktif' && scopes.includes(String(p.Nama_Jawatankuasa||''))).map(p=>String(p.ID_Peranan||'')).sort();}
     // Sama dengan tandatangan backend V7.2A; banding versi sebelum pindaan in-place.
     function manual72aDate(v){
@@ -786,7 +787,7 @@ async function fiManualRequest(request) {
 
     async function simpanSetiausahaInduk() {
       const suVal = document.getElementById('selSetiausahaInduk').value;
-      const tahunAktif = document.getElementById('selTahunAktif')?.value || '2026';
+      const tahunAktif = document.getElementById('selTahunAktif')?.value || manualCurrentYearMY();
 
 
       const payloadBatch = [];
@@ -1128,7 +1129,7 @@ async function fiManualRequest(request) {
 
       if (!ALL_PERANAN || ALL_PERANAN.length === 0) return;
 
-      const currentYear = document.getElementById('selTahunAktif')?.value || '2026';
+      const currentYear = document.getElementById('selTahunAktif')?.value || manualCurrentYearMY();
 
       ALL_PERANAN.forEach(p => {
         const jk = String(p.Nama_Jawatankuasa || p.nama_jawatankuasa || '').trim();
@@ -2669,7 +2670,7 @@ async function fiManualRequest(request) {
 
     async function simpanSemuaPengurusanSekolah(modulDipilih = 'semua') {
       let payloadBatch = [];
-      const tahunAktif = document.getElementById('selTahunAktif')?.value || '2026';
+      const tahunAktif = document.getElementById('selTahunAktif')?.value || manualCurrentYearMY();
 
       const senaraiKelas = ALL_LOKASI.filter(l => String(l.Kategori || '').toLowerCase() === 'kelas' && String(l.Status||'Aktif').toLowerCase()==='aktif');
       const streamMap = bb102StreamMap(senaraiKelas);
