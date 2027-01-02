@@ -68,7 +68,7 @@ function r43StatusNotice(readOnly=false){if(sim123Page)return '';const past=date
 }
 let p06r41Declarations=null;
 let p06r3AdminList=null,p06r3Readonly=false,p06r3Summary=null,p06r3SummaryTask=null,p06r3SummaryTimer=0;
-const p06r3Local=()=>['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin);
+const p06r3Local=()=>['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin); // L2: feature availability; H01 transport unchanged
 const p06r3Past=()=>dateValue()!==dateMY();
 function p06r3Min(){const d=new Date(dateMY()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-365);return d.toISOString().slice(0,10);}
 function p06r3SummaryClear(){clearTimeout(p06r3SummaryTimer);p06r3Summary=null;p06r3SummaryTask=null;}
@@ -500,7 +500,7 @@ async function sica3StartIndexCore(force=false,identityFresh=false){
    if(date!==dateMY()||ar.calendarState!=='SCHOOL'){index={classes:[],writeEnabled:false,r4:false,calendarState:ar.calendarState};r43IndexUntil=ar.leaseUntil;r43ArmScope();updateReviewAccess();message(ar.calendarState==='NON_SCHOOL'?'Bukan Hari Persekolahan':ar.calendarState==='UNKNOWN'?'Takwim belum disahkan':'Rekod sejarah · Bacaan sahaja');return;}
   }
   let res=await ownTask;if(!usable())return;if(res?.calendarState==='NON_SCHOOL'&&!p06r2Admin)res=null;if(!res&&combinedOwn){res=combinedOwn;attPerf('list','COMBINED_SERVER_SCOPE',t0);}
-  if(!res){res=await attApi('attList',{date,fastPilot:false,fastR4:false,includeOwnClass:false,p04Attendance:p06r3Local(),p06R4Auto:p06r4Auto(),sicaRecovery:!sim123Page&&p06r3Local()});
+  if(!res){res=await attApi('attList',{date,fastPilot:false,fastR4:false,includeOwnClass:false,p04Attendance:p06r3Local(),p06R4Auto:p06r4Auto(),sicaRecovery:!sim123Page&&['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)});
    if(!usable())return;if(['PUBLISHED','REUSED','HOLD'].includes(res.scopeRecovery))attPerf('recovery','SCOPE_'+res.scopeRecovery,t0);if(['PUBLISHED','REUSED'].includes(res.scopeRecovery)&&date===dateMY()&&r43Visible()){const repaired=await read125Attendance(date);if(!usable())return;if(repaired?.authority42){res=repaired;attPerf('recovery','SCOPE_RESTORED',t0);}else attPerf('recovery','SCOPE_STILL_HOLD',t0);}
   }
   if(!usable())return;if(!sim123Page&&!r42ValidClasses(res.classes,100)||sim123Page&&!Array.isArray(res.classes))throw Error('Senarai kelas tidak sah');if(!sim123Page&&p06r3Local()&&!res.classes.every(c=>typeof c.teaching==='boolean'&&typeof c.review==='boolean'&&typeof c.reviewWrite==='boolean'))throw Error('SCOPE_PURPOSE_METADATA_PENDING');

@@ -380,6 +380,7 @@ document.addEventListener('click',e=>{
     admin=allow&&Boolean(admin);records=allow&&(Boolean(records)||admin);
     const changed=fiJejakAllowed!==allow||fiJejakAccessUid!==uid||fiJejakAdminAllowed!==admin||fiJejakRecordsAllowed!==records;
     if(!allow||changed){
+      if(changed||!allow)window.fiHemInvalidate?.();
       if(!allow||fiJejakAccessUid!==uid){r14CancelEntry();if(['manual','timetable'].includes($('fi-jadual-workspace-frame')?.dataset.r14Mode))closeFiJadualWorkspace(true);}
       fiProfileCacheClear_();
       fiJejakCloseQuick();closeOprWorkspace(true,true);closeJejakWorkspace(true);
@@ -572,7 +573,7 @@ document.addEventListener('click',e=>{
     }
     fiKehadiranStatus('Memuatkan…','Sila tunggu sebentar.');
     if(!frame.getAttribute('src')){
-      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=R14-HF2&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
+      frame.setAttribute('src','modulaplikasi/Fi-KehadiranMurid.html?embed=1&v=LIVE-L2&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':''));
     }
   }
   function fiKehadiranSesiLatar(){ /* Fi V4: Firebase Auth sudah menyediakan sesi; tiada Apps Script. */ }
@@ -831,31 +832,42 @@ document.addEventListener('click',e=>{
   window.closeFiJadualWorkspace=closeFiJadualWorkspace;
   window.retryFiJadualWorkspace=retryFiJadualWorkspace;
   // HEM V2: iframe same-origin dalam Dashboard, tidak membuka tab baharu.
-  let hemEntryDone=null,hemEntryTimer=null;
+  let hemEntryDone=null,hemEntryTimer=null,hemParkTimer=null;
+  function hemIdentityKey(){const u=window.FiAuthenticatedUser;return dashboardAuthenticated&&u?.uid&&window.FiDashboard?.hemIdentityCurrent(u.uid)&&!fi123Locked()?u.uid+'|'+u.email+'|'+nowMsia().getFullYear():'';}
+  function hemDiscard(){clearTimeout(hemParkTimer);hemParkTimer=null;hemEntryClear();const f=$('pengurusan-murid-workspace-frame');if(f){f.removeAttribute('src');delete f.dataset.hemKey;delete f.dataset.fiReady;}}
+  window.fiHemIdentityCurrent=uid=>!!hemIdentityKey()&&window.FiAuthenticatedUser?.uid===uid;
+  window.fiHemWorkspaceVisible=child=>{const p=$('pengurusan-murid-workspace'),f=$('pengurusan-murid-workspace-frame');return !!(p&&!p.hidden&&f?.contentWindow===child&&dashboardAuthenticated);};
+  window.fiHemInvalidate=()=>closePengurusanMuridWorkspace(true,true);
   function hemEntryClear(){clearTimeout(hemEntryTimer);hemEntryDone?.();hemEntryDone=null;}
   function openPengurusanMuridWorkspace(){if(fi123GuardNav_('pengurusan_murid'))return;
     closeOprWorkspace(true);closeJejakWorkspace(true);
     const pane=$('pengurusan-murid-workspace'),frame=$('pengurusan-murid-workspace-frame');
     if(!pane||!frame){showInfo('Ruang Pengurusan Murid belum dipasang dalam HTML Dashboard.');return;}
+    if(!pane.hidden&&frame.getAttribute('src'))return;
     if(fiV6ScheduleOpen)fiV6CloseSchedule();
     closeErphWorkspace(true);closeKehadiranWorkspace(true);closeKeberadaanWorkspace(true);closeReliefWorkspace(true);closeTugasanWorkspace(true);closeFiJadualWorkspace(true);closeMobileMenu();
     $('page-scroll').classList.add('hidden');pane.hidden=false;pane.classList.add('is-open');
     rememberWorkspace('pengurusan_murid');
     if(history.replaceState)history.replaceState(null,'',location.pathname+location.search+'#pengurusan-murid');
-    if(!frame.getAttribute('src')){hemEntryClear();const host=frame.parentElement;host.style.position='relative';hemEntryDone=window.FiMasterDesktopLoading?.show(host,'solid','Membuka Pengurusan Murid…');hemEntryTimer=setTimeout(()=>{hemEntryClear();showInfo('Pengurusan Murid belum selesai dimuatkan. Tutup modul dan buka semula jika perlu.');},65000);frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=HEM-L1&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':'');}
+    clearTimeout(hemParkTimer);hemParkTimer=null;
+    const key=hemIdentityKey();let reused=false;
+    if(frame.getAttribute('src')&&frame.dataset.fiReady==='1'&&key&&frame.dataset.hemKey===key){try{reused=frame.contentWindow.hemL2Resume?.()===true;}catch(_){}}
+    if(!reused){hemDiscard();const host=frame.parentElement;host.style.position='relative';hemEntryDone=window.FiMasterDesktopLoading?.show(host,'solid','Membuka Pengurusan Murid…');hemEntryTimer=setTimeout(()=>{closePengurusanMuridWorkspace(false,true);showInfo('Pengurusan Murid belum selesai dimuatkan. Buka semula untuk cuba lagi.');},65000);frame.dataset.hemKey=key;frame.src='modulaplikasi/Fi-PendaftaranMurid.html?embed=1&v=LIVE-L2&pfm=BB0116-R2'+(fi123Locked()?'&sim123=1':'');}
 
     fiV6Header();
   }
-  function closePengurusanMuridWorkspace(keepHash){
-    const pane=$('pengurusan-murid-workspace');if(!pane||pane.hidden)return;
+  function closePengurusanMuridWorkspace(keepHash,force=false){
+    const pane=$('pengurusan-murid-workspace');if(!pane||pane.hidden){if(force)hemDiscard();return;}
+    const frame=$('pengurusan-murid-workspace-frame');let until=0;
+    if(!force&&frame?.dataset.fiReady==='1'&&hemIdentityKey()&&frame.dataset.hemKey===hemIdentityKey()){try{until=frame.contentWindow.hemL2Park?.()||0;}catch(_){}}
     pane.hidden=true;pane.classList.remove('is-open');$('page-scroll').classList.remove('hidden');
-    hemEntryClear();const frame=$('pengurusan-murid-workspace-frame');if(frame)frame.removeAttribute('src');
+    hemEntryClear();if(until>Date.now()){clearTimeout(hemParkTimer);hemParkTimer=setTimeout(hemDiscard,Math.max(0,until-Date.now()));}else hemDiscard();
     if(!keepHash){rememberWorkspace('laman_utama');
       if(location.hash==='#pengurusan-murid'&&history.replaceState)history.replaceState(null,'',location.pathname+location.search);}
     fiV6Header();
   }
   window.closePengurusanMuridWorkspace=closePengurusanMuridWorkspace;
-  window.fiHemLoadingReady=child=>{const frame=$('pengurusan-murid-workspace-frame');if(frame?.contentWindow===child)hemEntryClear();};
+  window.fiHemLoadingReady=(child,ok)=>{const frame=$('pengurusan-murid-workspace-frame');if(frame?.contentWindow===child&&window.fiHemWorkspaceVisible(child)){frame.dataset.fiReady=ok?'1':'0';hemEntryClear();}};
   function fiJejakQueryValid(q){
     if(!q||typeof q!=='object'||Array.isArray(q))return false;
     const allowed={scan:['operation','qr'],monitor:['operation'],qrStatus:['operation'],qrGenerate:['operation','confirm'],qrPrint:['operation','ids']}[q.operation];
@@ -1078,11 +1090,11 @@ document.addEventListener('click',e=>{
   }
   function oprSendAccess(){
     const p=$('opr-workspace'),f=oprActiveFrame_();
-    if(f&&p&&!p.hidden&&!fiP03BPending)f.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:fiOprCanOpen()&&(!['permission','announcement'].includes(oprWorkspaceMode)||fiJejakAdminAllowed)&&(oprWorkspaceMode!=='announcement'||['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin))},location.origin);
+    if(f&&p&&!p.hidden&&!fiP03BPending)f.contentWindow?.postMessage({type:oprAccessChannel()+'_ACCESS',allowed:fiOprCanOpen()&&(!['permission','announcement'].includes(oprWorkspaceMode)||fiJejakAdminAllowed)&&(oprWorkspaceMode!=='announcement'||['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin))},location.origin);
   }
   function openOprWorkspace(mode='eopr'){if(fi123GuardNav_(mode))return;
     if(!['eopr','efail','profil','erph','koku','koku_murid','permission','announcement'].includes(mode))return;
-    if(!fiOprCanOpen()||['permission','announcement'].includes(mode)&&!fiJejakAdminAllowed||mode==='announcement'&&(!['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)||fi123Locked())){showInfo('Modul memerlukan akses yang sah.');return;}
+    if(!fiOprCanOpen()||['permission','announcement'].includes(mode)&&!fiJejakAdminAllowed||mode==='announcement'&&(!['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)||fi123Locked())){showInfo('Modul memerlukan akses yang sah.');return;}
     const pane=$('opr-workspace');if(!pane)return;
     if(!pane.hidden){if(oprWorkspaceMode===mode)return;closeOprWorkspace();}
     oprWorkspaceMode=mode;oprWorkspaceEpoch++;const frame=oprActiveFrame_();if(!frame)return;
@@ -1109,7 +1121,7 @@ document.addEventListener('click',e=>{
     if(['ssdm','splkpm','hrmis','apdm'].includes(id))return '';
     if(!dashboardAuthenticated||!window.FiAuthenticatedUser)return 'Akses Fi belum disahkan. Sila log masuk semula jika perlu.';
     if(['permission','announcement'].includes(id)&&!fiJejakAdminAllowed)return 'Modul ini terhad kepada Admin Sistem.';
-    if(id==='announcement'&&!r14Local())return 'Modul ini belum tersedia di LIVE.';
+    if(id==='announcement'&&!['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin))return 'Modul ini belum tersedia.';
     if(id==='manual'&&(!fiManualDesktop()||!fiManualNavAllowed()))return 'Manual Pengurusan memerlukan akses staf aktif pada desktop.';
     if(id==='jadual'&&!bolehUrusJadual()&&!fiOprCanOpen())return 'Akses staf belum disahkan.';
     if(id==='jejak'&&!fiJejakCanOpen()||['eopr','efail','profil','erph','koku','koku_murid'].includes(id)&&!fiOprCanOpen())return 'Akses modul belum disahkan.';
@@ -1175,7 +1187,7 @@ document.addEventListener('click',e=>{
   }
   function quickShortcutIds(page=activePage){
     if(page==='laman_utama'){
-      const links=[...(['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)&&fiJejakAdminAllowed&&fiOprCanOpen()?['announcement']:[]),'kehadiran','erph','koku','keberadaan','bertugas','jadual','epbd','eopr','efail','eminit'];
+      const links=[...(['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)&&fiJejakAdminAllowed&&fiOprCanOpen()?['announcement']:[]),'kehadiran','erph','koku','keberadaan','bertugas','jadual','epbd','eopr','efail','eminit'];
       if(fiManualDesktop()&&fiManualNavAllowed())links.push('manual');
       if(fiJejakCanOpen())links.push('jejak');if(fiJejakAdminAllowed)links.push('permission');
       return links.filter(id=>!['eopr','efail','profil','koku','koku_murid'].includes(id)||fiOprCanOpen());
@@ -2297,7 +2309,7 @@ async function fiR14ReadWire_(kind,data,uid,scope){
 }
 async function fiHem113Request_(query,uid,source){
  const pane=$('pengurusan-murid-workspace'),child=$('pengurusan-murid-workspace-frame');
- const scope=()=>!!(pane&&!pane.hidden&&child?.contentWindow===source&&auth?.currentUser?.uid===uid&&window.FiAuthenticatedUser?.uid===uid&&auth.currentUser.emailVerified===true);
+ const scope=()=>!!(window.fiHemWorkspaceVisible?.(source)&&pane&&!pane.hidden&&child?.contentWindow===source&&auth?.currentUser?.uid===uid&&window.FiAuthenticatedUser?.uid===uid&&auth.currentUser.emailVerified===true);
  const ops=['hemBoot','hemRoster','hemHistory','hemInit','hemGenerate','hemMove','hemRegister','hemImport','hemIdentity','hemExit','hemReactivate','hemActivate','hemRebase','hemSync','hemIntegrityPreview','hemIntegrityApply','p117StaffList','p117StaffDecision','p117StaffConfig'];
  if(!scope()||!query||!ops.includes(query.operation)||Object.keys(query).some(k=>!['operation','year','level','data','revision','requestId'].includes(k)))throw Error('Akses modul HEM tidak sah.');
  if(fi123Locked()){if(!fi123Context()||!query.operation.startsWith('hem'))throw Error('Konteks HEM ujian tidak sah.');const {operation,...p}=query;return fi123ModuleRequest_(operation,p);}
@@ -2443,7 +2455,7 @@ async function fiSicaAttendanceTransport_(operation,params,uid,source){
  if(!scope()||fi123Locked()||!([...reads,'attSave','attEvidenceList','attEvidenceDetail','attEvidenceFile','attEvidenceReview'].includes(operation))||!params||typeof params!=='object'||Array.isArray(params))throw Error('CORE_TRANSPORT_DENIED');
  const url=String(window.SeMAKMURFiAPIConfig?.webAppExecUrl||'');if(!/^https:\/\/script\.google\.com\/(?:macros|a\/macros\/moe-dl\.edu\.my)\/s\/[\w-]+\/exec$/.test(url))throw Error('URL_API_TIDAK_SAH');
  const started=performance.now(),idToken=await u.getIdToken(),nonce=crypto.randomUUID();console.info('[ATT-PERF-R4]',JSON.stringify({op:operation,source:'TOKEN',ms:Math.round(performance.now()-started)}));if(!scope())throw Error('SESI_BERUBAH');
- const local=['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin),payload=JSON.stringify({...params,action:'fiRecovery106',operation,nonce,idToken,...(local?{p04Attendance:true}:{})});
+ const feature=['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin),payload=JSON.stringify({...params,action:'fiRecovery106',operation,nonce,idToken,...(feature?{p04Attendance:true}:{})});
  return fiV5Bridge_({url,nonce,prefix:'fi-sica-att-',payload,aria:false,scope,timeout:reads.includes(operation)?25000:90000,timeoutMessage:'TIADA_RESPONS_SEMAK_REKOD_SEBELUM_ULANG',closedMessage:'SESI_BERUBAH',submitMessage:'PERMINTAAN_GAGAL_DIHANTAR',validate:d=>{if(!scope())throw Error('SESI_BERUBAH');if(!d.ok)throw Error(d.error||'API_GAGAL');return d;}});
 }
 window.FiDashboard={
@@ -2451,7 +2463,7 @@ window.FiDashboard={
  identityRead:fiSicaIdentityRead_,
  identityCurrent:(uid,source)=>fiSicaFrame(uid,source)&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified===true?fiSicaPair(uid,auth.currentUser.email):null,
  announcementScope:(uid,source)=>{
-  return !!(oprWorkspaceMode==='announcement'&&!$('opr-workspace')?.hidden&&oprActiveFrame_()?.contentWindow===source&&fiOprCanOpen()&&fiJejakAdminAllowed&&!fi123Locked()&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified===true&&window.FiAuthenticatedUser?.uid===uid&&String(auth.currentUser.email||'').toLowerCase()===String(window.FiAuthenticatedUser?.email||'').toLowerCase()&&['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin));
+  return !!(oprWorkspaceMode==='announcement'&&!$('opr-workspace')?.hidden&&oprActiveFrame_()?.contentWindow===source&&fiOprCanOpen()&&fiJejakAdminAllowed&&!fi123Locked()&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified===true&&window.FiAuthenticatedUser?.uid===uid&&String(auth.currentUser.email||'').toLowerCase()===String(window.FiAuthenticatedUser?.email||'').toLowerCase()&&['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin));
  },
  announcementRequest:async(operation,data,requestId,signal,uid,source,options={})=>{
   const generation=oprWorkspaceEpoch,scope=()=>!signal?.aborted&&oprWorkspaceEpoch===generation&&window.FiDashboard.announcementScope(uid,source);
@@ -2512,6 +2524,7 @@ window.FiDashboard={
  erphPolicyWatch:fiER110PolicyWatch_,
  erphPolicyStamp:(uid,source)=>fiP03Scope_(uid,source)&&r42PolicyStamp?.key===fiProfileCacheIdentity_()&&Date.now()-r42PolicyStamp.at<120000,
  erphAdminReadHint:(uid,source)=>oprWorkspaceMode==='erph'&&fiOPRScope_(uid,source)&&fiJejakAdminAllowed===true,
+ hemIdentityCurrent:uid=>!!(uid&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified===true&&window.FiAuthenticatedUser?.uid===uid&&auth.currentUser.email===window.FiAuthenticatedUser?.email),
  hemRequest:fiHem113Request_,
  r14ReadRequest:fiR14TeacherReadRequest_,
  r14TakeInitial,r14FrameScope,
@@ -2535,6 +2548,7 @@ try{
  const app=initializeApp(config,'semakmur-fi-dashboard');auth=getAuth(app);db=getFirestore(app);
  window.fiBridgeResolve?.(window.FiDashboard);
  onAuthStateChanged(auth,u=>{
+   if(!u||u.uid!==user?.uid)window.fiHemInvalidate?.();
    if(!u){fiSicaClear();fiProfileCacheClear_();if(stop)stop();if(absenceStop)absenceStop();if(schoolStop)schoolStop();stop=absenceStop=schoolStop=null;schoolKey='';q03LeaseProof=null;fiQ03CalendarHint_=null;user=null;window.FiAuthenticatedUser=null;login();return;}
    if(u.uid!==user?.uid||!stop){if(u.uid!==user?.uid){fiSicaClear();fiProfileCacheClear_();if(absenceStop)absenceStop();if(schoolStop)schoolStop();absenceStop=schoolStop=null;schoolKey='';q03LeaseProof=null;fiQ03CalendarHint_=null;}user=u;window.FiAuthenticatedUser={uid:u.uid,email:u.email};watch();}
  },fail);
@@ -3240,4 +3254,4 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 
 
-if(['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)){const e=document.getElementById('fi-p04n-ann-entry');if(e){e.hidden=false;e.style.removeProperty('display');}}
+if(['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin)){const e=document.getElementById('fi-p04n-ann-entry');if(e){e.hidden=false;e.style.removeProperty('display');}}

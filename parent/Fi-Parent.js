@@ -37,7 +37,7 @@ function p04nHints(){
 function p04ReadSeen(uid){try{if(localStorage.getItem(P04N_OWNER)===uid){const v=JSON.parse(localStorage.getItem(P04N_READ)||'[]');if(Array.isArray(v))seen=new Set(v.filter(k=>typeof k==='string'&&/^school:ANN-[\w-]{16,80}:\d+$/.test(k)).slice(-200));}}catch(_){}}
 function p04SaveSeen(){try{if(p04nLocal()&&localStorage.getItem(P04N_OWNER)===user?.uid)localStorage.setItem(P04N_READ,JSON.stringify([...seen].slice(-200)));}catch(_){}}
 
-const p04nLocal=()=>['http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin);
+const p04nLocal=()=>['https://alepp890.github.io','http://localhost:5500','http://127.0.0.1:5500'].includes(location.origin); // L2: approved feature route, not transport origin
 function p04nPurge(){try{for(const k of [P04N_CACHE,P04N_OWNER,P04N_FREQ,P04N_READ,P04N_SUPPRESS])localStorage.removeItem(k);}catch(_){}}
 function p04nOwner(uid){try{if(localStorage.getItem(P04N_OWNER)!==uid)p04nPurge();localStorage.setItem(P04N_OWNER,uid);}catch(_){}}
 function p04nRead(uid){try{if(!p04nLocal()||localStorage.getItem(P04N_OWNER)!==uid)return null;const o=JSON.parse(localStorage.getItem(P04N_CACHE)||'null');if(o&&/^[a-f0-9]{64}$/.test(o.version)&&Array.isArray(o.records)&&o.records.length<=32&&Date.now()>=o.at&&Date.now()-o.at<7*86400000)return o;}catch(_){}return null;}
@@ -50,7 +50,7 @@ async function p04nAccept(r,cached,uid,e){
  if(e!==epoch||user?.uid!==uid||p04Expired())return null;
  const week=p03Check({...r,records});
  // Only shared class records, no child IDs, guardian, login token or boot payload.
- try{if(p04nLocal()&&localStorage.getItem(P04N_OWNER)===uid)localStorage.setItem(P04N_CACHE,JSON.stringify({version:r.version,monday:r.monday,records,at:Date.now()}));}catch(_){}
+ try{localStorage.removeItem(P04N_CACHE);}catch(_){}
  return week;
 }
 let p04nPosterExpiry=null;
